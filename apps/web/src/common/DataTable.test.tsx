@@ -73,3 +73,16 @@ describe('DataTable', () => {
     expect(screen.getByRole('row', { name: /김밥/ })).not.toHaveClass('current')
   })
 })
+
+it.each([false, true])('reuses transaction cell renders on rerender and append (grouped=%s)', (grouped) => {
+  const renderCell = vi.fn((item: Item) => item.name)
+  const stableColumns = [{ ...columns[0], render: renderCell }]
+  const props = { label: '목록', columns: stableColumns, items, rowText: (item: Item) => item.name }
+  const grouping = () => grouped ? { key: () => 'day', header: () => '날짜 합계' } : undefined
+  const { rerender } = render(<DataTable {...props} grouping={grouping()} />)
+  renderCell.mockClear()
+  rerender(<DataTable {...props} grouping={grouping()} />)
+  expect(renderCell).not.toHaveBeenCalled()
+  rerender(<DataTable {...props} grouping={grouping()} items={[...items, { id: 4, name: '추가', amount: 1 }]} />)
+  expect(renderCell.mock.calls.map(([item]) => item.id)).toEqual([4])
+})

@@ -22,10 +22,10 @@ function TagChips({ memo, onTagClick }: { memo: string | null; onTagClick?: (tag
 
 /** 거래 목록과 대시보드 거래 창이 같이 쓰는 표 열. */
 // oxlint-disable-next-line react/only-export-components
-export function transactionColumns(showOwner: boolean, showMajor = true, onTagClick?: (tag: string) => void): DataColumn<TransactionView>[] {
+export function transactionColumns(showOwner: boolean, showMajor = true, onTagClick?: (tag: string) => void, timeOnly = false): DataColumn<TransactionView>[] {
   return [
-    { id: 'occurredAt', label: '일시', width: '110px', sortValue: (tx) => tx.occurredAt,
-      render: (tx) => <span className={styles.when}>{formatDateTime(tx.occurredAt)}</span> },
+    { id: 'occurredAt', label: timeOnly ? '시각' : '일시', width: '110px', sortValue: (tx) => tx.occurredAt,
+      render: (tx) => <span className={styles.when}>{timeOnly ? tx.occurredAt.slice(11, 16) : formatDateTime(tx.occurredAt)}</span> },
     ...(showOwner ? [{ id: 'owner', label: '멤버', width: '100px', render: (tx: TransactionView) => tx.ownerNickname }] : []),
     { id: 'category', label: showMajor ? '카테고리' : '소분류', render: (tx) => <>{category(tx, showMajor)}{editedBadge(tx)}</> },
     { id: 'description', label: '내용', isRowHeader: true, render: (tx) => <>{tx.description}{hiddenBadge(tx)}<TagChips memo={tx.memo} onTagClick={onTagClick} /></> },
@@ -35,8 +35,8 @@ export function transactionColumns(showOwner: boolean, showMajor = true, onTagCl
   ]
 }
 
-/** 좁은 화면은 거래·분류와 일시·태그와 메모·상태를 각각 나눈다. */
-export function TransactionCard({ tx, showOwner, showMajor = true, onTagClick }: { tx: TransactionView; showOwner: boolean; showMajor?: boolean; onTagClick?: (tag: string) => void }) {
+/** 좁은 화면의 거래·분류·부가 정보는 항상 세 줄로 표시한다. */
+export function TransactionCard({ tx, showOwner, showMajor = true, onTagClick, timeOnly = false }: { tx: TransactionView; showOwner: boolean; showMajor?: boolean; timeOnly?: boolean; onTagClick?: (tag: string) => void }) {
   const tags = extractTags(tx.memo)
   const memo = removeTags(tx.memo, tags).trim()
   return (
@@ -45,20 +45,20 @@ export function TransactionCard({ tx, showOwner, showMajor = true, onTagClick }:
         <span>{tx.description}</span>
         <span className={styles.amount} data-type={tx.type}><TransactionAmount type={tx.type} amount={tx.amount} /></span>
       </div>
-      <div className={styles.cardBody} data-owner={showOwner || undefined}>
+      <div className={styles.cardBody}>
         <span className={styles.cardInfo}>{category(tx, showMajor)}</span>
-        <div className={styles.cardIdentity}>
-          <span className={styles.when}>{formatDateTime(tx.occurredAt)}</span>
-          {showOwner && <span className={styles.cardOwner}>{tx.ownerNickname}</span>}
-        </div>
+        <span className={styles.when}>{timeOnly ? tx.occurredAt.slice(11, 16) : formatDateTime(tx.occurredAt)}</span>
+      </div>
+      <div className={styles.cardThird}>
         {(tags.length > 0 || memo) && <div className={styles.cardAnnotations}>
           <TagChips memo={tx.memo} onTagClick={onTagClick} />
           {memo && <span className={styles.cardMemo}><span className={styles.memoLabel}>메모</span>{memo}</span>}
         </div>}
+        {(tx.edited || tx.hidden || showOwner) && <div className={styles.cardIdentity}>
+          {editedBadge(tx)}{hiddenBadge(tx)}
+          {showOwner && <span className={styles.cardOwner}>{tx.ownerNickname}</span>}
+        </div>}
       </div>
-      {(tx.edited || tx.hidden) && <div className={styles.cardFooter}>
-        {editedBadge(tx)}{hiddenBadge(tx)}
-      </div>}
     </>
   )
 }

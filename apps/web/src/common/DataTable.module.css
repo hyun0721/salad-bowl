@@ -13,3 +13,6 @@
 
 .row[data-selected] { background: var(--brand-tint); }
 .row[data-disabled] { cursor: default; }
+
+.groupCell { padding: 0; }
+.groupRow { cursor: default; }

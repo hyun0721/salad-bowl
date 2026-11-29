@@ -14,19 +14,26 @@ export type DataColumn<T> = {
   render: (item: T) => ReactNode
 }
 
+const GROUP_HEADER = Symbol('groupHeader')
+type GroupHeader = { id: Key; [GROUP_HEADER]: ReactNode }
+
 type Props<T extends { id: Key }> = {
   label: string
   columns: DataColumn<T>[]
   items: T[]
   visibleRows?: { count: number; onSort: () => void }
+  sortDescriptor?: SortDescriptor
+  onSortChange?: (sort: SortDescriptor) => void
+  grouping?: { key: (item: T) => string; header: (key: string) => ReactNode }
   rowText: (item: T) => string
   currentId?: Key | null
   onRowAction?: (id: Key) => void
   selection?: Pick<TableProps, 'selectionMode' | 'selectionBehavior' | 'selectedKeys' | 'onSelectionChange' | 'disabledKeys'>
 }
 
-export default function DataTable<T extends { id: Key }>({ label, columns, items, rowText, currentId, onRowAction, visibleRows, selection }: Props<T>) {
-  const [sort, setSort] = useState<SortDescriptor>()
+export default function DataTable<T extends { id: Key }>({ label, columns, items, rowText, currentId, onRowAction, visibleRows, selection, sortDescriptor, onSortChange, grouping }: Props<T>) {
+  const [internalSort, setSort] = useState<SortDescriptor>()
+  const sort = sortDescriptor ?? internalSort
   const sorted = useMemo(() => {
     const value = columns.find((c) => c.id === sort?.column)?.sortValue
     if (!sort || !value) return items
@@ -38,9 +45,23 @@ export default function DataTable<T extends { id: Key }>({ label, columns, items
     })
   }, [items, columns, sort])
 
+  const visible = visibleRows ? sorted.slice(0, visibleRows.count) : sorted
+  const entries: (T | GroupHeader)[] = grouping ? [] : visible
+  const groupKeys: Key[] = []
+  let previousGroup: string | undefined
+  if (grouping) for (const item of visible) {
+    const group = grouping.key(item)
+    if (group !== previousGroup) {
+      const id = `group:${group}`
+      entries.push({ id, [GROUP_HEADER]: grouping.header(group) })
+      groupKeys.push(id)
+    }
+    entries.push(item)
+    previousGroup = group
+  }
   const cellClass = (c: DataColumn<T>) => (c.align === 'end' ? `${styles.cell} ${styles.end}` : styles.cell)
   return (
-    <Table selectedKeys={selection?.selectedKeys ?? []} {...selection} aria-label={label} sortDescriptor={sort} onSortChange={(next) => { setSort(next); visibleRows?.onSort() }} onRowAction={onRowAction} className={styles.table}>
+    <Table selectedKeys={selection?.selectedKeys ?? []} {...selection} disabledKeys={[...(selection?.disabledKeys ?? []), ...groupKeys]} aria-label={label} sortDescriptor={sort} onSortChange={(next) => { setSort(next); onSortChange?.(next); visibleRows?.onSort() }} onRowAction={onRowAction} className={styles.table}>
       <TableHeader columns={columns} className={styles.head}>
         {(c) => (
           <Column id={c.id} isRowHeader={c.isRowHeader} allowsSorting={!!c.sortValue} style={{ width: c.width }} className={cellClass(c)}>
@@ -53,11 +74,15 @@ export default function DataTable<T extends { id: Key }>({ label, columns, items
           </Column>
         )}
       </TableHeader>
-      <TableBody items={visibleRows ? sorted.slice(0, visibleRows.count) : sorted} dependencies={[currentId, columns]}>
-        {(item) => (
-          <Row id={item.id} columns={columns} textValue={rowText(item)}
-            className={item.id === currentId ? `${styles.row} ${styles.current}` : styles.row}>
-            {(c) => <Cell className={cellClass(c)}>{c.render(item)}</Cell>}
+      <TableBody items={entries} dependencies={[currentId, columns]}>
+        {(entry) => !(GROUP_HEADER in entry) ? (
+          <Row id={entry.id} columns={columns} textValue={rowText(entry)}
+            className={entry.id === currentId ? `${styles.row} ${styles.current}` : styles.row}>
+            {(c) => <Cell className={cellClass(c)}>{c.render(entry)}</Cell>}
+          </Row>
+        ) : (
+          <Row id={entry.id} className={styles.groupRow}>
+            <Cell colSpan={columns.length} className={styles.groupCell}>{entry[GROUP_HEADER]}</Cell>
           </Row>
         )}
       </TableBody>
