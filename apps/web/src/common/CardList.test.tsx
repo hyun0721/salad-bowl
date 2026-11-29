@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import CardList from './CardList'
@@ -33,4 +33,24 @@ describe('CardList', () => {
     await user.keyboard('{ArrowDown}{Enter}')
     expect(onAction.mock.calls).toEqual([[1], [2]])
   })
+})
+
+it('measures each sticky header again when it resizes and disconnects on unmount', () => {
+  let resize = () => {}
+  const disconnect = vi.fn()
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(callback: () => void) { resize = callback }
+    observe() {}
+    disconnect = disconnect
+  })
+  const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ height: 36 } as DOMRect)
+  const { unmount } = render(<CardList label="목록" items={items} groups={[{ id: 'day', header: '날짜', items }]} textValue={(i) => i.name}>{(i) => i.name}</CardList>)
+  const section = screen.getByText('날짜').closest('.section')!
+  expect(section).toHaveStyle({ '--group-header-height': '36px' })
+  rect.mockReturnValue({ height: 60 } as DOMRect)
+  act(() => resize())
+  expect(section).toHaveStyle({ '--group-header-height': '60px' })
+  unmount()
+  expect(disconnect).toHaveBeenCalled()
+  rect.mockRestore()
 })

@@ -15,20 +15,17 @@
 .selecting .listCard table td:first-child label { min-height: var(--row-height); }
 .cardTop { display: flex; justify-content: space-between; gap: var(--space-3); font-weight: 600; }
 .cardTop > :first-child { min-width: 0; overflow-wrap: anywhere; }
-.cardMeta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); font-size: var(--text-sub); color: var(--ink-muted); }
 .cardInfo { min-width: 0; overflow-wrap: anywhere; }
-.cardMeta .when { flex: none; margin-left: auto; }
-.cardMemo { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.cardMemo { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; line-height: 18px; padding-block: 3px; }
 .memoLabel { margin-right: var(--space-2); }
-.cardAnnotations, .cardFooter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); font-size: var(--text-sub); color: var(--ink-muted); }
-.cardAnnotations { align-items: baseline; }
-.cardAnnotations > span, .cardFooter > span { margin-left: 0; }
-.cardBody { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-3); font-size: var(--text-sub); color: var(--ink-muted); }
-.cardIdentity { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: flex-end; align-self: start; gap: var(--space-1); max-width: 128px; text-align: right; }
-.cardOwner { max-width: 100%; overflow-wrap: anywhere; }
-.cardBody > .cardAnnotations { grid-column: 1 / -1; }
-.cardBody[data-owner] .cardIdentity { grid-row: 1 / span 2; }
-.cardBody[data-owner] > .cardAnnotations { grid-column: 1; }
+.cardAnnotations { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3); min-width: 0; }
+.cardAnnotations > span, .cardIdentity > span { margin-left: 0; }
+.cardBody, .cardThird { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); font-size: var(--text-sub); color: var(--ink-muted); }
+.cardThird { min-height: 24px; }
+.cardThird > .cardAnnotations { flex: 1; min-width: 40%; }
+.cardIdentity { display: flex; align-items: flex-start; min-height: 24px; gap: var(--space-3); margin-left: auto; min-width: 0; text-align: right; }
+.cardIdentity > span:not(.cardOwner) { flex-shrink: 0; white-space: nowrap; line-height: 24px; }
+.cardOwner { line-height: 18px; padding-block: 3px; min-width: 0; max-width: 128px; overflow-wrap: anywhere; }
 .when, .amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .amount { flex-shrink: 0; text-align: right; }
 .amount[data-type="INCOME"] { color: var(--amount-income); }
@@ -49,7 +46,7 @@
 
 .listScroll { flex: 1; min-height: 0; overflow: auto; }
 .skeletonCard { cursor: default; }
-.skeletonCard .cardTop, .skeletonCard .cardMeta { min-height: 1lh; align-items: center; }
+.skeletonCard .cardTop, .skeletonCard .cardBody { min-height: 1lh; align-items: center; }
 .skeletonInset { margin-right: var(--space-2); }
 .skeletonEnd { margin-left: auto; }
 

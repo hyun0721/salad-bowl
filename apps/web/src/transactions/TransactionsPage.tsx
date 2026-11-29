@@ -330,7 +330,7 @@ export default function TransactionsPage({ today }: Props) {
             <p className={ui.status}>{list.data.length > 0 ? '검색 결과가 없어요.' : isFilterApplied(filter) ? '조건에 맞는 거래가 없어요.' : '이 달에 거래가 없어요.'}</p>
           )}
           {items.length > 0 && (
-            <TransactionList key={JSON.stringify([groupId, month, memberId, search, filter, sort])} items={items} showOwner={inGroup} selectedId={selectedId}
+            <TransactionList key={JSON.stringify([groupId, month, memberId, search, filter, sort])} sort={sort} items={items} showOwner={inGroup} selectedId={selectedId}
               selectedIds={selecting ? selectedIds : undefined} onSelectionChange={setSelectedIds} saving={saving} onTagClick={searchTag}
               onSelect={(id) => { setSelectedId(id); setAdding(false) }} />
           )}

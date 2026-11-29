@@ -6,3 +6,7 @@
 
 .card[data-selected] { background: var(--brand-tint); }
 .card[data-disabled] { cursor: default; }
+
+.groupHeader { position: sticky; top: 0; z-index: 1; }
+
+.section .card { scroll-margin-top: var(--group-header-height, 0px); }
