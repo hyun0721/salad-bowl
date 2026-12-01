@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -73,6 +73,70 @@ describe('UploadForm', () => {
     await user.click(clear)
     expect(screen.queryByText('2026-09.xlsx')).not.toBeInTheDocument()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('keeps the selected file and one pending upload when another file is selected', async () => {
+    let finishUpload!: () => void
+    const pending = new Promise<void>((resolve) => { finishUpload = resolve })
+    let requests = 0
+    server.use(http.post('*/api/imports', async () => {
+      requests++
+      await pending
+      return HttpResponse.json({ batchId: 1, totalRows: 1, createdRows: 1, updatedRows: 0, unchangedRows: 0 })
+    }))
+    const { user } = renderPage(<UploadForm />)
+    const input = await fileInput()
+    await user.upload(input, xlsx())
+    try {
+      await user.click(screen.getByRole('button', { name: '업로드' }))
+      await waitFor(() => expect(requests).toBe(1))
+      expect(screen.getByRole('button', { name: '파일 선택' })).toBeDisabled()
+      await user.upload(input, xlsx('other.xlsx'))
+      expect(screen.getByText('2026-09.xlsx')).toBeVisible()
+      expect(screen.queryByText('other.xlsx')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: '올리는 중' })).toBeDisabled()
+      expect(requests).toBe(1)
+    } finally {
+      finishUpload()
+    }
+    await screen.findByRole('status')
+    expect(requests).toBe(1)
+  })
+
+  it('ignores a dropped file during an upload', async () => {
+    let finishUpload!: () => void
+    const pending = new Promise<void>((resolve) => { finishUpload = resolve })
+    let requests = 0
+    server.use(http.post('*/api/imports', async () => {
+      requests++
+      await pending
+      return HttpResponse.json({ batchId: 1, totalRows: 1, createdRows: 1, updatedRows: 0, unchangedRows: 0 })
+    }))
+    const { user } = renderPage(<UploadForm />)
+    await fileInput()
+    const zone = document.querySelector<HTMLElement>('[aria-label="엑셀 파일 업로드"]')!
+    const dropped = xlsx('dropped.xlsx')
+    const dataTransfer = { items: [{ kind: 'file', type: dropped.type, getAsFile: () => dropped }], files: [dropped], types: ['Files'] }
+    fireEvent.dragEnter(zone, { dataTransfer })
+    fireEvent.drop(zone, { dataTransfer })
+    await waitFor(() => expect(screen.getByText('dropped.xlsx')).toBeVisible())
+    await user.click(screen.getByRole('button', { name: '업로드' }))
+    await waitFor(() => expect(requests).toBe(1))
+    try {
+      const next = xlsx('other.xlsx')
+      const nextTransfer = { items: [{ kind: 'file', type: next.type, getAsFile: () => next }], files: [next], types: ['Files'] }
+      await act(async () => {
+        fireEvent.dragEnter(zone, { dataTransfer: nextTransfer })
+        fireEvent.drop(zone, { dataTransfer: nextTransfer })
+      })
+      expect(screen.getByText('dropped.xlsx')).toBeVisible()
+      expect(screen.queryByText('other.xlsx')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: '올리는 중' })).toBeDisabled()
+      expect(requests).toBe(1)
+    } finally {
+      finishUpload()
+    }
+    await screen.findByRole('status')
   })
 
   it('uploads the chosen file and shows the result', async () => {

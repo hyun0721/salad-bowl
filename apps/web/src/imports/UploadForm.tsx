@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import FileDropZone, { FilePickerButton } from '../common/FileDropZone'
-import { useMediaQuery } from '../common/useMediaQuery'
+import { NARROW, useMediaQuery } from '../common/useMediaQuery'
 import Icon from '../common/Icon'
 import ui from '../common/ui.module.css'
 import { ACCEPTED_UPLOAD_FILE_TYPES, uploadErrorMessage, validateUploadFile, type ImportResult } from './importsApi'
@@ -13,9 +13,10 @@ export default function UploadForm({ onDone }: Props) {
   const upload = useUpload()
   const [file, setFile] = useState<File | null>(null)
   const [clientError, setClientError] = useState<string | null>(null)
-  const mobile = useMediaQuery('(max-width: 820px)')
+  const mobile = useMediaQuery(NARROW)
 
   function choose(next: File | null | undefined) {
+    if (upload.isPending) return
     upload.reset()
     if (!next) return
     const problem = validateUploadFile(next)
@@ -46,7 +47,7 @@ export default function UploadForm({ onDone }: Props) {
           ? '파일 선택 버튼을 눌러 엑셀 파일을 선택하세요'
           : '파일을 끌어다 놓거나 파일 선택 버튼을 누르세요'}</span>
         <span className={ui.muted}>.xlsx · 한 번에 최대 3개월치 · 512KB 이하 · 원본 파일과 개인정보 시트는 저장하지 않아요</span>
-        <FilePickerButton accept={ACCEPTED_UPLOAD_FILE_TYPES} onFile={choose} className={`${ui.button} ${styles.choose}`}>
+        <FilePickerButton accept={ACCEPTED_UPLOAD_FILE_TYPES} onFile={choose} className={`${ui.button} ${styles.choose}`} isDisabled={upload.isPending}>
           파일 선택
         </FilePickerButton>
         {file && (
