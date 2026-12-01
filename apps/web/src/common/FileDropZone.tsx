@@ -15,15 +15,15 @@ export default function FileDropZone({ label, className, onFile, children }: Pro
   )
 }
 
-type PickerProps = { accept: string[]; onFile: (file: File) => void; className?: string; children: ReactNode }
+type PickerProps = { accept: string[]; onFile: (file: File) => void; className?: string; isDisabled?: boolean; children: ReactNode }
 
-export function FilePickerButton({ accept, onFile, className, children }: PickerProps) {
+export function FilePickerButton({ accept, onFile, className, isDisabled, children }: PickerProps) {
   return (
     <FileTrigger acceptedFileTypes={accept} onSelect={(files) => {
       const file = files?.[0]
       if (file) onFile(file)
     }}>
-      <Button className={className}>{children}</Button>
+      <Button className={className} isDisabled={isDisabled}>{children}</Button>
     </FileTrigger>
   )
 }
