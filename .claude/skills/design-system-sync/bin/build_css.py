@@ -5,7 +5,7 @@ Class names become "<Module>-<class>"; `composes` is dropped (previews put both 
 Tokens are re-declared on .sb, and the 820px rules also apply inside .sb-narrow.
 shortcut: MODS and the token regexes follow today's file layout; update them when a module or tokens.css changes shape.
 """
-import re, sys, json
+import os, re, sys, json
 SRC, OUT, ICONS_OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 MODS = [('Ui','common/ui'),('Field','common/Field'),('Select','common/Select'),('Seg','common/Segmented'),
  ('Tabs','common/Tabs'),('Opt','common/OptionButton'),('Ov','common/Overlay'),('Bs','common/BottomSheet'),
@@ -82,15 +82,19 @@ for mod, path in MODS:
     css = strip_comments(open(f'{SRC}/{path}.module.css').read())
     out.append(f'/* {path}.module.css */')
     out += emit(parse(css), mod)
+os.makedirs(os.path.dirname(os.path.abspath(OUT)), exist_ok=True)
 open(OUT, 'w').write('\n'.join(out) + '\n')
 # icons
 ic = open(f'{SRC}/common/Icon.tsx').read()
 block = ic[ic.index('const ICONS = {') + 15: ic.index('} satisfies')]
+block = re.sub(r'^\s*//.*\n', '', block, flags=re.M)  # a comment line above an entry would join the previous icon
 icons = {}
 for m in re.finditer(r"^  '?([a-z-]+)'?: (.*?)(?=^  '?[a-z-]+'?: |\Z)", block, re.S | re.M):
     v = m.group(2).strip().rstrip(',').strip()
     if v.startswith('('): v = v[1:-1].strip()
     v = re.sub(r'</?>', '', v)
     icons[m.group(1)] = re.sub(r'\s+', ' ', v).strip()
+bad = [k for k, v in icons.items() if '//' in v or '{' in v]
+assert not bad, f'TSX left in icons: {bad}'
 json.dump(icons, open(ICONS_OUT, 'w'), ensure_ascii=False)
 print(len(out), 'lines;', len(icons), 'icons')

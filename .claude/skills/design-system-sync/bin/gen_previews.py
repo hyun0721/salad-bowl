@@ -339,9 +339,13 @@ cl = ('<div class="Cl-list" role="grid" aria-label="거래 목록" style="width:
 card_def('CardList', '목록', 420, '좁은 화면에서 표 대신 쓰는 카드 목록',
          panel('좁은 화면 · 날짜 묶음 · 현재 항목', cl, narrow=True))
 
-th = lambda label, w='', end=False, sort=None: (f'<th class="Dt-cell{" Dt-end" if end else ""}"{" data-allows-sorting" if sort is not None else ""}'
-                                                f'{f" style=\"width:{w}\"" if w else ""}>{label}'
-                                                + ('' if not sort else f'<span aria-hidden="true" class="{"Dt-up" if sort == "asc" else ""}">{icon("chevron-down", 14)}</span>') + '</th>')
+def th(label, w='', end=False, sort=None):
+    cls = ' Dt-end' if end else ''
+    sorting = ' data-allows-sorting' if sort is not None else ''
+    style = f' style="width:{w}"' if w else ''
+    up = 'Dt-up' if sort == 'asc' else ''
+    arrow = f'<span aria-hidden="true" class="{up}">{icon("chevron-down", 14)}</span>' if sort else ''
+    return f'<th class="Dt-cell{cls}"{sorting}{style}>{label}{arrow}</th>'
 row = lambda cells, cls='', attrs='': (f'<tr class="Dt-row{cls}"{attrs}>' + ''.join(cells) + '</tr>')
 td = lambda v, end=False: f'<td class="Dt-cell{" Dt-end num" if end else ""}">{v}</td>'
 sel = lambda state: td(checkbox('', state))
