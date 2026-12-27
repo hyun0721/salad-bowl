@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { useAmountFormatter } from '../../common/AmountMask'
+import { useAmountText } from '../../common/AmountMask'
 import HelpButton from '../../common/HelpButton'
 import Icon from '../../common/Icon'
 import Skeleton, { SkeletonRegion } from '../../common/Skeleton'
@@ -66,7 +66,7 @@ export default function TaxAnalysisPage() {
 
 /** 단계 위 공통: 적용 세법·자료 기준일·예상 총급여(TAX-36)과 상태 알림(새 세법 버전, 추정, 근로기간). */
 function Notices({ analysis: a, view }: { analysis: TaxAnalysisView; view: TaxYearView }) {
-  const income = useAmountFormatter('income')
+  const income = useAmountText('income')
   const law = a.law ? `${a.taxYear}년 귀속 v${a.law.versionNo} · 적용일 ${seoulDate(a.law.appliedAt)}` : `${a.taxYear}년 귀속 세법 준비 중`
   const asOf = asOfText(a.asOfDateMin, a.asOfDateMax)
   return (

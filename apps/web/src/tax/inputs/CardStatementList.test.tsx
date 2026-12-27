@@ -227,6 +227,8 @@ describe('신용·체크 자료', () => {
     await user.click(within(dialog).getByRole('button', { name: '삭제' }))
 
     expect(await screen.findByText('등록한 신용·체크 자료가 없어요.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '신용·체크 자료' })).toHaveFocus()
+    expect(screen.getByText('A카드 자료를 삭제했어요.')).toHaveAttribute('role', 'status')
     expect(new URL(url).search).toBe('?rowVersion=5')
   })
 

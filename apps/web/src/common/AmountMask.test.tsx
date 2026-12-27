@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { AmountMaskProvider, useAmountMask, useAmountFormatter } from './AmountMask'
+import { AmountMaskProvider, AmountText, useAmountMask, useAmountFormatter } from './AmountMask'
 import TotalsCards from './TotalsCards'
 import DistributionBars from '../dashboard/DistributionBars'
 import MemberTotalsDialog from '../dashboard/MemberTotalsDialog'
@@ -51,10 +51,10 @@ it('masks totals and distribution text, titles and accessible names', () => {
       positiveTotal={100000} members={[{ userId: 1, nickname: '가상' }]} onSelect={() => {}} />
   </AmountMaskProvider>)
   expect(screen.getByRole('button', { name: '수입 ₩ 67,890' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: '지출 ₩ •••••' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '지출 금액 숨김' })).toBeInTheDocument()
   expect(container.innerHTML).not.toContain('12,345')
   expect(screen.getByTitle('가상 -₩ ••••• · 환불 초과')).toBeInTheDocument()
-  expect(screen.getByRole('img')).toHaveAttribute('aria-label', '식비 0.0%, 가상 -₩ ••••• · 환불 초과')
+  expect(screen.getByRole('img', { name: '식비 0.0%, 가상 -금액 숨김 · 환불 초과' })).toBeInTheDocument()
 })
 it.each(['income', 'expense'] as const)('masks member dialog by shown kind: %s', (kind) => {
   localStorage.setItem(key, JSON.stringify({ EXPENSE: true }))
@@ -77,4 +77,10 @@ it('uses saved transaction type for both table cells and cards, retaining signs'
     expect(screen.getByRole('region', { name: type }).innerHTML).not.toContain('12,345')
   }
   expect(screen.getByRole('region', { name: 'INCOME' })).toHaveTextContent('+₩ 12,345')
+})
+
+it('names masked amounts without changing the visible text', () => {
+  const { container } = render(<p><AmountText>{'합계 -₩ ••••• · 계 ••••• · ₩ 100'}</AmountText></p>)
+  expect(container).toHaveTextContent('합계 -₩ ••••• · 계 ••••• · ₩ 100')
+  expect(screen.getAllByRole('img', { name: '금액 숨김' }).map((node) => node.textContent)).toEqual(['₩ •••••', '•••••'])
 })

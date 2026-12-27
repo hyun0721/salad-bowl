@@ -91,6 +91,8 @@ describe('group admin tools', () => {
 
     const link = `${window.location.origin}/invite/abc123`
     expect(await screen.findByLabelText('초대 주소')).toHaveValue(link)
+    expect(screen.getByRole('button', { name: '새 링크 만들기' })).toHaveFocus()
+    expect(screen.getByText('초대 링크를 만들었어요.')).toHaveAttribute('role', 'status')
     expect(screen.getByText('10-26 12:00까지')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '링크 복사' }))
     expect(await screen.findByText('링크를 복사했어요.')).toBeInTheDocument()

@@ -65,7 +65,7 @@ export default function TransactionPanel({ tx, onDeleted, onSaved, loadDraft, on
 
   function onSave(event: FormEvent) {
     event.preventDefault()
-    if (invalidMinor) return
+    if (invalidMinor || update.isPending) return
     const patch: TransactionPatch = {}
     if (type !== tx.type) patch.type = type
     if (major !== tx.categoryMajor) patch.categoryMajor = major
@@ -125,7 +125,8 @@ export default function TransactionPanel({ tx, onDeleted, onSaved, loadDraft, on
                 confirmLabel="삭제 확인" isPending={remove.isPending} error={remove.isError ? errorMessage(remove.error) : null}
                 onOpen={() => remove.reset()} onConfirm={(close) => remove.mutate(tx.id, { onSuccess: () => { close(); onDeleted() } })} />
             )}
-            <button type="submit" className={`${ui.button} ${ui.primary} ${ui.cta} ${styles.save}`} disabled={update.isPending || invalidMinor}>저장</button>
+            <button type="submit" className={`${ui.button} ${ui.primary} ${ui.cta} ${styles.save}`} disabled={invalidMinor}
+              aria-disabled={update.isPending} data-pending={update.isPending || undefined}>저장</button>
           </div>
         </form>
       ) : (

@@ -1,5 +1,5 @@
 import { useIsMutating } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Checkbox from '../common/Checkbox'
 import Dialog from '../common/Dialog'
 import Icon from '../common/Icon'
@@ -22,6 +22,15 @@ export default function MonthDataDialog({ coverage, onClose, onDeleted }: Props)
   const [step, setStep] = useState<Step>('summary')
   const [includeManual, setIncludeManual] = useState(false)
   const [typed, setTyped] = useState('')
+  const introRef = useRef<HTMLParagraphElement>(null)
+  const deleteRef = useRef<HTMLButtonElement>(null)
+  const previousStep = useRef(step)
+  useEffect(() => {
+    // 누른 버튼이 사라지면 포커스가 '닫기'로 간다. 새 단계의 안내, 취소했으면 삭제 버튼으로 옮긴다.
+    if (previousStep.current === step) return
+    previousStep.current = step
+    ;(step === 'summary' ? deleteRef : introRef).current?.focus()
+  }, [step])
   const remove = useDeleteMonth()
   const uploading = useIsMutating({ mutationKey: ['upload'] }) > 0
   const target = includeManual ? `거래 ${importedCount + manualCount}건` : `업로드한 거래 ${importedCount}건`
@@ -58,7 +67,7 @@ export default function MonthDataDialog({ coverage, onClose, onDeleted }: Props)
           {uploading && <p className={ui.status}>업로드가 끝난 뒤 삭제할 수 있어요.</p>}
           <div className={ui.row}>
             <button type="button" className={ui.button} onClick={() => setStep('upload')}>다시 업로드</button>
-            <button type="button" className={`${ui.button} ${ui.danger}`} disabled={uploading}
+            <button ref={deleteRef} type="button" className={`${ui.button} ${ui.danger}`} disabled={uploading}
               onClick={() => setStep('confirm')}><Icon name="trash" size={18} />이 달 데이터 삭제</button>
           </div>
         </div>
@@ -66,14 +75,14 @@ export default function MonthDataDialog({ coverage, onClose, onDeleted }: Props)
 
       {step === 'upload' && (
         <>
-          <p className={ui.status}>뱅크샐러드에서 내려받은 엑셀(.xlsx)을 올려 주세요. 여러 달이 들어 있어도 거래 일자에 맞게 반영돼요.</p>
+          <p ref={introRef} tabIndex={-1} className={ui.status}>뱅크샐러드에서 내려받은 엑셀(.xlsx)을 올려 주세요. 여러 달이 들어 있어도 거래 일자에 맞게 반영돼요.</p>
           <UploadForm />
         </>
       )}
 
       {step === 'confirm' && (
         <div className={ui.stack}>
-          <p>
+          <p ref={introRef} tabIndex={-1}>
             {target}을 영구 삭제해요. 바꾼 카테고리·메모·숨김과 수정 이력도 함께 사라져요.
             같은 엑셀을 다시 올리면 거래는 돌아오지만 수정한 내용은 돌아오지 않아요.
           </p>

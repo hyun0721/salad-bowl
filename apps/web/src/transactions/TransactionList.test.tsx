@@ -132,6 +132,8 @@ it.each([false, true])('updates day totals and masking after render (narrow=%s)'
   expect(screen.getByText('10월 5일 (월)').parentElement).toHaveTextContent('-₩ 4,000')
   rerender(view(-8000))
   expect(screen.getByText('10월 5일 (월)').parentElement).toHaveTextContent('-₩ 8,000')
+  if (narrow) expect(screen.getByRole('row', { name: /지출 -₩ 8,000/ })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: '지출 가리기' }))
+  if (narrow) expect(screen.getByRole('row', { name: /지출 금액 숨김/ })).toBeInTheDocument()
   expect(screen.getByText('10월 5일 (월)').parentElement).toHaveTextContent('-₩ •••••')
 })

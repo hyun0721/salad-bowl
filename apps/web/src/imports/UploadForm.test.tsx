@@ -39,10 +39,10 @@ describe('UploadForm', () => {
     expect(screen.getByText('example.xlsx')).toBeVisible()
     expect(screen.getByText('2 KB')).toBeVisible()
     await user.click(screen.getByRole('button', { name: '업로드' }))
-    await screen.findByRole('status')
+    await screen.findByText('업로드가 끝났어요.')
     await user.click(screen.getByRole('button', { name: '선택 취소' }))
     expect(screen.queryByText('example.xlsx')).not.toBeInTheDocument()
-    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.queryByText('업로드가 끝났어요.')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: '업로드' })).toBeDisabled()
   })
 
@@ -64,15 +64,15 @@ describe('UploadForm', () => {
       // 비활성 버튼은 브라우저가 누르기를 막는다. jsdom에서 눌러 보면 React Aria의 누르기 상태가 남아 이후 테스트가 틀어진다.
       expect(clear).toBeDisabled()
       expect(screen.getByText('2026-09.xlsx')).toBeVisible()
-      expect(screen.getByRole('button', { name: '올리는 중' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: '올리는 중' })).toHaveAttribute('aria-disabled', 'true')
     } finally {
       finishUpload()
     }
-    await screen.findByRole('status')
+    await screen.findByText('업로드가 끝났어요.')
     expect(clear).toBeEnabled()
     await user.click(clear)
     expect(screen.queryByText('2026-09.xlsx')).not.toBeInTheDocument()
-    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.queryByText('업로드가 끝났어요.')).not.toBeInTheDocument()
   })
 
   it('keeps the selected file and one pending upload when another file is selected', async () => {
@@ -94,12 +94,12 @@ describe('UploadForm', () => {
       await user.upload(input, xlsx('other.xlsx'))
       expect(screen.getByText('2026-09.xlsx')).toBeVisible()
       expect(screen.queryByText('other.xlsx')).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: '올리는 중' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: '올리는 중' })).toHaveAttribute('aria-disabled', 'true')
       expect(requests).toBe(1)
     } finally {
       finishUpload()
     }
-    await screen.findByRole('status')
+    await screen.findByText('업로드가 끝났어요.')
     expect(requests).toBe(1)
   })
 
@@ -131,12 +131,12 @@ describe('UploadForm', () => {
       })
       expect(screen.getByText('dropped.xlsx')).toBeVisible()
       expect(screen.queryByText('other.xlsx')).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: '올리는 중' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: '올리는 중' })).toHaveAttribute('aria-disabled', 'true')
       expect(requests).toBe(1)
     } finally {
       finishUpload()
     }
-    await screen.findByRole('status')
+    await screen.findByText('업로드가 끝났어요.')
   })
 
   it('uploads the chosen file and shows the result', async () => {
@@ -152,13 +152,40 @@ describe('UploadForm', () => {
     await user.upload(await fileInput(), xlsx())
     await user.click(screen.getByRole('button', { name: '업로드' }))
 
-    const result = await screen.findByRole('status')
+    const result = (await screen.findByText('업로드가 끝났어요.')).parentElement!
+    expect(result).toHaveAttribute('role', 'status')
     expect(result).toHaveTextContent('전체168건')
     expect(result).toHaveTextContent('신규160건')
     expect(result).toHaveTextContent('갱신3건')
     expect(result).toHaveTextContent('변경 없음5건')
     expect(receivedName).toBe('2026-09.xlsx')
     expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ createdRows: 160 }))
+  })
+
+  it('announces the chosen file and keeps focus on the upload button', async () => {
+    let requests = 0
+    let finishUpload!: () => void
+    const pending = new Promise<void>((resolve) => { finishUpload = resolve })
+    server.use(http.post('*/api/imports', async () => {
+      requests += 1
+      await pending
+      return HttpResponse.json({ batchId: 1, totalRows: 1, createdRows: 1, updatedRows: 0, unchangedRows: 0 })
+    }))
+    const { user } = renderPage(<UploadForm />)
+    const chosen = await screen.findByRole('status', { name: '선택한 파일' })
+    expect(chosen).toBeEmptyDOMElement()
+    await user.upload(await fileInput(), xlsx())
+    expect(chosen).toHaveTextContent('2026-09.xlsx 파일을 선택했어요.')
+
+    const submit = screen.getByRole('button', { name: '업로드' })
+    submit.focus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(submit).toHaveAttribute('aria-disabled', 'true'))
+    await user.keyboard('{Enter}')
+    finishUpload()
+    await screen.findByText('업로드가 끝났어요.')
+    expect(submit).toHaveFocus()
+    expect(requests).toBe(1)
   })
 
   it('rejects non-xlsx and oversized files before uploading', async () => {

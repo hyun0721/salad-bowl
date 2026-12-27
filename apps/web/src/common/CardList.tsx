@@ -37,9 +37,9 @@ export default function CardList<T extends { id: Key }>({ label, items, textValu
         <GridListSection className={styles.section} key={group.id} id={group.id}>
           {/* 머리글 클릭이 첫 거래로 포커스를 옮겨 Enter 동작을 실행하지 않게 한다. */}
           <GridListHeader ref={measureGroupHeader} onMouseDown={(event) => { event.preventDefault(); event.stopPropagation() }} className={styles.groupHeader}>{group.header}</GridListHeader>
-          <Collection items={group.items} dependencies={[currentId, children]}>{renderItem}</Collection>
+          <Collection items={group.items} dependencies={[currentId, children, textValue]}>{renderItem}</Collection>
         </GridListSection>
-      )) : <Collection items={items} dependencies={[currentId, children]}>{renderItem}</Collection>}
+      )) : <Collection items={items} dependencies={[currentId, children, textValue]}>{renderItem}</Collection>}
     </GridList>
   )
 }

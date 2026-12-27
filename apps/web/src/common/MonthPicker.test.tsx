@@ -28,6 +28,15 @@ describe('MonthPicker', () => {
     expect(onChange.mock.calls).toEqual([['2026-11'], ['2027-01']])
   })
 
+  it('announces the month reached with a step button only', async () => {
+    render(<MonthPicker label="시작 월" month="2026-12" onChange={() => {}} />)
+    await userEvent.setup().click(screen.getByRole('button', { name: '시작 월 다음 달' }))
+    const announced = screen.getByText('시작 월 2027년 1월')
+    expect(announced).toHaveAttribute('aria-live', 'polite')
+    fireEvent.change(screen.getByLabelText('시작 월'), { target: { value: '2026-03' } })
+    expect(announced).toBeEmptyDOMElement()
+  })
+
   it('reports a complete month typed into the input', () => {
     const onChange = vi.fn()
     render(<MonthPicker month="2026-10" onChange={onChange} />)

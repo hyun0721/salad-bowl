@@ -412,7 +412,8 @@ describe('TransactionsPage', () => {
     const { client } = renderPage(<TransactionsPage today={today} />, { groups })
     const list = await screen.findByRole('grid', { name: '거래 목록' })
     expect(within(list).getAllByRole('row')).toHaveLength(narrow ? 301 : 302)
-    const status = screen.getByRole('status')
+    const status = screen.getByText('300 / 601건 표시')
+    expect(status).toHaveAttribute('role', 'status')
     expect(status).toHaveTextContent('300 / 601건 표시')
     expect(screen.queryByRole('navigation', { name: '거래 목록 페이지' })).not.toBeInTheDocument()
     expect(observers.at(-1)!.options?.rootMargin).toBe('600px')
@@ -441,7 +442,7 @@ describe('TransactionsPage', () => {
     expect(last.disconnect).toHaveBeenCalled()
     expect(sentinel).not.toBeInTheDocument()
     fireEvent.change(screen.getByRole('searchbox', { name: '검색' }), { target: { value: '거래 601' } })
-    expect(screen.getByRole('status')).toHaveTextContent('1 / 1건 표시')
+    expect(screen.getByText('1 / 1건 표시')).toHaveAttribute('role', 'status')
     expect(within(screen.getByRole('grid', { name: '거래 목록' })).getByText('거래 601')).toBeInTheDocument()
   }, 20000)
 
@@ -460,7 +461,7 @@ describe('TransactionsPage', () => {
     renderPage(<TransactionsPage today={today} />, { groups })
 
     const list = await screen.findByRole('grid', { name: '거래 목록' })
-    const card = within(list).getByRole('row', { name: description })
+    const card = within(list).getByRole('row', { name: `${description}, 지출 -₩ 123,456,789,012, 식비 · ${categoryMinor}` })
     expect(within(card).getByText(description, { exact: true })).toBeVisible()
     expect(card).toHaveTextContent(categoryMinor)
     expect(card).toHaveTextContent('-₩ 123,456,789,012')
@@ -898,7 +899,7 @@ describe('TransactionsPage', () => {
     await screen.findByText('김밥')
     await user.type(screen.getByRole('searchbox', { name: '검색' }), '없는말')
 
-    expect(screen.getByText('검색 결과가 없어요.')).toBeInTheDocument()
+    expect(within(screen.getByRole('status', { name: '조회 결과' })).getByText('검색 결과가 없어요.')).toBeInTheDocument()
     expect(screen.queryByText('이 달에 거래가 없어요.')).not.toBeInTheDocument()
   })
 

@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -88,6 +88,29 @@ describe('TransactionPanel', () => {
     expect(screen.getByRole('button', { name: '저장' })).toBeDisabled()
     fireEvent.submit(screen.getByRole('button', { name: '저장' }).closest('form')!)
     expect(patch).not.toHaveBeenCalled()
+  })
+
+  it('keeps focus on the save button and ignores repeated saves while saving', async () => {
+    auditsHandler()
+    let requests = 0
+    let finish!: () => void
+    const pending = new Promise<void>((resolve) => { finish = resolve })
+    server.use(http.patch('*/api/transactions/7', async () => {
+      requests += 1
+      await pending
+      return HttpResponse.json({ ...mine, memo: '메모' })
+    }))
+    const { user } = renderPage(<TransactionPanel tx={mine} onDeleted={vi.fn()} />)
+    await user.type(await screen.findByLabelText('메모'), '메모')
+    const save = screen.getByRole('button', { name: '저장' })
+    await user.click(save)
+    await waitFor(() => expect(save).toHaveAttribute('aria-disabled', 'true'))
+    await user.keyboard('{Enter}')
+    finish()
+    expect(await screen.findByText('저장했어요.')).toBeInTheDocument()
+    await waitFor(() => expect(save).toHaveAttribute('aria-disabled', 'false'))
+    expect(save).toHaveFocus()
+    expect(requests).toBe(1)
   })
 
   it('calls onSaved after a successful update', async () => {

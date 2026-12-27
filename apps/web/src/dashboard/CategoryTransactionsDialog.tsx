@@ -6,12 +6,12 @@ import { useScrollActivity } from '../common/useScrollActivity'
 import scrollStyles from '../common/ScrollActivity.module.css'
 import DataTable from '../common/DataTable'
 import { DialogFrame } from '../common/Dialog'
-import { useAmountFormatter } from '../common/AmountMask'
+import { useAmountText } from '../common/AmountMask'
 import Icon from '../common/Icon'
 import SortButton from '../common/SortButton'
 import ui from '../common/ui.module.css'
 import { NARROW, useMediaQuery } from '../common/useMediaQuery'
-import { TransactionCard, transactionColumns } from '../transactions/transactionRows'
+import { TransactionCard, transactionColumns, useTransactionName } from '../transactions/transactionRows'
 import TransactionPanel from '../transactions/TransactionPanel'
 import { TransactionListSkeleton } from '../transactions/TransactionList'
 import { DEFAULT_SORT, SORT_OPTIONS, type TransactionSort } from '../transactions/transactionQuery'
@@ -22,7 +22,8 @@ type Props = { groupId: number; month: string; category: string | null; minor?: 
 
 export default function CategoryTransactionsDialog({ groupId, month, category, minor, onClose }: Props) {
   const onScroll = useScrollActivity()
-  const formatWon = useAmountFormatter('EXPENSE')
+  const formatWon = useAmountText('EXPENSE')
+  const transactionName = useTransactionName(true)
   const navigate = useNavigate()
   const narrow = useMediaQuery(NARROW)
   const [selectedId, setSelectedId] = useState<number | null>(null)
@@ -109,7 +110,7 @@ export default function CategoryTransactionsDialog({ groupId, month, category, m
             {items.length === 0 ? <p className={ui.status}>거래가 없어요.</p> : (
               <div ref={listRef} className={`${styles.dialogList} ${styles.transactionList} ${scrollStyles.scroll}`} onScroll={onScroll} data-dialog-list="">
                 {narrow ? (
-                  <CardList label="거래 목록" items={items} textValue={(tx) => tx.description} onAction={(id) => showTransaction(Number(id))}>
+                  <CardList label="거래 목록" items={items} textValue={transactionName} onAction={(id) => showTransaction(Number(id))}>
                     {(tx) => <TransactionCard tx={tx} showOwner showMajor={false} />}
                   </CardList>
                 ) : <DataTable label="거래 목록" columns={transactionColumns(true, false)} items={items} rowText={(tx) => tx.description} onRowAction={(id) => showTransaction(Number(id))} />}
