@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import DonutChart, { sliceStyle } from '../common/DonutChart'
 import { NARROW, useMediaQuery } from '../common/useMediaQuery'
-import { useAmountFormatter } from '../common/AmountMask'
+import { AmountText, spokenAmount, useAmountFormatter } from '../common/AmountMask'
 import ui from '../common/ui.module.css'
 import { percent } from './percent'
 import styles from './CategoryBreakdown.module.css'
@@ -61,7 +61,7 @@ export default function CategoryBreakdown({ groupId, month, summary }: Props) {
               return (
                 <li key={item.category}>
                   <button type="button" className={styles.row}
-                    aria-label={`${item.category} ${percent(item.expense, total)} ${formatWon(item.expense)}`}
+                    aria-label={spokenAmount(`${item.category} ${percent(item.expense, total)} ${formatWon(item.expense)}`)}
                     // 대화상자가 닫히며 터치로 연 행에 포커스가 돌아와도 강조가 남지 않게, 마우스 호버와 키보드 포커스만 강조한다.
                     onPointerEnter={(e) => { if (e.pointerType === 'mouse') setActiveId(item.category) }} onPointerLeave={() => setActiveId(null)}
                     onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) setActiveId(item.category) }} onBlur={() => setActiveId(null)}
@@ -69,7 +69,7 @@ export default function CategoryBreakdown({ groupId, month, summary }: Props) {
                     <span aria-hidden="true" className={swatch.pattern === 'solid' ? styles.swatch : `${styles.swatch} ${styles[swatch.pattern]}`}
                       style={{ '--swatch-color': `var(--chart-${swatch.slot})` } as React.CSSProperties} />
                     <span className={styles.name}>{item.category}</span>
-                    <span className={styles.amount}>{formatWon(item.expense)}</span>
+                    <span className={styles.amount}><AmountText>{formatWon(item.expense)}</AmountText></span>
                     <span className={styles.percent}>{percent(item.expense, total)}</span>
                   </button>
                 </li>

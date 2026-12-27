@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { useAmountFormatter } from '../../common/AmountMask'
+import { useAmountText } from '../../common/AmountMask'
 import { errorMessage } from '../../common/errorMessage'
 import HelpButton from '../../common/HelpButton'
 import MoneyField from '../../common/MoneyField'
@@ -80,7 +80,7 @@ type Props = { editor: ReturnType<typeof usePlanEditor>; ready: boolean }
 
 /** ② 지출계획(TAX-51·70·75). 미완료·세법 준비 중에도 입력은 열려 있고 [계산하기]는 저장만 한다. */
 export default function PlanStep({ editor, ready }: Props) {
-  const won = useAmountFormatter('expense')
+  const won = useAmountText('expense')
   const { values, error } = editor
   const column = (field: Field) => sum(ROWS.map(([row]) => values[row][field]))
   return (

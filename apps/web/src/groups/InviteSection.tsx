@@ -35,11 +35,12 @@ export default function InviteSection({ groupId, memberCount }: { groupId: numbe
           <h3 id="invite-title" className={styles.subTitle}>초대 링크</h3>
           <HelpButton title="초대 링크">링크는 7일간 유효해요. 받은 사람은 로그인하거나 가입한 뒤 합류할 수 있어요.</HelpButton>
         </div>
-        <button type="button" className={ui.button} disabled={full || createInvite.isPending}
-          onClick={() => { setCopied(null); createInvite.mutate(groupId) }}>
+        <button type="button" className={ui.button} disabled={full} aria-disabled={createInvite.isPending} data-pending={createInvite.isPending || undefined}
+          onClick={() => { if (createInvite.isPending) return; setCopied(null); createInvite.mutate(groupId) }}>
           {link ? '새 링크 만들기' : '초대 링크 만들기'}
         </button>
       </div>
+      <p role="status" className={ui.srOnly}>{invite ? '초대 링크를 만들었어요.' : ''}</p>
       {full && <p className={ui.status}>정원(6명)이 찼어요. 멤버를 내보낸 뒤 초대하세요.</p>}
       {invite && link && (
         <div className={ui.stack}>

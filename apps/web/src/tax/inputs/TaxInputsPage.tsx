@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useAmountFormatter } from '../../common/AmountMask'
+import { useAmountText } from '../../common/AmountMask'
 import Icon from '../../common/Icon'
 import Skeleton, { SkeletonRegion } from '../../common/Skeleton'
 import ui from '../../common/ui.module.css'
@@ -61,7 +61,7 @@ export default function TaxInputsPage() {
           <div className={styles.columns}>
             <div className={styles.column}>
               <BasicInfoCard view={view} onEdit={() => setEditing(true)} />
-              <CardStatementList view={view} defaultAsOfDate={defaultAsOfDate} />
+              <CardStatementList key={view.taxYear} view={view} defaultAsOfDate={defaultAsOfDate} />
               <CashReceiptSection view={view} defaultAsOfDate={defaultAsOfDate} />
             </div>
             <YearTotalsTable view={view} />
@@ -83,7 +83,7 @@ export default function TaxInputsPage() {
 }
 
 function BasicInfoCard({ view, onEdit }: { view: TaxYearView; onEdit: () => void }) {
-  const income = useAmountFormatter('income')
+  const income = useAmountText('income')
   const fullYear = view.workStartMonth === 1 && view.workEndMonth === 12
   return (
     <section aria-labelledby="tax-basic-title" className={ui.card}>

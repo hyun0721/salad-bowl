@@ -1,5 +1,5 @@
 import { formatMonthLabel } from '../common/format'
-import { useAmountFormatter } from '../common/AmountMask'
+import { AmountText, spokenAmount, useAmountFormatter } from '../common/AmountMask'
 import type { CategoryTrend } from './dashboardApi'
 import { expenseChange } from './expenseChange'
 import styles from './CategoryTrend.module.css'
@@ -27,8 +27,8 @@ export default function TrendTable({ months, categories, label }: CategoryTrend 
           const value = row.expenses[index] ?? 0
           const change = expenseChange(value, index === 0 ? undefined : row.expenses[index - 1] ?? 0, formatWon)
           const description = `${formatMonthLabel(months[index])} ${value < 0 ? '-' : ''}${formatWon(value)}, ${change.comparison}`
-          return <td key={months[index]} title={description} aria-label={description}
-            className={change.direction > 0 ? styles.expenseIncrease : change.direction < 0 ? styles.expenseDecrease : undefined}>{change.label}</td>
+          return <td key={months[index]} title={description} aria-label={spokenAmount(description)}
+            className={change.direction > 0 ? styles.expenseIncrease : change.direction < 0 ? styles.expenseDecrease : undefined}><AmountText>{change.label}</AmountText></td>
         })}
       </tr>)}</tbody>
     </table>

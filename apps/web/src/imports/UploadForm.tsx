@@ -32,7 +32,7 @@ export default function UploadForm({ onDone }: Props) {
 
   function onSubmit(event: FormEvent) {
     event.preventDefault()
-    if (!file) return
+    if (!file || upload.isPending) return
     upload.mutate(file, { onSuccess: (result) => onDone?.(result) })
   }
 
@@ -61,8 +61,10 @@ export default function UploadForm({ onDone }: Props) {
           </span>
         )}
       </FileDropZone>
+      <p role="status" aria-label="선택한 파일" className={ui.srOnly}>{file ? `${file.name} 파일을 선택했어요.` : ''}</p>
       <div className={styles.actions}>
-        <button type="submit" className={`${ui.button} ${ui.primary} ${ui.cta}`} disabled={!file || upload.isPending}>
+        <button type="submit" className={`${ui.button} ${ui.primary} ${ui.cta}`} disabled={!file}
+          aria-disabled={upload.isPending} data-pending={upload.isPending || undefined}>
           <Icon name="upload" size={18} />{upload.isPending ? '올리는 중' : '업로드'}
         </button>
       </div>

@@ -114,7 +114,7 @@ describe('CoverageSection', () => {
     await user.upload(dialog.querySelector<HTMLInputElement>('input[type="file"]')!,
       new File([new Uint8Array(10)], 'feb.xlsx'))
     await user.click(within(dialog).getByRole('button', { name: '업로드' }))
-    expect(await within(dialog).findByRole('status')).toHaveTextContent('신규90건')
+    expect((await within(dialog).findByText('업로드가 끝났어요.')).parentElement).toHaveTextContent('신규90건')
     await user.click(within(dialog).getByRole('button', { name: '닫기' }))
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -149,7 +149,7 @@ describe('CoverageSection', () => {
     await user.click(within(dialog).getByRole('button', { name: '업로드' }))
 
     await waitFor(() => expect(within(dialog).getByRole('button', { name: '닫기' })).toBeDisabled())
-    expect(await within(dialog).findByRole('status')).toHaveTextContent('신규1건')
+    expect((await within(dialog).findByText('업로드가 끝났어요.')).parentElement).toHaveTextContent('신규1건')
     expect(within(dialog).getByRole('button', { name: '닫기' })).toBeEnabled()
   })
 
@@ -186,7 +186,7 @@ describe('CoverageSection', () => {
     const dialog = screen.getByRole('dialog', { name: '2026년 9월 데이터' })
     await user.click(within(dialog).getByRole('button', { name: '이 달 데이터 삭제' }))
 
-    expect(within(dialog).getByText(/업로드한 거래 168건을 영구 삭제해요/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/업로드한 거래 168건을 영구 삭제해요/)).toHaveFocus()
     expect(dialog.parentElement).toHaveClass('pinned')
     const confirm = within(dialog).getByRole('button', { name: '삭제' })
     expect(confirm).toBeDisabled()
@@ -230,6 +230,15 @@ describe('CoverageSection', () => {
     expect(within(dialog).getByLabelText('삭제하려면 2026-09를 입력하세요')).toHaveValue('2026-09')
   })
 
+  it('moves focus to the guidance when re-uploading and announces the year', async () => {
+    handlers([{ month: '2026-09', importedCount: 168, manualCount: 0 }])
+    const { user } = renderPage(<CoverageSection today={today} />)
+    expect(await screen.findByText('2026년')).toHaveAttribute('aria-live', 'polite')
+    await user.click(await screen.findByRole('button', { name: '2026년 9월 등록됨 168건, 데이터 관리' }))
+    await user.click(screen.getByRole('button', { name: '다시 업로드' }))
+    expect(screen.getByText(/뱅크샐러드에서 내려받은 엑셀/)).toHaveFocus()
+  })
+
   it('resets the delete confirmation when it is cancelled', async () => {
     handlers([{ month: '2026-09', importedCount: 168, manualCount: 12 }])
     const { user } = renderPage(<CoverageSection today={today} />)
@@ -241,6 +250,7 @@ describe('CoverageSection', () => {
     await user.type(within(dialog).getByLabelText('삭제하려면 2026-09를 입력하세요'), '2026-09')
     expect(within(dialog).getByRole('button', { name: '삭제' })).toBeEnabled()
     await user.click(within(dialog).getByRole('button', { name: '취소' }))
+    expect(within(dialog).getByRole('button', { name: '이 달 데이터 삭제' })).toHaveFocus()
     await user.click(within(dialog).getByRole('button', { name: '이 달 데이터 삭제' }))
 
     expect(within(dialog).getByLabelText('삭제하려면 2026-09를 입력하세요')).toHaveValue('')

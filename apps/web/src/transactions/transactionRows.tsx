@@ -1,9 +1,11 @@
+import { useCallback } from 'react'
 import { extractTags, removeTags } from './memoTags'
-import { TransactionAmount } from '../common/AmountMask'
+import { TransactionAmount, useSpokenTransactionAmount } from '../common/AmountMask'
 import type { DataColumn } from '../common/DataTable'
 import { formatDateTime } from '../common/format'
 import ui from '../common/ui.module.css'
 import styles from './TransactionsPage.module.css'
+import { TYPE_LABELS } from './TransactionPanel'
 import type { TransactionView } from './transactionsApi'
 
 // 대분류 하나만 모아 보는 창은 제목이 대분류라 showMajor=false로 소분류만 보인다.
@@ -33,6 +35,15 @@ export function transactionColumns(showOwner: boolean, showMajor = true, onTagCl
     { id: 'amount', label: '금액', width: '120px', align: 'end', sortValue: (tx) => tx.amount,
       render: (tx) => <span className={styles.amount} data-type={tx.type}><TransactionAmount type={tx.type} amount={tx.amount} /></span> },
   ]
+}
+
+/** 카드 행의 접근성 이름. 스크린리더는 행 이름만 읽고 넘어가므로 내용과 함께 금액·분류까지 담는다. */
+// oxlint-disable-next-line react/only-export-components
+export function useTransactionName(showOwner: boolean) {
+  const amount = useSpokenTransactionAmount()
+  return useCallback((tx: TransactionView) => (
+    [tx.description, `${TYPE_LABELS[tx.type]} ${amount(tx.type, tx.amount)}`, category(tx, true), showOwner && tx.ownerNickname].filter(Boolean).join(', ')
+  ), [amount, showOwner])
 }
 
 /** 좁은 화면의 거래·분류·부가 정보는 항상 세 줄로 표시한다. */

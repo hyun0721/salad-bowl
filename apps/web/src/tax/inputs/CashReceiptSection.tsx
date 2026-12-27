@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useAmountFormatter } from '../../common/AmountMask'
+import { useAmountText } from '../../common/AmountMask'
 import HelpButton from '../../common/HelpButton'
 import Icon from '../../common/Icon'
 import ui from '../../common/ui.module.css'
@@ -11,7 +11,7 @@ import styles from './inputs.module.css'
 /** 현금영수증 자료(연도에 1건). 한 번도 입력하지 않았으면 4칸이 빈 미완료다(TAX-24). 삭제는 없다(D19). */
 export default function CashReceiptSection({ view, defaultAsOfDate }: { view: TaxYearView; defaultAsOfDate: string }) {
   const [open, setOpen] = useState(false)
-  const expense = useAmountFormatter('expense')
+  const expense = useAmountText('expense')
   const cash = view.cashReceipt
   const status = !cash ? '미완료 · 4칸 빔' : cash.blankCount > 0 ? `미완료 · 빈 칸 ${cash.blankCount}개` : null
   return (

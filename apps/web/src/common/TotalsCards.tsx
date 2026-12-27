@@ -1,4 +1,4 @@
-import { useAmountFormatter } from './AmountMask'
+import { AmountText, spokenAmount, useAmountFormatter } from './AmountMask'
 import Skeleton from './Skeleton'
 import ui from './ui.module.css'
 import styles from './TotalsCards.module.css'
@@ -16,10 +16,10 @@ export default function TotalsCards({ income, expense, onSelect, opensDialog }: 
     <div className={styles.totals}>
       {KINDS.map(([kind, label]) => (
         <button key={kind} type="button" aria-haspopup={opensDialog ? 'dialog' : undefined}
-          aria-label={`${label} ${formatters[kind](amounts[kind])}`}
+          aria-label={spokenAmount(`${label} ${formatters[kind](amounts[kind])}`)}
           className={`${ui.card} ${styles.total}`} onClick={() => onSelect(kind)}>
           <span className={styles.label}>{label}</span>
-          <span className={`${styles.value} ${styles[kind]}`}>{formatters[kind](amounts[kind])}</span>
+          <span className={`${styles.value} ${styles[kind]}`}><AmountText>{formatters[kind](amounts[kind])}</AmountText></span>
         </button>
       ))}
     </div>

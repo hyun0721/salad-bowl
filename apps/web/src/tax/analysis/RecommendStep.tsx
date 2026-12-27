@@ -1,4 +1,5 @@
-import { useAmountFormatter } from '../../common/AmountMask'
+import type { ReactNode } from 'react'
+import { AmountText, useAmountFormatter, useAmountText } from '../../common/AmountMask'
 import HelpButton from '../../common/HelpButton'
 import ui from '../../common/ui.module.css'
 import inputs from '../inputs/inputs.module.css'
@@ -32,8 +33,9 @@ export default function RecommendStep({ analysis, onPlan }: Props) {
 const nothingToMove = (r: Recommendation) => r.reasons.some(({ code }) => code === 'NO_FLEXIBLE_AMOUNT')
 
 function Result({ analysis: a, d, rates, r }: { analysis: TaxAnalysisView; d: Deduction; rates: LawRates; r: Recommendation }) {
-  const won = useAmountFormatter('expense')
-  const signed = useAmountFormatter('expense', true)
+  const formatWon = useAmountFormatter('expense')
+  const won = useAmountText('expense')
+  const signed = useAmountText('expense', true)
   const income = useAmountFormatter('income')
   const share = r.methodShare
   const rows = CATEGORY_KEYS.map(([key, code]) => ({ key, label: CATEGORY_LABEL[code], now: r.current.allocation[key], best: r.recommended.allocation[key] }))
@@ -109,11 +111,11 @@ function Result({ analysis: a, d, rates, r }: { analysis: TaxAnalysisView; d: De
         <h3 id="tax-reco-reasons">이유</h3>
         <ul>
           {r.reasons.map((reason) => {
-            const { text, detail } = reasonText(reason, { deduction: d, rates, won })
+            const { text, detail } = reasonText(reason, { deduction: d, rates, won: formatWon })
             const name = reason.category ? `${CATEGORY_LABEL[reason.category]} 추천 이유` : '추천 이유'
             return (
               <li key={`${reason.code}:${reason.category}`}>
-                <div className={styles.withHelp}><span>{text}</span>{detail && <HelpButton title={name}>{detail}</HelpButton>}</div>
+                <div className={styles.withHelp}><span><AmountText>{text}</AmountText></span>{detail && <HelpButton title={name}>{detail}</HelpButton>}</div>
               </li>
             )
           })}
@@ -127,7 +129,7 @@ function Result({ analysis: a, d, rates, r }: { analysis: TaxAnalysisView; d: De
           </HelpButton>
         </div>
         <ul className={styles.assumptions}>
-          <li>{`예상 총급여 ${income(a.totalSalary)} · ${a.taxYear}년 귀속 세법 v${a.law?.versionNo} · 자료 기준일 ${asOf}${a.estimated ? ' · 추정' : ''}`}</li>
+          <li><AmountText>{`예상 총급여 ${income(a.totalSalary)} · ${a.taxYear}년 귀속 세법 v${a.law?.versionNo} · 자료 기준일 ${asOf}${a.estimated ? ' · 추정' : ''}`}</AmountText></li>
           <li>결과는 소득공제액이며 환급액이 아니에요.</li>
         </ul>
       </section>
@@ -136,6 +138,6 @@ function Result({ analysis: a, d, rates, r }: { analysis: TaxAnalysisView; d: De
 }
 
 /** 표 칸 안의 결제수단 한 줄. 이름은 작게 위에, 금액은 아래에 둔다. */
-function Line({ label, amount }: { label: string; amount: string }) {
+function Line({ label, amount }: { label: string; amount: ReactNode }) {
   return <span className={styles.line}><span className={styles.lineLabel}>{label}</span> <span className={styles.lineAmount}>{amount}</span></span>
 }

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { shiftMonth } from '../common/format'
-import { useAmountFormatter } from '../common/AmountMask'
+import { AmountText, spokenAmount, useAmountFormatter } from '../common/AmountMask'
 import DonutChart, { sliceStyle } from '../common/DonutChart'
 import { NARROW, useMediaQuery } from '../common/useMediaQuery'
 import Select from '../common/Select'
@@ -111,14 +111,14 @@ export default function SubcategoryTrends({ groupId, month, members = [] }: { gr
               <ul className={breakdown.list}>{(expanded ? slices : slices.slice(0, 6)).map((slice, index) => {
               const swatch = sliceStyle(index)
               return <li key={slice.id}><button type="button" className={breakdown.row}
-                aria-haspopup="dialog" aria-label={`${slice.label} ${slice.detail} ${formatWon(slice.value)}`}
+                aria-haspopup="dialog" aria-label={spokenAmount(`${slice.label} ${slice.detail} ${formatWon(slice.value)}`)}
                 onClick={() => showTransactions(slice.id)}
                 onPointerEnter={(e) => { if (e.pointerType === 'mouse') setActiveId(slice.id) }} onPointerLeave={() => setActiveId(null)}
                 onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) setActiveId(slice.id) }} onBlur={() => setActiveId(null)}>
                 <span aria-hidden="true" className={swatch.pattern === 'solid' ? breakdown.swatch : `${breakdown.swatch} ${breakdown[swatch.pattern]}`}
                   style={{ '--swatch-color': `var(--chart-${swatch.slot})` } as React.CSSProperties} />
                 <span className={breakdown.name}>{slice.label}</span>
-                <span className={breakdown.amount}>{formatWon(slice.value)}</span>
+                <span className={breakdown.amount}><AmountText>{formatWon(slice.value)}</AmountText></span>
                 <span className={breakdown.percent}>{slice.detail}</span>
               </button></li>
               })}</ul>

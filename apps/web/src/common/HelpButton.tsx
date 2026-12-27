@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, Dialog, DialogTrigger, Popover } from 'react-aria-components'
+import { AmountText } from './AmountMask'
 import ui from './ui.module.css'
 import styles from './HelpButton.module.css'
 
@@ -25,7 +26,7 @@ export default function HelpButton({ title, children }: { title: string; childre
       <Popover ref={popover} isNonModal placement="bottom start" offset={4} className={styles.helpPopover}
         shouldCloseOnInteractOutside={(element) => !trigger.current?.contains(element)}>
         <Dialog aria-label={`${title} 도움말`} className={styles.helpContent}>
-          <p>{children}</p>
+          <p><AmountText>{children}</AmountText></p>
           <Button slot="close" className={ui.button}>닫기</Button>
         </Dialog>
       </Popover>

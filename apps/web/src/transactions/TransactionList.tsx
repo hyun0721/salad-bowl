@@ -10,7 +10,7 @@ import tableStyles from '../common/DataTable.module.css'
 import Skeleton, { SkeletonRegion } from '../common/Skeleton'
 import { NARROW, useMediaQuery } from '../common/useMediaQuery'
 import styles from './TransactionsPage.module.css'
-import { TransactionCard, transactionColumns } from './transactionRows'
+import { TransactionCard, transactionColumns, useTransactionName } from './transactionRows'
 import TransactionDayHeader from './TransactionDayHeader'
 import { summarize } from './summary'
 import type { TransactionSort } from './transactionQuery'
@@ -34,6 +34,7 @@ const selectionCheckbox = () => <Checkbox slot="selection" />
 
 export default function TransactionList({ items, showOwner, selectedId, onSelect, selectedIds, onSelectionChange, saving = false, onTagClick, sort = 'DATE_DESC' }: Props) {
   const narrow = useMediaQuery(NARROW)
+  const transactionName = useTransactionName(showOwner)
   const [tableSort, setTableSort] = useState<SortDescriptor>()
   const grouped = !narrow && tableSort ? tableSort.column === 'occurredAt' : sort.startsWith('DATE_')
   const days = useMemo(() => {
@@ -85,7 +86,7 @@ export default function TransactionList({ items, showOwner, selectedId, onSelect
   }
   const cardGroups = grouped ? [...visibleDays].map(([date, txs]) => ({ id: date, header: dayHeader(date), items: txs })) : undefined
   const cards = (
-    <CardList groups={cardGroups} label="거래 목록" items={items.slice(0, visibleCount)} textValue={(tx) => tx.description} currentId={selectedId}
+    <CardList groups={cardGroups} label="거래 목록" items={items.slice(0, visibleCount)} textValue={transactionName} currentId={selectedId}
       selection={selection} onAction={selecting ? undefined : (id) => onSelect(Number(id))}>
       {renderCard}
     </CardList>

@@ -45,7 +45,7 @@ export default function CoverageSection({ today, initialMonth, onInitialMonthHan
         <div className={ui.row}>
           <div className={stepper.stepper}>
             <button type="button" className={`${ui.button} ${stepper.step}`} aria-label="이전 연도" onClick={() => { setNotice(null); setYear(year - 1) }}><Icon name="chevron-left" size={18} /></button>
-            <span className={`${stepper.value} ${stepper.text} ${stepper.year}`}>{year}년</span>
+            <span aria-live="polite" className={`${stepper.value} ${stepper.text} ${stepper.year}`}>{year}년</span>
             <button type="button" className={`${ui.button} ${stepper.step}`} aria-label="다음 연도" onClick={() => { setNotice(null); setYear(year + 1) }}><Icon name="chevron-right" size={18} /></button>
           </div>
           <button type="button" className={`${ui.button} ${ui.iconButton}`} aria-label="업로드 이력" onClick={() => setHistoryOpen(true)}><Icon name="history" /></button>

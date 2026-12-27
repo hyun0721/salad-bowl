@@ -227,7 +227,28 @@ describe('신용·체크 자료', () => {
     await user.click(within(dialog).getByRole('button', { name: '삭제' }))
 
     expect(await screen.findByText('등록한 신용·체크 자료가 없어요.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '신용·체크 자료' })).toHaveFocus()
+    expect(screen.getByText('A카드 자료를 삭제했어요.')).toHaveAttribute('role', 'status')
     expect(new URL(url).search).toBe('?rowVersion=5')
+  })
+
+  it('does not claim focus later when the year fails to reload after a delete', async () => {
+    serveTax(yearView({ cards: [cardView()], hasInputs: true }))
+    server.use(http.delete('*/api/tax/years/2026/cards/7', () => {
+      server.use(http.get('*/api/tax/years/2026', () => HttpResponse.json({ code: 'X', message: 'x' }, { status: 500 })))
+      return new HttpResponse(null, { status: 204 })
+    }))
+    const { user, client } = renderTaxInputs()
+
+    await user.click(await screen.findByRole('button', { name: 'A카드 자료 삭제' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '삭제' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    serveTax(yearView())
+    await client.invalidateQueries({ queryKey: ['tax'] })
+    expect(await screen.findByText('등록한 신용·체크 자료가 없어요.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '신용·체크 자료' })).not.toHaveFocus()
+    expect(screen.queryByText('A카드 자료를 삭제했어요.')).not.toBeInTheDocument()
   })
 
   it.each([409, 404])('reloads and explains a %i card delete conflict', async (status) => {

@@ -1,4 +1,4 @@
-import { useAmountFormatter } from '../../common/AmountMask'
+import { AmountText, useAmountFormatter } from '../../common/AmountMask'
 import HelpButton from '../../common/HelpButton'
 import ui from '../../common/ui.module.css'
 import inputs from '../inputs/inputs.module.css'
@@ -31,12 +31,12 @@ export default function CurrentGuideCard({ guide, d, rates, onPlan }: Props) {
         <p>앞으로 {generalName} 지출은</p>
         <p className={styles.big}>{general.method}</p>
         <div className={`${styles.sub} ${styles.withHelp}`}>
-          <p>{general.note}</p>
+          <p><AmountText>{general.note}</AmountText></p>
           <HelpButton title={`${generalName} 추천`}>{general.detail}</HelpButton>
         </div>
       </div>
       <p className={ui.muted}>{extraCategories(d.highBracket)}은 {ANY}.</p>
-      {!d.thresholdReached && <p className={ui.muted}>최저사용금액까지 {won(d.remainingToThreshold)} 남았어요.</p>}
+      {!d.thresholdReached && <p className={ui.muted}>최저사용금액까지 <AmountText>{won(d.remainingToThreshold)}</AmountText> 남았어요.</p>}
       {!onPlan && <p className={ui.muted}>저장한 지출계획은 반영하지 않은 결과예요.</p>}
       {onPlan && (
         <div className={inputs.split}>

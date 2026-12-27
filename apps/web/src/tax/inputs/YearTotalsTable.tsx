@@ -1,4 +1,4 @@
-import { useAmountFormatter } from '../../common/AmountMask'
+import { AmountText, useAmountFormatter } from '../../common/AmountMask'
 import HelpButton from '../../common/HelpButton'
 import ui from '../../common/ui.module.css'
 import type { TaxYearView } from '../taxApi'
@@ -16,7 +16,7 @@ type Category = (typeof CATEGORIES)[number][0]
 export default function YearTotalsTable({ view }: { view: TaxYearView }) {
   const format = useAmountFormatter('expense')
   // 세 결제수단 열이 375px에 들어가도록 표 안에서는 ₩ 기호를 뺀다(단위는 표 제목에 적는다). 가린 값도 같다.
-  const amount = (value: number) => (view.hasInputs ? format(value).replace('₩ ', '') : '—')
+  const amount = (value: number) => <AmountText>{view.hasInputs ? format(value).replace('₩ ', '') : '—'}</AmountText>
   const cell = (method: Method, category: Category) => view.totals[`${method}${category}`]
   const categoryTotal = (category: Category) => METHODS.reduce((sum, [method]) => sum + cell(method, category), 0)
   const methodTotal = (method: Method) => CATEGORIES.reduce((sum, [category]) => sum + cell(method, category), 0)

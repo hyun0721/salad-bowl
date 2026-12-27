@@ -1,5 +1,5 @@
 import TransactionBulkEdit from './TransactionBulkEdit'
-import { useAmountMask } from '../common/AmountMask'
+import { AmountText, useAmountMask } from '../common/AmountMask'
 import SegmentedControl from '../common/SegmentedControl'
 import { menuLabel } from '../app/menu'
 import PageHeader from '../common/PageHeader'
@@ -122,6 +122,8 @@ export default function TransactionsPage({ today }: Props) {
     return all.filter((tx) => [tx.description, tx.categoryMajor, tx.categoryMinor, tx.memo ?? '']
       .some((text) => text.normalize('NFC').toLowerCase().includes(keyword)))
   }, [list.data, search])
+
+  const empty = list.data !== undefined && items.length === 0
 
   const selectionScope = JSON.stringify([selectedGroupId, groupId, month, memberId, filter, search])
   const [previousScope, setPreviousScope] = useState(selectionScope)
@@ -303,7 +305,7 @@ export default function TransactionsPage({ today }: Props) {
       {selectedGroupId === null && <p className={ui.muted}>그룹에 속하면 그룹 거래를 볼 수 있어요.</p>}
 
       {selecting && <div className={styles.selectionBar} role="region" aria-label="거래 선택">
-        <span role="status">{selectedIds.size}건 선택 · 합계 {total}</span>
+        <span role="status">{selectedIds.size}건 선택 · 합계 <AmountText>{total}</AmountText></span>
         <div className={ui.row}>
           <button type="button" className={ui.button} disabled={saving}
             onClick={() => setSelectedIds(new Set(items.filter((tx) => tx.editable).map((tx) => tx.id)))}>전체 선택</button>
@@ -326,9 +328,10 @@ export default function TransactionsPage({ today }: Props) {
               <button type="button" className={ui.button} onClick={() => void list.refetch()}><Icon name="refresh-cw" size={18} />다시 시도</button>
             </div>
           )}
-          {list.data && items.length === 0 && (
-            <p className={ui.status}>{list.data.length > 0 ? '검색 결과가 없어요.' : isFilterApplied(filter) ? '조건에 맞는 거래가 없어요.' : '이 달에 거래가 없어요.'}</p>
-          )}
+          {/* 결과가 없어지는 순간을 알리려면 내용보다 알림 영역이 먼저 있어야 한다. */}
+          <div role="status" aria-label="조회 결과" className={empty ? undefined : styles.visuallyHidden}>
+            {empty && <p className={ui.status}>{list.data.length > 0 ? '검색 결과가 없어요.' : isFilterApplied(filter) ? '조건에 맞는 거래가 없어요.' : '이 달에 거래가 없어요.'}</p>}
+          </div>
           {items.length > 0 && (
             <TransactionList key={JSON.stringify([groupId, month, memberId, search, filter, sort])} sort={sort} items={items} showOwner={inGroup} selectedId={selectedId}
               selectedIds={selecting ? selectedIds : undefined} onSelectionChange={setSelectedIds} saving={saving} onTagClick={searchTag}

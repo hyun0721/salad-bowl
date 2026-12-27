@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { currentYearMonth, isYearMonth, shiftMonth } from './format'
+import { currentYearMonth, formatMonthLabel, isYearMonth, shiftMonth } from './format'
 import Icon from './Icon'
 import { NARROW, useMediaQuery } from './useMediaQuery'
 import styles from './MonthPicker.module.css'
@@ -24,12 +24,20 @@ export default function MonthPicker({ month, onChange, label }: Props) {
     setShown(month)
     setDraft(month)
   }
+  // 버튼으로 옮긴 달만 알린다. 직접 고른 달은 입력칸이 스스로 읽힌다.
+  const [announced, setAnnounced] = useState('')
   const valid = isYearMonth(draft)
+
+  function step(offset: number) {
+    const next = shiftMonth(month, offset)
+    setAnnounced(`${prefix}${formatMonthLabel(next)}`)
+    onChange(next)
+  }
 
   return (
     <div className={`${styles.picker} ${compact ? `${styles.compact} ${stepper.stepper}` : ''}`}>
       <button type="button" className={`${ui.button} ${styles.step} ${compact ? stepper.step : ''}`} aria-label={`${prefix}이전 달`}
-        onClick={() => onChange(shiftMonth(month, -1))}><Icon name="chevron-left" size={18} /></button>
+        onClick={() => step(-1)}><Icon name="chevron-left" size={18} /></button>
       <label className={`${styles.field} ${compact ? stepper.value : ''}`}>
         {/* 기본 '월'은 입력값이 이미 연·월을 보여 주므로 화면에서는 숨기고 이름으로만 남긴다. */}
         <span className={prefix ? undefined : styles.srOnly}>{label ?? '월'}</span>
@@ -38,11 +46,13 @@ export default function MonthPicker({ month, onChange, label }: Props) {
           aria-describedby={valid ? undefined : hintId}
           onChange={(e) => {
             setDraft(e.target.value)
+            setAnnounced('')
             if (isYearMonth(e.target.value)) onChange(e.target.value)
           }} />
       </label>
       <button type="button" className={`${ui.button} ${styles.step} ${compact ? stepper.step : ''}`} aria-label={`${prefix}다음 달`}
-        onClick={() => onChange(shiftMonth(month, 1))}><Icon name="chevron-right" size={18} /></button>
+        onClick={() => step(1)}><Icon name="chevron-right" size={18} /></button>
+      <span aria-live="polite" className={styles.srOnly}>{announced}</span>
       {!valid && <p id={hintId} className={`${ui.muted} ${styles.hint}`}>2026-10처럼 연도와 월을 입력하세요.</p>}
     </div>
   )

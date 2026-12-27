@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { useAmountFormatter } from '../../common/AmountMask'
+import { useState, type ReactNode } from 'react'
+import { useAmountFormatter, useAmountText } from '../../common/AmountMask'
 import { formatWon } from '../../common/format'
 import HelpButton from '../../common/HelpButton'
 import ui from '../../common/ui.module.css'
@@ -21,7 +21,7 @@ export default function StatusStep({ analysis }: { analysis: TaxAnalysisView }) 
 }
 
 function Status({ analysis: a, d, rates }: { analysis: TaxAnalysisView; d: Deduction; rates: LawRates }) {
-  const won = useAmountFormatter('expense')
+  const won = useAmountText('expense')
   const [open, setOpen] = useState(false)
   const reached = percent(d.total, d.threshold)
   const extraNames = extraCategories(d.highBracket)
@@ -84,13 +84,13 @@ function Status({ analysis: a, d, rates }: { analysis: TaxAnalysisView; d: Deduc
 }
 
 /** 사용한 금액 / 기준 금액. 좁은 칸에서는 금액 중간이 아니라 두 금액 사이에서 줄을 바꾼다. */
-function Ratio({ used, base }: { used: string; base: string }) {
+function Ratio({ used, base }: { used: ReactNode; base: ReactNode }) {
   return <dd className={styles.sub}><span className={styles.amount}>{used}</span> / <span className={styles.amount}>{base}</span></dd>
 }
 
 /** 사용 비율(TAX-32~34). 분모는 연도 합계표 12칸의 합이고, 공제율·한도 사용률과 다른 숫자임을 적는다. */
 function Shares({ year, totals: t, total }: { year: number; totals: SpendingTotals; total: number }) {
-  const won = useAmountFormatter('expense')
+  const won = useAmountText('expense')
   const byCategory = CATEGORIES.map(([key, label]) => [label, t[`credit${key}`] + t[`debit${key}`] + t[`cash${key}`]] as const)
   const sum = (method: 'credit' | 'debit' | 'cash') => CATEGORIES.reduce((n, [key]) => n + t[`${method}${key}`], 0)
   const byMethod = [['신용카드', sum('credit')], ['체크카드', sum('debit')], ['현금영수증', sum('cash')]] as const
@@ -135,8 +135,9 @@ function ShareTable({ caption, rows, total }: { caption: string; rows: readonly 
 
 /** [계산 과정 보기](TAX-71, D20). 최저사용금액 차감 → 공제율 적용 → 한도 순이고 마지막 금액은 소득공제액이다. 화면이 다시 계산하지 않는다. */
 function CalcSteps({ analysis: a, d, rates }: { analysis: TaxAnalysisView; d: Deduction; rates: LawRates }) {
-  const won = useAmountFormatter('expense')
-  const income = useAmountFormatter('income')
+  const formatWonText = useAmountFormatter('expense')
+  const won = useAmountText('expense')
+  const income = useAmountText('income')
   const parts: [string, number, number][] = [
     ['신용카드', d.credit, rates.rateCreditPct],
     ['체크카드·현금영수증', d.debitCash, rates.rateDebitCashPct],
@@ -184,7 +185,7 @@ function CalcSteps({ analysis: a, d, rates }: { analysis: TaxAnalysisView; d: De
               <dt className={styles.withHelp}>
                 추가 인정액
                 <HelpButton title="추가 인정액">
-                  {`기본한도를 넘은 공제액 가운데 ${extraCategories(d.highBracket)} 공제액 ${won(d.extraEligible)}까지, 상한 ${won(d.extraCap)} 안에서 더 인정해요.`}
+                  {`기본한도를 넘은 공제액 가운데 ${extraCategories(d.highBracket)} 공제액 ${formatWonText(d.extraEligible)}까지, 상한 ${formatWonText(d.extraCap)} 안에서 더 인정해요.`}
                 </HelpButton>
               </dt><dd>{won(d.extraUsed)}</dd>
             </dl>
