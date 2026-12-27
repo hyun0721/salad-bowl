@@ -123,7 +123,7 @@ describe('RecommendStep — ③ 추천', () => {
   it.each([
     ['CREDIT', '신용카드가 유리해요', '공제율 15% · 체크카드·현금영수증 30%'],
     ['SAME_RATE', '어느 결제수단이든 같아요', '공제율 15%'],
-    ['LIMIT_REACHED', '어느 결제수단이든 같아요', '이미 공제 한도까지 공제돼요'],
+    ['LIMIT_REACHED', '어느 결제수단이든 같아요', '이 지출로는 공제액이 더 늘지 않아요'],
   ] as const)('words the %s guide', async (code, method, note) => {
     serveAnalysis(analysisView({ planSaved: false, recommendation: null, guide: { code, creditRoom: null } }), readyYearView({ plan: null }))
     const { step } = await openRecommend()
@@ -139,9 +139,10 @@ describe('RecommendStep — ③ 추천', () => {
     } }))
     const { step } = await openRecommend()
 
-    expect(step.getByRole('region', { name: '현재 기준 추천' })).toBeInTheDocument()
+    expect(step.getByRole('region', { name: '현재 기준 추천' })).toHaveTextContent('저장한 지출계획은 반영하지 않은 결과예요.')
     expect(step.queryByRole('button', { name: '② 지출계획으로 가기' })).not.toBeInTheDocument()
-    expect(step.getByRole('region', { name: '추천 결과' })).toHaveTextContent('바꿀 수 있는 금액이 없어')
+    expect(step.getByRole('region', { name: '추천 결과' })).toHaveTextContent('바꿀 수 있는 금액이 없어 결제수단을 비교하지 않았어요.')
+    expect(step.queryByText(/결제수단을 바꿔도/)).not.toBeInTheDocument()
   })
 
   it('keeps the recommendation of the saved plan until 계산하기, then shows the new one', async () => {

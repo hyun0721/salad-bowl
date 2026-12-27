@@ -31,7 +31,7 @@ describe('연도 합계표', () => {
     expect(rowCells(table, '전통시장')).toEqual(['300,000', '200,000', '100,000', '600,000'])
     expect(rowCells(table, '합계')).toEqual(['14,600,000', '2,600,000', '600,000', '17,800,000'])
     expect(within(table).getByRole('rowheader', { name: /^일반/ })).toHaveTextContent('일반 계 16,500,000')
-    expect(section).not.toHaveTextContent('미입력 칸이 있어요')
+    expect(section).not.toHaveTextContent('미입력 칸이 있어')
     expect(section).not.toHaveTextContent('기준일이 서로 달라요')
   })
 
@@ -41,7 +41,7 @@ describe('연도 합계표', () => {
 
     const section = await screen.findByRole('region', { name: '연도 합계표' })
     expect(rowCells(within(section).getByRole('table'), '일반')).toEqual(['—', '—', '—', '—'])
-    expect(within(section).getByRole('status')).toHaveTextContent('미입력 칸이 있어요. 현금영수증 4칸')
+    expect(within(section).getByRole('status')).toHaveTextContent('미입력 칸이 있어 아직 분석할 수 없어요. 현금영수증 4칸')
   })
 
   it('warns about blank cells and different as-of dates', async () => {
@@ -53,7 +53,7 @@ describe('연도 합계표', () => {
 
     const section = await screen.findByRole('region', { name: '연도 합계표' })
     const [blanks, dates] = within(section).getAllByRole('status')
-    expect(blanks).toHaveTextContent('미입력 칸이 있어요. B카드 3칸')
+    expect(blanks).toHaveTextContent('미입력 칸이 있어 아직 분석할 수 없어요. B카드 3칸')
     expect(dates).toHaveTextContent('자료의 기준일이 서로 달라요. A카드 2026-10-31, B카드 2026-09-30, 현금영수증 2026-10-31')
   })
 

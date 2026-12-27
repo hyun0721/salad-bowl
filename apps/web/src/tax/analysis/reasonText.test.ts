@@ -18,13 +18,15 @@ describe('reasonText', () => {
       detail: '이 세법은 신용카드 공제율 35%가 체크카드·현금영수증 30%보다 높아요.',
     })
     expect(reasonText({ code: 'NO_FLEXIBLE_AMOUNT', category: null, amount: null }, context))
-      .toEqual({ text: '지출계획에 바꿀 수 있는 금액이 없어 결제수단을 바꿀 곳이 없어요.' })
+      .toEqual({ text: '지출계획의 바꿀 수 있는 금액이 모두 0원이에요.' })
     expect(reasonText({ code: 'BELOW_THRESHOLD', category: null, amount: 700_001 }, context)).toEqual({
       text: '최저사용금액까지 ₩ 700,001 남아 연말 예상 공제액이 0원이에요.',
       detail: '현재 누계와 지출계획을 더해도 전체 사용액이 최저사용금액 ₩ 12,500,000 이하예요.',
     })
-    expect(reasonText({ code: 'LIMIT_REACHED', category: null, amount: null }, context).text)
-      .toBe('현재 계획으로 이미 공제 한도까지 공제돼요.')
+    expect(reasonText({ code: 'LIMIT_REACHED', category: null, amount: null }, context)).toEqual({
+      text: '현재 계획으로 이미 공제 한도까지 공제돼요.',
+      detail: '기본한도에, 전통시장·대중교통·문화체육에서 나온 공제액만큼 인정되는 추가한도를 더한 한도예요.',
+    })
     expect(reasonText({ code: 'METHOD_NEUTRAL', category: null, amount: null }, context).detail)
       .toBe('전통시장·대중교통·문화체육 지출은 어느 결제수단으로 써도 공제율이 같아요.')
     expect(reasonText({ code: 'METHOD_NEUTRAL', category: null, amount: null }, high).detail)

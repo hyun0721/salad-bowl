@@ -35,8 +35,8 @@ export default function YearTotalsTable({ view }: { view: TaxYearView }) {
       <h2 id="tax-totals-title">연도 합계표</h2>
       {view.blankCount > 0 && (
         <div className={styles.warning}>
-          <p role="status">미입력 칸이 있어요. {blanks.join(', ')}</p>
-          <HelpButton title="미입력 칸">합계는 입력한 칸만 더한 값이에요. 빈 칸을 모두 채워야 분석 결과가 나와요.</HelpButton>
+          <p role="status">미입력 칸이 있어 아직 분석할 수 없어요. {blanks.join(', ')}</p>
+          <HelpButton title="미입력 칸">합계는 입력한 칸만 더한 값이에요. 쓴 금액이 없는 칸에는 0을 입력하세요.</HelpButton>
         </div>
       )}
       {view.asOfDateMismatch && (

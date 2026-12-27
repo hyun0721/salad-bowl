@@ -62,7 +62,7 @@ describe('StatusStep — ① 현황', () => {
     const { user } = renderTaxAnalysis()
     const step = await status()
 
-    expect(step.getByText('전체 공제대상액').nextElementSibling).toHaveTextContent('₩ 17,800,000')
+    expect(step.getByText('비율 기준: 전체 공제대상액').nextElementSibling).toHaveTextContent('₩ 17,800,000')
     await user.click(step.getByRole('button', { name: '사용 비율 도움말' }))
     expect(await screen.findByRole('dialog', { name: '사용 비율 도움말' })).toHaveTextContent('2026년에 입력한 전체 공제대상액(연도 합계표 12칸의 합)')
     await user.keyboard('{Escape}')

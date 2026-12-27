@@ -21,12 +21,15 @@ export default function RecommendStep({ analysis, onPlan }: Props) {
   if (!recommendation) return guide && <CurrentGuideCard guide={guide} d={deduction} rates={lawRates} onPlan={onPlan} />
   return (
     <>
-      {guide && recommendation.reasons.some(({ code }) => code === 'NO_FLEXIBLE_AMOUNT')
+      {guide && nothingToMove(recommendation)
         && <CurrentGuideCard guide={guide} d={deduction} rates={lawRates} />}
       <Result analysis={analysis} d={deduction} rates={lawRates} r={recommendation} />
     </>
   )
 }
+
+/** 바꿀 수 있는 금액이 0원이라 비교할 것이 없다. "바꿔도 같다"와는 다르다. */
+const nothingToMove = (r: Recommendation) => r.reasons.some(({ code }) => code === 'NO_FLEXIBLE_AMOUNT')
 
 function Result({ analysis: a, d, rates, r }: { analysis: TaxAnalysisView; d: Deduction; rates: LawRates; r: Recommendation }) {
   const won = useAmountFormatter('expense')
@@ -48,7 +51,7 @@ function Result({ analysis: a, d, rates, r }: { analysis: TaxAnalysisView; d: De
         <div>
           <dt className={styles.withHelp}>
             지금까지의 결제수단 비율
-            <HelpButton title="현재 계획">
+            <HelpButton title="지금까지의 결제수단 비율">
               현재 계획은 바꿀 수 있는 금액을 지금까지의 결제수단 비율로 나눈 거예요. 여기 비율은 연도 전체 기준이고, 표는 소비구분마다 그 소비구분의 비율로 나눠 서로 다를 수 있어요. 원 미만은 내리고 남는 원은 신용카드에 더해요.
             </HelpButton>
           </dt>
@@ -94,7 +97,9 @@ function Result({ analysis: a, d, rates, r }: { analysis: TaxAnalysisView; d: De
         </div>
       ) : (
         <p>
-          <span className={styles.badge}>차이 없음</span> 결제수단을 바꿔도 공제액이 같아 현재 계획을 유지해요.
+          {nothingToMove(r)
+            ? '바꿀 수 있는 금액이 없어 결제수단을 비교하지 않았어요.'
+            : <><span className={styles.badge}>차이 없음</span> 결제수단을 바꿔도 공제액이 같아 현재 계획을 유지해요.</>}
         </p>
       )}
       {r.difference === 0 && (

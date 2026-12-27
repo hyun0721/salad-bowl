@@ -102,7 +102,7 @@ function Shares({ year, totals: t, total }: { year: number; totals: SpendingTota
           {`${year}년에 입력한 전체 공제대상액(연도 합계표 12칸의 합)에서 차지하는 비율이에요. 공제율이나 한도 사용률과는 다른 숫자예요. 소수 첫째 자리로 반올림해 합이 100.0%가 아닐 수 있어요.`}
         </HelpButton>
       </div>
-      <dl className={styles.figures}><div><dt>전체 공제대상액</dt><dd>{won(total)}</dd></div></dl>
+      <dl className={styles.figures}><div><dt>비율 기준: 전체 공제대상액</dt><dd>{won(total)}</dd></div></dl>
       {total === 0 ? <p className={ui.status}>입력 합계가 0원이라 비율을 계산하지 않아요.</p> : (
         <>
           <ShareTable caption="소비구분별" rows={byCategory} total={total} />

@@ -57,9 +57,9 @@ describe('TaxAnalysisPage — 단계 틀과 상태 알림', () => {
     expect(screen.getByText(/자료의 기준일이 서로 달라요/))
       .toHaveTextContent('추정 자료의 기준일이 서로 달라요.')
     expect(screen.getByText(/근로기간이/))
-      .toHaveTextContent('근로기간 확인 필요 근로기간이 4월~12월이에요.')
+      .toHaveTextContent('근로기간 확인 필요 근로기간이 4월~12월이에요. 이 기간에 쓴 금액만 입력했는지 확인하세요.')
     await user.click(screen.getByRole('button', { name: '근로기간 확인 도움말' }))
-    expect(await screen.findByRole('dialog', { name: '근로기간 확인 도움말' })).toHaveTextContent('근로기간에 쓴 금액만 입력했는지 확인하세요.')
+    expect(await screen.findByRole('dialog', { name: '근로기간 확인 도움말' })).toHaveTextContent('입력한 금액 그대로 계산해요.')
   })
 
   it('says the law is not ready instead of a version', async () => {

@@ -18,7 +18,7 @@ public record CurrentGuide(Code code, Long creditRoom) {
         CREDIT,
         /** 두 공제율이 같다. */
         SAME_RATE,
-        /** 이미 한도까지 공제돼 더 써도 공제액이 늘지 않는다. */
+        /** 이 소비구분에 더 써도 공제액이 늘지 않는다. 추가한도는 남아 있을 수 있다. */
         LIMIT_REACHED
     }
 

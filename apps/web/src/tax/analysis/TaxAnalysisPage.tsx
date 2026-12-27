@@ -85,8 +85,8 @@ function Notices({ analysis: a, view }: { analysis: TaxAnalysisView; view: TaxYe
       )}
       {a.partialYear && (
         <div className={`${styles.notice} ${styles.withHelp}`}>
-          <p><span className={styles.badge}>근로기간 확인 필요</span> 근로기간이 {view.workStartMonth}월~{view.workEndMonth}월이에요.</p>
-          <HelpButton title="근로기간 확인">근로기간에 쓴 금액만 입력했는지 확인하세요. 계산은 입력한 금액 그대로 해요.</HelpButton>
+          <p><span className={styles.badge}>근로기간 확인 필요</span> 근로기간이 {view.workStartMonth}월~{view.workEndMonth}월이에요. 이 기간에 쓴 금액만 입력했는지 확인하세요.</p>
+          <HelpButton title="근로기간 확인">근로기간에 맞춰 금액을 나누지 않고, 입력한 금액 그대로 계산해요.</HelpButton>
         </div>
       )}
     </>
