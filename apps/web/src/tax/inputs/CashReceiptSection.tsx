@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useAmountFormatter } from '../../common/AmountMask'
+import HelpButton from '../../common/HelpButton'
 import Icon from '../../common/Icon'
 import ui from '../../common/ui.module.css'
 import type { TaxYearView } from '../taxApi'
@@ -18,14 +19,17 @@ export default function CashReceiptSection({ view, defaultAsOfDate }: { view: Ta
       <div className={styles.split}>
         <div className={styles.rowInfo}>
           <div className={styles.nameWithStatus}>
-            <h2 id="tax-cash-title">현금영수증 자료</h2>
+            <div className={styles.titleWithHelp}>
+              <h2 id="tax-cash-title">현금영수증 자료</h2>
+              <HelpButton title="현금영수증 자료">연도마다 한 건이에요. 현금영수증을 쓰지 않았다면 그대로 저장만 하면 0원으로 기록돼요.</HelpButton>
+            </div>
             {!status && <span role="img" aria-label="완료" className={styles.completeIcon}><Icon name="circle-check" size={18} /></span>}
           </div>
           {status && <p className={styles.note}>{status}</p>}
           {cash ? (
             <p className={ui.muted}>기준일 {cash.asOfDate} · 합계 {expense(sumAmounts(cash.amounts))}{cash.memo && ` · ${cash.memo}`}</p>
           ) : (
-            <p className={ui.muted}>아직 입력하지 않았어요. 현금영수증을 쓰지 않았다면 저장만 하면 0원으로 기록돼요.</p>
+            <p className={ui.muted}>아직 입력하지 않았어요.</p>
           )}
         </div>
         <div className={styles.actions}>

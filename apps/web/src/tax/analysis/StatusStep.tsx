@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useAmountFormatter } from '../../common/AmountMask'
 import { formatWon } from '../../common/format'
+import HelpButton from '../../common/HelpButton'
 import ui from '../../common/ui.module.css'
 import { CATEGORIES } from '../inputs/amounts'
 import inputs from '../inputs/inputs.module.css'
 import type { Deduction, LawRates, SpendingTotals, TaxAnalysisView } from '../taxApi'
-import { percent } from './format'
+import { extraCategories, percent } from './format'
 import PendingNotice from './PendingNotice'
 import styles from './analysis.module.css'
 
@@ -23,33 +24,46 @@ function Status({ analysis: a, d, rates }: { analysis: TaxAnalysisView; d: Deduc
   const won = useAmountFormatter('expense')
   const [open, setOpen] = useState(false)
   const reached = percent(d.total, d.threshold)
+  const extraNames = extraCategories(d.highBracket)
   return (
     <>
       <section aria-label="현재 요약" className={ui.card}>
         <dl className={styles.summary}>
           <div>
-            <dt>소득공제액{a.estimated && <span className={`${styles.badge} ${styles.inlineBadge}`}>추정</span>}</dt>
+            <dt>
+              소득공제액{a.estimated && <span className={`${styles.badge} ${styles.inlineBadge}`}>추정</span>}
+              <HelpButton title="소득공제액">세금을 매기는 기준 금액(과세표준)에서 빼는 금액이에요. 돌려받는 세금인 환급액과는 달라요.</HelpButton>
+            </dt>
             <dd className={styles.big}>{won(d.amount)}</dd>
-            <dd className={styles.sub}>과세표준에서 빼는 금액 · 환급액 아님</dd>
+            <dd className={styles.sub}>환급액 아님</dd>
           </div>
           <div>
-            <dt>최저사용금액</dt>
+            <dt>
+              최저사용금액
+              <HelpButton title="최저사용금액">{`총급여의 ${rates.minSpendRatePct}%예요. 전체 사용액이 이 금액을 넘어야 공제가 시작돼요. 비율은 최저사용금액에 견준 전체 사용액이에요.`}</HelpButton>
+            </dt>
             <dd className={styles.big}>{d.thresholdReached ? '달성' : '미달'}{reached && ` · ${reached}`}</dd>
-            <dd className={styles.sub}>{won(d.total)} / {won(d.threshold)} (총급여의 {rates.minSpendRatePct}%)</dd>
+            <Ratio used={won(d.total)} base={won(d.threshold)} />
           </div>
           <div>
-            <dt>기본한도 사용</dt>
+            <dt>
+              기본한도 사용
+              <HelpButton title="기본한도 사용">쓴 금액이 아니라 공제액 기준이에요. 기본한도 가운데 지금까지 인정된 공제액의 비율이에요.</HelpButton>
+            </dt>
             <dd className={styles.big}>{percent(d.basicUsed, d.basicLimit) ?? '—'}</dd>
-            <dd className={styles.sub}>{won(d.basicUsed)} / {won(d.basicLimit)} (공제액 기준)</dd>
+            <Ratio used={won(d.basicUsed)} base={won(d.basicLimit)} />
           </div>
           <div>
-            <dt>추가한도 사용</dt>
+            <dt>
+              추가한도 사용
+              <HelpButton title="추가한도 사용">{`기본한도를 넘은 공제액 가운데 ${extraNames}에서 나온 금액을 더 인정하는 한도예요.`}</HelpButton>
+            </dt>
             <dd className={styles.big}>{percent(d.extraUsed, d.extraCap) ?? '—'}</dd>
-            <dd className={styles.sub}>{won(d.extraUsed)} / {won(d.extraCap)} (전통시장·대중교통·문화체육)</dd>
+            <Ratio used={won(d.extraUsed)} base={won(d.extraCap)} />
           </div>
         </dl>
         {!d.thresholdReached && (
-          <p className={ui.status}>최저사용금액까지 {won(d.remainingToThreshold)} 남았어요. 전체 사용액이 최저사용금액을 넘어야 공제가 시작돼요.</p>
+          <p className={ui.status}>최저사용금액까지 {won(d.remainingToThreshold)} 남았어요.</p>
         )}
       </section>
       <Shares year={a.taxYear} totals={a.totals} total={d.total} />
@@ -69,6 +83,11 @@ function Status({ analysis: a, d, rates }: { analysis: TaxAnalysisView; d: Deduc
   )
 }
 
+/** 사용한 금액 / 기준 금액. 좁은 칸에서는 금액 중간이 아니라 두 금액 사이에서 줄을 바꾼다. */
+function Ratio({ used, base }: { used: string; base: string }) {
+  return <dd className={styles.sub}><span className={styles.amount}>{used}</span> / <span className={styles.amount}>{base}</span></dd>
+}
+
 /** 사용 비율(TAX-32~34). 분모는 연도 합계표 12칸의 합이고, 공제율·한도 사용률과 다른 숫자임을 적는다. */
 function Shares({ year, totals: t, total }: { year: number; totals: SpendingTotals; total: number }) {
   const won = useAmountFormatter('expense')
@@ -77,13 +96,17 @@ function Shares({ year, totals: t, total }: { year: number; totals: SpendingTota
   const byMethod = [['신용카드', sum('credit')], ['체크카드', sum('debit')], ['현금영수증', sum('cash')]] as const
   return (
     <section aria-labelledby="tax-share-title" className={ui.card}>
-      <h2 id="tax-share-title">사용 비율</h2>
-      <p className={ui.muted}>분모: {year}년 전체 입력 공제대상액 {won(total)}(연도 합계표 12칸의 합). 공제율·한도 사용률과 다른 숫자예요.</p>
+      <div className={inputs.titleWithHelp}>
+        <h2 id="tax-share-title">사용 비율</h2>
+        <HelpButton title="사용 비율">
+          {`${year}년에 입력한 전체 공제대상액(연도 합계표 12칸의 합)에서 차지하는 비율이에요. 공제율이나 한도 사용률과는 다른 숫자예요. 소수 첫째 자리로 반올림해 합이 100.0%가 아닐 수 있어요.`}
+        </HelpButton>
+      </div>
+      <dl className={styles.figures}><div><dt>비율 기준: 전체 공제대상액</dt><dd>{won(total)}</dd></div></dl>
       {total === 0 ? <p className={ui.status}>입력 합계가 0원이라 비율을 계산하지 않아요.</p> : (
         <>
           <ShareTable caption="소비구분별" rows={byCategory} total={total} />
           <ShareTable caption="결제수단별" rows={byMethod} total={total} />
-          <p className={ui.muted}>소수 첫째 자리에서 반올림해 합이 100.0%가 아닐 수 있어요.</p>
         </>
       )}
     </section>
@@ -128,9 +151,14 @@ function CalcSteps({ analysis: a, d, rates }: { analysis: TaxAnalysisView; d: De
           <h3>1. 최저사용금액 차감</h3>
           <dl>
             <dt>최저사용금액 = 총급여 {income(a.totalSalary)} × {rates.minSpendRatePct}%</dt><dd>{won(d.threshold)}</dd>
-            <dt>전체 사용액(연도 합계표 12칸의 합)</dt><dd>{won(d.total)}</dd>
+            <dt>전체 사용액</dt><dd>{won(d.total)}</dd>
             {d.thresholdReached && <>
-              <dt>차감액: 최저사용금액을 공제율이 낮은 사용분(신용카드 → 체크카드·현금영수증 → 문화체육 → 전통시장 → 대중교통)부터 채운 금액 × 공제율</dt>
+              <dt className={styles.withHelp}>
+                차감액
+                <HelpButton title="차감액">
+                  {`최저사용금액만큼은 공제하지 않아요. ${['신용카드', '체크카드·현금영수증', ...(d.highBracket ? [] : ['문화체육']), '전통시장', '대중교통'].join(' → ')} 순서로 최저사용금액을 채우고, 채운 금액에 각 공제율을 곱해 빼요.`}
+                </HelpButton>
+              </dt>
               <dd>− {won(d.thresholdCut)}</dd>
             </>}
           </dl>
@@ -138,9 +166,11 @@ function CalcSteps({ analysis: a, d, rates }: { analysis: TaxAnalysisView; d: De
         </li>
         {d.thresholdReached && <>
           <li>
-            <h3>2. 공제율 적용</h3>
+            <div className={styles.withHelp}>
+              <h3>2. 공제율 적용</h3>
+              {d.highBracket && <HelpButton title="문화체육 공제율">{`총급여가 ${formatWon(rates.bracketBoundary)}를 넘어 문화체육은 원래 결제수단의 일반으로 계산해요.`}</HelpButton>}
+            </div>
             <ul>{parts.map(([label, amount, rate]) => <li key={label}>{label} {won(amount)} × {rate}%</li>)}</ul>
-            {d.highBracket && <p className={ui.muted}>총급여가 {formatWon(rates.bracketBoundary)}를 넘어 문화체육은 원래 결제수단의 일반으로 계산해요.</p>}
             <dl>
               <dt>공제율을 곱한 합계</dt><dd>{won(d.beforeThresholdCut)}</dd>
               <dt>공제 가능 금액 = 합계 − 차감액</dt><dd>{won(d.deductible)}</dd>
@@ -151,7 +181,12 @@ function CalcSteps({ analysis: a, d, rates }: { analysis: TaxAnalysisView; d: De
             <dl>
               <dt>기본한도</dt><dd>{won(d.basicLimit)}</dd>
               <dt>기본한도 안에서 인정</dt><dd>{won(d.basicUsed)}</dd>
-              <dt>추가 인정액(전통시장·대중교통·문화체육 공제액 {won(d.extraEligible)}, 상한 {won(d.extraCap)})</dt><dd>{won(d.extraUsed)}</dd>
+              <dt className={styles.withHelp}>
+                추가 인정액
+                <HelpButton title="추가 인정액">
+                  {`기본한도를 넘은 공제액 가운데 ${extraCategories(d.highBracket)} 공제액 ${won(d.extraEligible)}까지, 상한 ${won(d.extraCap)} 안에서 더 인정해요.`}
+                </HelpButton>
+              </dt><dd>{won(d.extraUsed)}</dd>
             </dl>
           </li>
         </>}

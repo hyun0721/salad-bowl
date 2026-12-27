@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useAmountFormatter } from '../../common/AmountMask'
+import HelpButton from '../../common/HelpButton'
 import Icon from '../../common/Icon'
 import Skeleton, { SkeletonRegion } from '../../common/Skeleton'
 import ui from '../../common/ui.module.css'
@@ -63,25 +64,30 @@ export default function TaxAnalysisPage() {
   )
 }
 
-/** 단계 위 공통: 적용 세법·자료 기준일·예상 총급여 한 줄(TAX-36)과 상태 알림(새 세법 버전, 추정, 근로기간). */
+/** 단계 위 공통: 적용 세법·자료 기준일·예상 총급여(TAX-36)과 상태 알림(새 세법 버전, 추정, 근로기간). */
 function Notices({ analysis: a, view }: { analysis: TaxAnalysisView; view: TaxYearView }) {
   const income = useAmountFormatter('income')
   const law = a.law ? `${a.taxYear}년 귀속 v${a.law.versionNo} · 적용일 ${seoulDate(a.law.appliedAt)}` : `${a.taxYear}년 귀속 세법 준비 중`
   const asOf = asOfText(a.asOfDateMin, a.asOfDateMax)
   return (
     <>
-      <p className={styles.facts}>{`적용 세법 ${law} · 자료 기준일 ${asOf} · 예상 총급여 ${income(a.totalSalary)}`}</p>
+      <dl className={styles.facts}>
+        <dt>적용 세법</dt><dd>{law}</dd>
+        <dt>자료 기준일</dt><dd>{asOf}</dd>
+        <dt>예상 총급여</dt><dd>{income(a.totalSalary)}</dd>
+      </dl>
       {a.newerLawVersion && <NewerLaw year={a.taxYear} versionNo={a.law?.versionNo} />}
       {a.estimated && (
-        <p className={styles.notice}>
-          <span className={styles.badge}>추정</span> 자료의 기준일이 서로 달라요({asOf}). 서로 다른 시점의 누계를 더한 추정이에요.
-        </p>
+        <div className={`${styles.notice} ${styles.withHelp}`}>
+          <p><span className={styles.badge}>추정</span> 자료의 기준일이 서로 달라요.</p>
+          <HelpButton title="추정">서로 다른 시점의 누계를 더한 값이라 추정으로 표시해요. 입력자료에서 기준일을 맞추면 사라져요.</HelpButton>
+        </div>
       )}
       {a.partialYear && (
-        <p className={styles.notice}>
-          <span className={styles.badge}>근로기간 확인 필요</span> 근로기간이 {view.workStartMonth}월~{view.workEndMonth}월이에요.
-          근로기간에 쓴 금액만 입력했는지 확인하세요. 계산은 입력한 금액 그대로 해요.
-        </p>
+        <div className={`${styles.notice} ${styles.withHelp}`}>
+          <p><span className={styles.badge}>근로기간 확인 필요</span> 근로기간이 {view.workStartMonth}월~{view.workEndMonth}월이에요. 이 기간에 쓴 금액만 입력했는지 확인하세요.</p>
+          <HelpButton title="근로기간 확인">근로기간에 맞춰 금액을 나누지 않고, 입력한 금액 그대로 계산해요.</HelpButton>
+        </div>
       )}
     </>
   )

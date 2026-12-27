@@ -41,7 +41,9 @@ describe('PlanStep — ② 지출계획', () => {
     expect(field('일반', '체크카드·현금영수증 고정')).toHaveValue('300,000')
     expect(field('일반', '바꿀 수 있음')).toHaveValue('1,200,000')
     expect(step.getByRole('group', { name: '일반' })).toHaveTextContent('합계 ₩ 2,000,000')
-    expect(step.getByText(/^총액/)).toHaveTextContent('총액 ₩ 2,400,000 (신용카드 고정 ₩ 600,000 · 체크카드·현금영수증 고정 ₩ 400,000 · 바꿀 수 있음 ₩ 1,400,000)')
+    const totals = step.getByText('총액').closest('dl')!
+    expect([...totals.querySelectorAll('div')].map((row) => row.textContent))
+      .toEqual(['신용카드 고정₩ 600,000', '체크카드·현금영수증 고정₩ 400,000', '바꿀 수 있음₩ 1,400,000', '총액₩ 2,400,000'])
   })
 
   it('does not save while editing and keeps the edits across steps', async () => {
@@ -136,7 +138,7 @@ describe('PlanStep — ② 지출계획', () => {
     await user.tab()
 
     expect(step.getByRole('button', { name: '계산하기' })).toBeEnabled()
-    expect(step.getByText('비운 칸은 0원으로 저장돼요.')).toBeInTheDocument()
+    expect(step.getByText(/비운 칸은 0원으로 저장돼요\.$/)).toBeInTheDocument()
     await user.click(step.getByRole('button', { name: '계산하기' }))
     await waitFor(() => expect(body).toEqual({
       general: { creditFixed: 0, debitFixed: 300_000, flexible: 1_200_000 },

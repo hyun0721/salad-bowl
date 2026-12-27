@@ -137,6 +137,7 @@ class TaxAnalysisApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.lawRates").value(nullValue()))
                 .andExpect(jsonPath("$.planSaved").value(false))
                 .andExpect(jsonPath("$.deduction").value(nullValue()))
+                .andExpect(jsonPath("$.guide").value(nullValue()))
                 .andExpect(jsonPath("$.recommendation").value(nullValue()));
 
         // 카드 자료의 한 칸이 비었고 현금영수증 자료가 없다: 빈 칸 1 + 4
@@ -150,6 +151,7 @@ class TaxAnalysisApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.totals.creditGeneral").value(12_000_000))
                 .andExpect(jsonPath("$.planSaved").value(true))
                 .andExpect(jsonPath("$.deduction").value(nullValue()))
+                .andExpect(jsonPath("$.guide").value(nullValue()))
                 .andExpect(jsonPath("$.recommendation").value(nullValue()));
 
         // 빈 칸을 모두 채웠지만 세법이 없다(TAX-65, TAX-75)
@@ -164,6 +166,7 @@ class TaxAnalysisApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.lawRates").value(nullValue()))
                 .andExpect(jsonPath("$.planSaved").value(true))
                 .andExpect(jsonPath("$.deduction").value(nullValue()))
+                .andExpect(jsonPath("$.guide").value(nullValue()))
                 .andExpect(jsonPath("$.recommendation").value(nullValue()));
 
         // 첫 버전이 적용되면 기다리던 연도 기록이 그 버전을 기억하고 계산된다.
@@ -203,6 +206,9 @@ class TaxAnalysisApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.newerLawVersion").value(false))
                 .andExpect(jsonPath("$.planSaved").value(false))
                 .andExpect(jsonPath("$.recommendation").value(nullValue()))
+                // 지출계획이 없어도 현재 기준 추천은 나온다.
+                .andExpect(jsonPath("$.guide.code").value("DEBIT_CASH"))
+                .andExpect(jsonPath("$.guide.creditRoom").value(nullValue()))
                 .andExpect(jsonPath("$.deduction.highBracket").value(false))
                 .andExpect(jsonPath("$.deduction.credit").value(12_000_000))
                 .andExpect(jsonPath("$.deduction.debitCash").value(3_000_000))
@@ -236,7 +242,9 @@ class TaxAnalysisApiTest extends IntegrationTest {
         analysis(owner, 2026).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("READY"))
                 .andExpect(jsonPath("$.deduction.thresholdReached").value(false))
-                .andExpect(jsonPath("$.deduction.remainingToThreshold").value(4_000_001));
+                .andExpect(jsonPath("$.deduction.remainingToThreshold").value(4_000_001))
+                .andExpect(jsonPath("$.guide.code").value("CREDIT_ROOM_THEN_DEBIT_CASH"))
+                .andExpect(jsonPath("$.guide.creditRoom").value(4_000_000));
     }
 
     @Test
