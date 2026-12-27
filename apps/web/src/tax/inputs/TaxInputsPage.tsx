@@ -61,7 +61,7 @@ export default function TaxInputsPage() {
           <div className={styles.columns}>
             <div className={styles.column}>
               <BasicInfoCard view={view} onEdit={() => setEditing(true)} />
-              <CardStatementList view={view} defaultAsOfDate={defaultAsOfDate} />
+              <CardStatementList key={view.taxYear} view={view} defaultAsOfDate={defaultAsOfDate} />
               <CashReceiptSection view={view} defaultAsOfDate={defaultAsOfDate} />
             </div>
             <YearTotalsTable view={view} />

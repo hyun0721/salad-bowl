@@ -60,7 +60,11 @@ function CardRow({ year, card, onEdit, onDeleted }: { year: number; card: CardVi
   // 삭제는 204라 연도를 다시 읽는다. 다른 곳에서 바뀌었어도 새로 불러와 최신 목록을 보인다.
   const remove = useMutation({
     mutationFn: () => taxApi.deleteCard(year, card.id, card.rowVersion),
-    onSuccess: () => { onDeleted(); return reload() },
+    onSuccess: async () => {
+      await reload()
+      // 다시 읽지 못했으면 행이 남아 있다. 나중에 사라질 때 포커스를 빼앗지 않도록 알리지 않는다.
+      if (!client.getQueryState(taxKeys.year(year))?.isInvalidated) onDeleted()
+    },
     onError: (error) => { if (isStale(error)) void reload() },
   })
   return (
