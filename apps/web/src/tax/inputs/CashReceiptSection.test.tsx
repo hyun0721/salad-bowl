@@ -23,7 +23,7 @@ describe('현금영수증 자료', () => {
 
     const section = await screen.findByRole('region', { name: '현금영수증 자료' })
     expect(section).toHaveTextContent('미완료 · 4칸 빔')
-    expect(within(section).getAllByRole('button').map((b) => b.textContent)).toEqual(['입력'])
+    expect(within(section).getAllByRole('button').map((b) => b.textContent)).toEqual(['?', '입력'])
     await user.click(within(section).getByRole('button', { name: '현금영수증 자료 입력' }))
 
     const dialog = await screen.findByRole('dialog', { name: '2026년 현금영수증 자료' })

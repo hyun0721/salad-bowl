@@ -16,6 +16,7 @@ async function openRecommend() {
   return { ...page, step: within(screen.getByRole('tabpanel', { name: '③ 추천' })) }
 }
 
+const ratio = (step: { getByText: (text: RegExp) => HTMLElement }) => step.getByText(/^지금까지의 결제수단 비율/).nextElementSibling as HTMLElement
 const rowOf = (table: HTMLElement, header: string) => within(table).getByRole('rowheader', { name: header }).closest('tr')
 
 describe('RecommendStep — ③ 추천', () => {
@@ -23,7 +24,7 @@ describe('RecommendStep — ③ 추천', () => {
     serveAnalysis(analysisView())
     const { step } = await openRecommend()
 
-    expect(step.getByText(/^현재 계획:/)).toHaveTextContent('현재 계획: 지금까지의 결제수단 비율(신용 82.0% · 체크 14.6% · 현금 3.4%)')
+    expect(ratio(step)).toHaveTextContent('신용 82.0% · 체크 14.6% · 현금 3.4%')
     const table = step.getByRole('table')
     expect(rowOf(table, '일반 ₩ 1,200,000'))
       .toHaveTextContent(/신용카드 ₩ 1,018,183\s*체크카드 ₩ 145,454\s*현금영수증 ₩ 36,363\s*신용카드 ₩ 0\s*체크카드·현금영수증 ₩ 1,200,000/)
@@ -34,10 +35,10 @@ describe('RecommendStep — ③ 추천', () => {
     expect(rowOf(table, '연말 예상 소득공제액')).toHaveTextContent(/₩ 1,997,272\s*₩ 2,150,000/)
     expect(rowOf(table, '현재 계획 대비 차이')).toHaveTextContent('+₩ 152,728')
     expect(within(step.getByRole('region', { name: '이유' })).getAllByRole('listitem').map((li) => li.textContent))
-      .toEqual(['일반: 현재 계획에서 신용카드로 쓸 금액(₩ 1,018,183)을 체크카드·현금영수증으로 옮겨요. 최저사용금액(₩ 12,500,000)을 넘는 사용분에는 체크카드·현금영수증 공제율 30%가 신용카드 15%보다 높아요.'])
+      .toEqual(['일반: 신용카드로 쓸 ₩ 1,018,183을 체크카드·현금영수증으로 옮겨요.?'])
     const assumptions = within(step.getByRole('region', { name: '가정' })).getAllByRole('listitem').map((li) => li.textContent)
     expect(assumptions[0]).toBe('예상 총급여 ₩ 50,000,000 · 2026년 귀속 세법 v1 · 자료 기준일 2026-06-30')
-    expect(assumptions).toContain('카드 포인트·할인·연회비·전월실적은 고려하지 않아요. 결과는 소득공제액이며 환급액이 아니에요.')
+    expect(assumptions).toContain('결과는 소득공제액이며 환급액이 아니에요.')
   })
 
   it('says there is no difference and why, without the comparison table', async () => {
@@ -47,17 +48,19 @@ describe('RecommendStep — ③ 추천', () => {
     } }))
     const { step } = await openRecommend()
 
-    expect(step.getByText(/결제수단을 바꿔도/)).toHaveTextContent('차이 없음 결제수단을 바꿔도 연말 예상 소득공제액(₩ 1,997,272)이 같아요. 현재 계획을 유지해요.')
+    expect(step.getByText(/결제수단을 바꿔도/)).toHaveTextContent('차이 없음 결제수단을 바꿔도 공제액이 같아 현재 계획을 유지해요.')
+    expect(step.getByText('연말 예상 소득공제액').nextElementSibling).toHaveTextContent('₩ 1,997,272')
+    expect(step.queryByRole('region', { name: '현재 기준 추천' })).not.toBeInTheDocument()
     expect(step.queryByRole('table')).not.toBeInTheDocument()
     expect(within(step.getByRole('region', { name: '이유' })).getByRole('listitem'))
-      .toHaveTextContent('바꿀 수 있는 금액이 결제수단과 무관하게 공제율이 같은 소비구분(전통시장·대중교통·문화체육)에만 있어요.')
+      .toHaveTextContent('바꿀 수 있는 금액이 결제수단과 무관한 소비구분에만 있어요.')
   })
 
   it('explains the current plan when there is no spending yet', async () => {
     serveAnalysis(analysisView({ recommendation: { ...base, methodShare: null } }))
     const { step } = await openRecommend()
 
-    expect(step.getByText(/^현재 계획:/)).toHaveTextContent('현재 계획: 지금까지 사용액이 없어 바꿀 수 있는 금액을 모두 신용카드로 둬요.')
+    expect(ratio(step)).toHaveTextContent('사용액이 없어 모두 신용카드로 둬요')
   })
 
   it('explains why 체크카드 and 현금영수증 are one group in a help popover', async () => {
@@ -86,13 +89,59 @@ describe('RecommendStep — ③ 추천', () => {
     expect(step.queryByRole('link')).not.toBeInTheDocument()
   })
 
-  it('sends a year without a saved plan to ②', async () => {
+  it('recommends from the totals so far when no plan is saved', async () => {
     serveAnalysis(analysisView({ planSaved: false, recommendation: null }), readyYearView({ plan: null }))
     const { user, step } = await openRecommend()
 
-    expect(step.getByRole('heading', { name: '지출계획을 저장하면 추천을 계산해요' })).toBeInTheDocument()
+    const guide = within(step.getByRole('region', { name: '현재 기준 추천' }))
+    expect(guide.getByText('앞으로 일반 지출은').nextElementSibling).toHaveTextContent('체크카드·현금영수증이 유리해요')
+    expect(guide.getByText('공제율 30% · 신용카드 15%')).toBeInTheDocument()
+    expect(guide.getByText('전통시장·대중교통·문화체육은 어느 결제수단이든 같아요.')).toBeInTheDocument()
+    await user.click(guide.getByRole('button', { name: '일반 추천 도움말' }))
+    expect(await screen.findByRole('dialog', { name: '일반 추천 도움말' })).toHaveTextContent('최저사용금액 ₩ 12,500,000을 채워')
+    await user.keyboard('{Escape}')
     await user.click(step.getByRole('button', { name: '② 지출계획으로 가기' }))
     expect(screen.getByRole('tab', { name: '② 지출계획' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('shows how much credit makes no difference, and groups 문화체육 with 일반 in the high bracket', async () => {
+    const d = analysisView().deduction!
+    serveAnalysis(analysisView({
+      planSaved: false, recommendation: null, guide: { code: 'CREDIT_ROOM_THEN_DEBIT_CASH', creditRoom: 3_500_000 },
+      deduction: { ...d, highBracket: true, thresholdReached: false, remainingToThreshold: 3_200_001 },
+    }), readyYearView({ plan: null }))
+    const { step } = await openRecommend()
+
+    const guide = within(step.getByRole('region', { name: '현재 기준 추천' }))
+    expect(guide.getByText('최저사용금액까지 ₩ 3,200,001 남았어요.')).toBeInTheDocument()
+    expect(guide.getByText('신용카드도 ₩ 3,500,000까지는 공제액이 같아요')).toBeInTheDocument()
+    expect(guide.getByText('앞으로 일반·문화체육 지출은')).toBeInTheDocument()
+    expect(guide.getByText('전통시장·대중교통은 어느 결제수단이든 같아요.')).toBeInTheDocument()
+    expect(screen.getByRole('tabpanel').textContent).not.toMatch(/더 쓰세요|늘리/)
+  })
+
+  it.each([
+    ['CREDIT', '신용카드가 유리해요', '공제율 15% · 체크카드·현금영수증 30%'],
+    ['SAME_RATE', '어느 결제수단이든 같아요', '공제율 15%'],
+    ['LIMIT_REACHED', '어느 결제수단이든 같아요', '이미 공제 한도까지 공제돼요'],
+  ] as const)('words the %s guide', async (code, method, note) => {
+    serveAnalysis(analysisView({ planSaved: false, recommendation: null, guide: { code, creditRoom: null } }), readyYearView({ plan: null }))
+    const { step } = await openRecommend()
+
+    expect(step.getByText(note)).toBeInTheDocument()
+    expect(step.getByText('앞으로 일반 지출은').nextElementSibling).toHaveTextContent(method)
+  })
+
+  it('adds the guide when the saved plan has nothing to move', async () => {
+    serveAnalysis(analysisView({ recommendation: {
+      ...base, recommended: { ...base.recommended, yearEndDeduction: 1_997_272 }, difference: 0,
+      reasons: [{ code: 'NO_FLEXIBLE_AMOUNT', category: null, amount: null }],
+    } }))
+    const { step } = await openRecommend()
+
+    expect(step.getByRole('region', { name: '현재 기준 추천' })).toBeInTheDocument()
+    expect(step.queryByRole('button', { name: '② 지출계획으로 가기' })).not.toBeInTheDocument()
+    expect(step.getByRole('region', { name: '추천 결과' })).toHaveTextContent('바꿀 수 있는 금액이 없어')
   })
 
   it('keeps the recommendation of the saved plan until 계산하기, then shows the new one', async () => {
@@ -127,6 +176,6 @@ describe('RecommendStep — ③ 추천', () => {
 
     expect(rowOf(step.getByRole('table'), '현재 계획 대비 차이')).toHaveTextContent('+₩ •••••')
     expect(step.getByRole('table')).not.toHaveTextContent('2,150,000')
-    expect(step.getByText(/^현재 계획:/)).toHaveTextContent('신용 82.0%')
+    expect(ratio(step)).toHaveTextContent('신용 82.0%')
   })
 })

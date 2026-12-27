@@ -104,7 +104,7 @@ public final class Recommender {
         if (!current.thresholdReached()) {
             return new Reason(ReasonCode.BELOW_THRESHOLD, null, current.remainingToThreshold());
         }
-        if (current.amount() == current.basicLimit() + Math.min(current.extraEligible(), current.extraCap())) {
+        if (current.amount() == current.maxAmount()) {
             return new Reason(ReasonCode.LIMIT_REACHED, null, null);
         }
         // 일반은 언제나, 문화체육은 높은 급여구간에서만 결제수단에 따라 공제율이 달라진다.

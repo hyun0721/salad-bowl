@@ -17,6 +17,7 @@ import java.time.LocalDate;
  * @param newerLawVersion 기억한 버전과 그 연도의 현재 적용 버전이 다르다
  * @param planSaved       저장된 지출계획이 있다
  * @param deduction       READY일 때만 있다
+ * @param guide           READY일 때만 있다. 지출계획이 없어도 현재 누계만으로 나온다
  * @param recommendation  READY이고 저장된 지출계획이 있을 때만 있다
  */
 public record TaxAnalysisView(
@@ -34,6 +35,7 @@ public record TaxAnalysisView(
         boolean newerLawVersion,
         boolean planSaved,
         DeductionResult deduction,
+        CurrentGuide guide,
         Recommendation recommendation) {
 
     public record LawRates(int minSpendRatePct, long bracketBoundary, int rateCreditPct,

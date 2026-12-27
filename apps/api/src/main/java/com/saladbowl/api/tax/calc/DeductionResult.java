@@ -44,4 +44,9 @@ public record DeductionResult(
         long extraEligible,
         long extraUsed,
         long amount) {
+
+    /** 지금 사용액으로 인정될 수 있는 가장 큰 공제액(기본한도 + 추가한도 대상 공제액, 상한 적용). */
+    long maxAmount() {
+        return basicLimit + Math.min(extraEligible, extraCap);
+    }
 }

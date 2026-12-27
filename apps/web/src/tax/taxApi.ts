@@ -54,12 +54,17 @@ export type Recommendation = {
   recommended: { allocation: ByCategory<{ credit: number; debitCash: number }>; yearEndDeduction: number }
   difference: number; reasons: Reason[]
 }
+export type GuideCode = 'DEBIT_CASH' | 'CREDIT_ROOM_THEN_DEBIT_CASH' | 'CREDIT' | 'SAME_RATE' | 'LIMIT_REACHED'
+/** 일반(높은 급여구간은 문화체육 포함) 지출의 현재 기준 추천. creditRoom은 신용카드로 더 써도 공제액이 같은 금액이다. */
+export type CurrentGuide = { code: GuideCode; creditRoom: number | null }
 export type TaxAnalysisView = {
   taxYear: number; status: AnalysisStatus; blankCount: number; totals: SpendingTotals; totalSalary: number
   estimated: boolean; asOfDateMin: string | null; asOfDateMax: string | null; partialYear: boolean
   law: LawVersionRef | null; lawRates: LawRates | null; newerLawVersion: boolean; planSaved: boolean
   /** READY일 때만 있다. */
   deduction: Deduction | null
+  /** READY일 때만 있다. 지출계획과 무관하게 현재 누계만으로 정한 추천이다. */
+  guide: CurrentGuide | null
   /** READY이고 지출계획이 저장돼 있을 때만 있다. */
   recommendation: Recommendation | null
 }

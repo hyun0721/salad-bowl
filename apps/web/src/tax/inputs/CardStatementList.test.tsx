@@ -40,7 +40,9 @@ describe('신용·체크 자료', () => {
     expect(dialog.parentElement).toHaveClass('modal')
     expect(within(dialog).getAllByRole('group').map((g) => g.getAttribute('aria-label') ?? g.querySelector('legend')?.textContent))
       .toEqual(expect.arrayContaining(CATEGORIES))
-    expect(dialog).toHaveTextContent('"일반"은 전통시장·대중교통·문화체육을 뺀 금액이에요.')
+    await user.click(within(dialog).getByRole('button', { name: '공제대상액 도움말' }))
+    expect(await screen.findByRole('dialog', { name: '공제대상액 도움말' })).toHaveTextContent('"일반"은 전체 사용액에서 전통시장·대중교통·문화체육을 뺀 금액이에요.')
+    await user.keyboard('{Escape}')
     expect(dialog).not.toHaveTextContent('직불')
 
     await user.type(within(dialog).getByLabelText('카드사명'), '  A카드  ')

@@ -88,7 +88,7 @@ export function analysisView(overrides: Partial<TaxAnalysisView> = {}): TaxAnaly
     estimated: false, asOfDateMin: '2026-06-30', asOfDateMax: '2026-06-30', partialYear: false,
     law: { id: 1, versionNo: 1, appliedAt: '2026-01-15T01:00:00Z', childTiersApply: true },
     lawRates: { minSpendRatePct: 25, bracketBoundary: 70_000_000, rateCreditPct: 15, rateDebitCashPct: 30, rateCulturePct: 30, rateMarketPct: 40, rateTransitPct: 40 },
-    newerLawVersion: false, planSaved: true,
+    newerLawVersion: false, planSaved: true, guide: { code: 'DEBIT_CASH', creditRoom: null },
     deduction: {
       highBracket: false, credit: 14_000_000, debitCash: 2_500_000, culture: 200_000, market: 600_000, transit: 500_000,
       total: 17_800_000, threshold: 12_500_000, thresholdReached: true, remainingToThreshold: 0,

@@ -1,4 +1,5 @@
 import { useAmountFormatter } from '../../common/AmountMask'
+import HelpButton from '../../common/HelpButton'
 import ui from '../../common/ui.module.css'
 import type { TaxYearView } from '../taxApi'
 import { CATEGORIES } from './amounts'
@@ -33,14 +34,16 @@ export default function YearTotalsTable({ view }: { view: TaxYearView }) {
     <section aria-labelledby="tax-totals-title" className={ui.card}>
       <h2 id="tax-totals-title">연도 합계표</h2>
       {view.blankCount > 0 && (
-        <p role="status" className={styles.warning}>
-          미입력 칸이 있어요({blanks.join(', ')}). 아래 합계는 입력한 칸만 더한 값이며 분석은 확정값으로 보여 주지 않아요.
-        </p>
+        <div className={styles.warning}>
+          <p role="status">미입력 칸이 있어요. {blanks.join(', ')}</p>
+          <HelpButton title="미입력 칸">합계는 입력한 칸만 더한 값이에요. 빈 칸을 모두 채워야 분석 결과가 나와요.</HelpButton>
+        </div>
       )}
       {view.asOfDateMismatch && (
-        <p role="status" className={styles.warning}>
-          자료의 기준일이 서로 달라요({dates.join(', ')}). 합계는 서로 다른 시점의 누계를 더한 값이며 분석에 "추정"이 붙어요.
-        </p>
+        <div className={styles.warning}>
+          <p role="status">자료의 기준일이 서로 달라요. {dates.join(', ')}</p>
+          <HelpButton title="자료 기준일">합계는 서로 다른 시점의 누계를 더한 값이라 분석에 "추정"이 붙어요.</HelpButton>
+        </div>
       )}
       <div className={styles.tableScroll}>
         <table className={styles.totals}>

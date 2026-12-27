@@ -5,6 +5,11 @@ export const CATEGORY_LABEL: Record<Category, string> = { GENERAL: '일반', MAR
 /** 응답의 ByCategory 키와 소비구분. */
 export const CATEGORY_KEYS = [['general', 'GENERAL'], ['market', 'MARKET'], ['transit', 'TRANSIT'], ['culture', 'CULTURE']] as const
 
+/** 결제수단과 무관하게 공제율이 같고 추가한도 대상인 소비구분. 높은 급여구간의 문화체육은 일반으로 계산해 빠진다(TAX-41). */
+export function extraCategories(highBracket: boolean): string {
+  return highBracket ? '전통시장·대중교통' : '전통시장·대중교통·문화체육'
+}
+
 /**
  * 표시용 비율(part ÷ whole × 100), 소수 첫째 자리 반올림(HALF_UP). 서버 methodShare와 같은 규칙이다.
  * 금액은 최대 약 10^14원이라 Number 곱셈이 안전 정수를 넘을 수 있어 BigInt로 셈한다. whole이 0이면 null.

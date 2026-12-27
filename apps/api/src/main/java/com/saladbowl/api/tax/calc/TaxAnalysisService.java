@@ -37,6 +37,7 @@ public class TaxAnalysisService {
                 : Status.READY;
 
         DeductionResult deduction = null;
+        CurrentGuide guide = null;
         Recommendation recommendation = null;
         TaxAnalysisView.LawRates lawRates = null;
         if (status == Status.READY) {
@@ -44,6 +45,7 @@ public class TaxAnalysisService {
             TaxLawValues law = TaxLawValues.from(lawVersions.findById(view.lawVersion().id()).orElseThrow());
             lawRates = TaxAnalysisView.LawRates.from(law);
             deduction = DeductionCalculator.calculate(view.totalSalary(), view.childCount(), view.totals(), law);
+            guide = CurrentGuide.of(deduction, law);
             if (view.plan() != null) {
                 recommendation = Recommender.recommend(view.totalSalary(), view.childCount(), view.totals(),
                         view.plan(), law);
@@ -56,6 +58,7 @@ public class TaxAnalysisService {
                 asOfDates.isEmpty() ? null : asOfDates.getFirst(),
                 asOfDates.isEmpty() ? null : asOfDates.getLast(),
                 view.workStartMonth() != 1 || view.workEndMonth() != 12,
-                view.lawVersion(), lawRates, view.newerLawVersion(), view.plan() != null, deduction, recommendation);
+                view.lawVersion(), lawRates, view.newerLawVersion(), view.plan() != null, deduction, guide,
+                recommendation);
     }
 }
