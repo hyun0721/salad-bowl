@@ -67,11 +67,11 @@ describe('ManualTransactionForm', () => {
     const { user } = renderPage(<ManualTransactionForm onDone={vi.fn()} />)
     const major = await screen.findByRole('button', { name: /대분류/ })
     expect(major).toHaveTextContent('선택')
-    expect(screen.getByRole('button', { name: '추가' })).toBeDisabled()
     expect(screen.getByRole('button', { name: /소분류/ })).toBeDisabled()
     expect(screen.getByRole('button', { name: /소분류/ })).toHaveTextContent('소분류 없음')
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
     await waitFor(() => expect(major).toBeEnabled())
+    expect(screen.getByRole('button', { name: '추가' })).toBeEnabled()
     await user.click(major)
     expect(screen.getAllByRole('option').map((item) => item.textContent)).toEqual(['식비', '생활'])
     await user.click(screen.getByRole('option', { name: '식비' }))
@@ -82,6 +82,30 @@ describe('ManualTransactionForm', () => {
     await user.click(major)
     await user.click(screen.getByRole('option', { name: '생활' }))
     expect(screen.getByRole('button', { name: /소분류/ })).toHaveTextContent('소분류 없음')
+  })
+
+  it('explains a missing major below the field, moves focus there and clears it after choosing', async () => {
+    let requests = 0
+    server.use(http.post('*/api/me/transactions', () => { requests += 1; return HttpResponse.json({}, { status: 201 }) }))
+    const { user } = renderPage(<ManualTransactionForm onDone={vi.fn()} />)
+    const major = await screen.findByRole('button', { name: /대분류/ })
+    await waitFor(() => expect(major).toBeEnabled())
+    await typeDateTime(user, '202610051330')
+    await user.type(screen.getByLabelText('내용'), '현금 점심')
+    await user.type(screen.getByLabelText('금액 (원)'), '6500')
+    expect(screen.queryByText('대분류를 선택하세요.')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '추가' }))
+
+    expect(await screen.findByText('대분류를 선택하세요.')).toBeVisible()
+    expect(major).toHaveFocus()
+    expect(major).toHaveAccessibleDescription(/대분류를 선택하세요/)
+    expect(requests).toBe(0)
+
+    await user.click(major)
+    await user.click(await screen.findByRole('option', { name: '식비' }))
+    await waitFor(() => expect(screen.queryByText('대분류를 선택하세요.')).not.toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: '추가' }))
+    await waitFor(() => expect(requests).toBe(1))
   })
 
   it('disables major while loading and explains an empty category list', async () => {
