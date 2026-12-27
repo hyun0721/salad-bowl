@@ -88,7 +88,7 @@ export default function ManualTransactionForm({ onDone, loadDraft, onDraftChange
       <TextField label="결제수단" value={payment} onChange={(v) => change({ payment: v })} maxLength={100} />
       <TextAreaField label="메모" value={memo} onChange={(v) => change({ memo: v })} maxLength={1000} rows={2} />
       <div className={styles.actions}>
-        {/* 고를 분류가 없을 때만 막는다. 그 이유는 위에 보인다. 고르지 않은 대분류는 제출할 때 칸 아래에 알린다. */}
+        {/* 고를 분류가 없을 때만 막는다. 빈 목록·조회 실패의 이유는 위에 보인다. 고르지 않은 대분류는 제출할 때 칸 아래에 알린다. */}
         {/* 취소는 두지 않는다. 머리의 닫기(X)가 같은 일을 한다. */}
         <button type="submit" className={`${ui.button} ${ui.primary} ${ui.cta} ${styles.save}`} disabled={(!major && list.length === 0) || addManual.isPending || addManual.isSuccess}>추가</button>
       </div>

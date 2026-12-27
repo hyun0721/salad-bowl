@@ -16,7 +16,8 @@ function ItemLabel({ item }: { item: Item }) {
 type Props = {
   placeholder?: string
   isDisabled?: boolean
-  /** 넘기면 필수 칸이 된다. 고르지 않고 폼을 제출하면 칸 아래에 이 문구를 보이고 포커스를 옮긴다. */
+  /** 넘기면 필수 칸이 된다. 고르지 않고 폼을 제출하면 칸 아래에 이 문구를 보이고 포커스를 옮긴다.
+   *  항목이 300개를 넘으면 RAC가 검증용 select를 그리지 않아 동작하지 않는다. */
   requiredMessage?: string
   label: string
   variant?: 'inline' | 'field'

@@ -128,6 +128,7 @@ describe('ManualTransactionForm', () => {
       : HttpResponse.json([{ major: '식비', count: 1, minors: [] }])))
     const { user } = renderPage(<ManualTransactionForm onDone={vi.fn()} />)
     expect(await screen.findByRole('alert')).toHaveTextContent('분류를 불러오지 못했어요.')
+    expect(screen.getByRole('button', { name: '추가' })).toBeDisabled()
     expect(screen.getByRole('button', { name: /대분류/ })).toBeDisabled()
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
     expect(screen.queryByText('엑셀을 먼저 업로드하면 분류를 선택할 수 있어요.')).not.toBeInTheDocument()
