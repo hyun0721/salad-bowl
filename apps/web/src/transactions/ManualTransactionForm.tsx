@@ -1,5 +1,7 @@
+import { getLocalTimeZone, now, toCalendarDateTime } from '@internationalized/date'
 import DateTimePicker from '../common/DateTimePicker'
 import MoneyField from '../common/MoneyField'
+import SegmentedControl from '../common/SegmentedControl'
 import Select from '../common/Select'
 import TextField, { TextAreaField } from '../common/TextField'
 import { majorOptions, minorOptions, useCategories } from './categoriesApi'
@@ -30,7 +32,13 @@ export type AddDraft = {
   memo: string
 }
 
-const EMPTY: AddDraft = { occurredAt: '', type: 'EXPENSE', major: '', minor: '', description: '', amount: null, payment: '', memo: '' }
+const TYPE_ITEMS = [{ id: 'EXPENSE', label: '지출' }, { id: 'INCOME', label: '수입' }, { id: 'TRANSFER', label: '이체(출금)' }]
+
+/** 새 입력. 일시는 창을 연 시점의 기기 현지 시각(분 단위)으로 시작한다. */
+const newDraft = (): AddDraft => ({
+  occurredAt: toCalendarDateTime(now(getLocalTimeZone())).toString().slice(0, 16),
+  type: 'EXPENSE', major: '', minor: '', description: '', amount: null, payment: '', memo: '',
+})
 
 type Props = {
   onDone: (created: TransactionView) => void
@@ -42,7 +50,7 @@ export default function ManualTransactionForm({ onDone, loadDraft, onDraftChange
   const { addManual } = useTransactionMutations()
   const categories = useCategories()
   const list = categories.data ?? []
-  const [values, setValues] = useState<AddDraft>(() => loadDraft?.() ?? EMPTY)
+  const [values, setValues] = useState<AddDraft>(() => loadDraft?.() ?? newDraft())
   const { occurredAt, type, major, minor, description, amount, payment, memo } = values
   const change = (patch: Partial<AddDraft>) => setValues((prev) => ({ ...prev, ...patch }))
   useEffect(() => { onDraftChange?.(values) }, [values, onDraftChange])
@@ -63,10 +71,10 @@ export default function ManualTransactionForm({ onDone, loadDraft, onDraftChange
 
   return (
     <form className={ui.stack} onSubmit={onSubmit}>
-      <DateTimePicker label="일시" value={occurredAt} onChange={(v) => change({ occurredAt: v })} isRequired />
-      <Select variant="field" label="타입"
-        items={[{ id: 'EXPENSE', label: '지출' }, { id: 'INCOME', label: '수입' }, { id: 'TRANSFER', label: '이체(출금)' }]}
-        selectedKey={type} onSelectionChange={(key) => { if (key != null) change({ type: key as TransactionType }) }} />
+      <SegmentedControl label="타입" fullWidth items={TYPE_ITEMS} selectedKey={type}
+        onSelectionChange={(id) => change({ type: id as TransactionType })} />
+      <MoneyField label="금액 (원)" value={amount} onChange={(v) => change({ amount: v })} isRequired minValue={1} />
+      <TextField label="내용" value={description} onChange={(v) => change({ description: v })} isRequired maxLength={500} />
       <div className={listStyles.categoryFields}>
         <Select variant="field" label="대분류" placeholder="선택" requiredMessage="대분류를 선택하세요." selectedKey={major ? 'major:' + major : null}
           isDisabled={categories.isPending || list.length === 0}
@@ -83,8 +91,7 @@ export default function ManualTransactionForm({ onDone, loadDraft, onDraftChange
         <p role="alert" className={ui.alert}>분류를 불러오지 못했어요.</p>
         <button type="button" className={ui.button} onClick={() => void categories.refetch()}>분류 다시 시도</button>
       </div>}
-      <TextField label="내용" value={description} onChange={(v) => change({ description: v })} isRequired maxLength={500} />
-      <MoneyField label="금액 (원)" value={amount} onChange={(v) => change({ amount: v })} isRequired minValue={1} />
+      <DateTimePicker label="일시" value={occurredAt} onChange={(v) => change({ occurredAt: v })} isRequired />
       <TextField label="결제수단" value={payment} onChange={(v) => change({ payment: v })} maxLength={100} />
       <TextAreaField label="메모" value={memo} onChange={(v) => change({ memo: v })} maxLength={1000} rows={2} />
       <div className={styles.actions}>
