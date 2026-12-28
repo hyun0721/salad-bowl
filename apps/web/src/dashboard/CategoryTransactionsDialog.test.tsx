@@ -157,6 +157,14 @@ describe('CategoryTransactionsDialog', () => {
     await user.click(within(dialog).getByText('점심 310'))
     await user.click(within(dialog).getByRole('button', { name: '거래 목록으로 돌아가기' }))
     await waitFor(() => expect(within(dialog).getByText('점심 310').closest('[data-key]')).toHaveFocus())
+    // 정렬을 바꾸면, 이미 받아 둔 정렬로 돌아올 때도 처음 300건부터 다시 그린다.
+    for (const [from, to] of [['최신순', '금액 큰 순'], ['금액 큰 순', '최신순']]) {
+      await user.click(within(dialog).getByRole('button', { name: new RegExp(`^정렬, ${from}`) }))
+      await user.click(screen.getByRole('radio', { name: to }))
+      await user.click(screen.getByRole('button', { name: '적용' }))
+      await waitFor(() => expect(within(dialog).queryByText('점심 301')).not.toBeInTheDocument())
+      expect(await within(dialog).findByText('점심 300')).toBeInTheDocument()
+    }
     vi.unstubAllGlobals()
   })
 
@@ -202,6 +210,7 @@ describe('CategoryTransactionsDialog', () => {
       : HttpResponse.json([tx(1, -10000)])))
     const { user } = renderPage(<CategoryTransactionsDialog groupId={10} month="2026-10" category="식비" onClose={() => {}} />)
     expect(await screen.findByRole('alert')).toHaveTextContent('거래를 불러오지 못했어요.')
+    expect(screen.getByRole('dialog').parentElement).not.toHaveClass('tinted')
     fail = false
     await user.click(screen.getByRole('button', { name: '다시 시도' }))
     expect(await screen.findByText('1건 · 합계 ₩ 10,000')).toBeInTheDocument()

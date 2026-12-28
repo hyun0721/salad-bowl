@@ -30,6 +30,7 @@ export default function CategoryTransactionsDialog({ groupId, month, category, m
   if (category !== null && (lastSelection.category !== category || lastSelection.minor !== minor || lastSelection.month !== month)) {
     setLastSelection({ category, minor, month })
     setSelectedId(null)
+    setLastId(null)
     setSort(DEFAULT_SORT)
   }
   const displayedCategory = category ?? lastSelection.category
@@ -58,6 +59,7 @@ export default function CategoryTransactionsDialog({ groupId, month, category, m
   }
   const close = () => {
     setSelectedId(null)
+    setLastId(null)
     focusId.current = null
     onClose()
   }
@@ -74,7 +76,7 @@ export default function CategoryTransactionsDialog({ groupId, month, category, m
 
   return (
     <DialogFrame isOpen={category !== null} title={selected?.description ?? title} onOpenChange={(open) => { if (!open) close() }}
-      titleIcon={!selected && <CategoryIcon name={displayedCategory} />} tinted={!selected}
+      titleIcon={!selected && <CategoryIcon name={displayedCategory} />} tinted={!selected && !transactions.isError}
       closeOnOutsideClick wide pinnedHeader headerAction={
         <div className={ui.row}>
           {selected && <button type="button" className={`${ui.button} ${ui.iconButton}`}
@@ -83,7 +85,7 @@ export default function CategoryTransactionsDialog({ groupId, month, category, m
             aria-label={`${displayedCategory} 소분류 보기`} title="소분류 보기" onClick={showMinors}>
             <Icon name="list-tree" />
           </button>}
-          {!selected && <SortButton options={SORT_OPTIONS} value={sort} defaultValue={DEFAULT_SORT} onApply={setSort} />}
+          {!selected && <SortButton options={SORT_OPTIONS} value={sort} defaultValue={DEFAULT_SORT} onApply={(next) => { setSort(next); setLastId(null) }} />}
           <button type="button" className={`${ui.button} ${ui.iconButton} ${ui.ghost}`} aria-label="닫기" onClick={close}>
             <Icon name="x" />
           </button>
@@ -108,7 +110,7 @@ export default function CategoryTransactionsDialog({ groupId, month, category, m
             <p ref={summaryRef} tabIndex={-1} className={styles.summary}>{items.length}건 · 합계 {formatWon(total)}</p>
             {items.length === 0 ? <p className={ui.status}>거래가 없어요.</p> : (
               <div ref={listRef} className={styles.transactionList} data-dialog-list="">
-                <TransactionList items={items} showOwner singleCategory sort={sort} selectedId={null} revealId={lastId} onSelect={showTransaction} />
+                <TransactionList key={sort} items={items} showOwner singleCategory sort={sort} selectedId={null} revealId={lastId} onSelect={showTransaction} />
               </div>
             )}
           </>}

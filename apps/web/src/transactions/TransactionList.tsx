@@ -54,14 +54,16 @@ export default function TransactionList({ items, showOwner, selectedId, onSelect
   }, [items])
   const dayHeader = (date: string) => <TransactionDayHeader date={date} {...days.get(date)!} />
   const onScroll = useScrollActivity()
-  const [visibleCount, setVisibleCount] = useState(() => Math.max(RENDER_BATCH, items.findIndex((tx) => tx.id === revealId) + 1))
+  const [renderCount, setRenderCount] = useState(RENDER_BATCH)
+  const revealIndex = useMemo(() => revealId === null ? -1 : items.findIndex((tx) => tx.id === revealId), [items, revealId])
+  const visibleCount = Math.max(renderCount, revealIndex + 1)
   const scrollRef = useRef<HTMLDivElement>(null)
   const sentinelRef = useRef<HTMLDivElement>(null)
   const hasMore = visibleCount < items.length
   useEffect(() => {
     if (!hasMore || !sentinelRef.current) return
     const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) setVisibleCount((count) => count + RENDER_BATCH)
+      if (entries.some((entry) => entry.isIntersecting)) setRenderCount(visibleCount + RENDER_BATCH)
     }, { root: scrollRef.current, rootMargin: '600px' })
     observer.observe(sentinelRef.current)
     return () => observer.disconnect()
@@ -105,7 +107,7 @@ export default function TransactionList({ items, showOwner, selectedId, onSelect
       <div ref={scrollRef} className={`${styles.listScroll} ${scrollStyles.scroll}`} onScroll={onScroll}>
         {narrow ? cards : <DataTable sortDescriptor={tableSort} onSortChange={setTableSort}
           grouping={grouped ? { key: (tx) => tx.occurredAt.slice(0, 10), header: dayHeader } : undefined} label="거래 목록" columns={columns} selection={selection} items={items} rowText={(tx) => tx.description}
-          visibleRows={{ count: visibleCount, onSort: () => { setVisibleCount(RENDER_BATCH); scrollRef.current?.scrollTo?.({ top: 0 }) } }}
+          visibleRows={{ count: visibleCount, onSort: () => { setRenderCount(RENDER_BATCH); scrollRef.current?.scrollTo?.({ top: 0 }) } }}
           currentId={selectedId} onRowAction={selecting ? undefined : (id) => onSelect(Number(id))} />}
         {hasMore && <div ref={sentinelRef} aria-hidden="true" style={{ height: 1 }} />}
       </div>
