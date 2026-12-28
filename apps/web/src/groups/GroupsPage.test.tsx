@@ -84,7 +84,7 @@ describe('GroupsPage', () => {
     const add = screen.getByRole('button', { name: '그룹 추가' })
     expect(add).toHaveTextContent(/^추가$/)
     expect(add.parentElement).toBe(screen.getByRole('heading', { level: 1, name: '그룹 관리' }).parentElement)
-    await user.click(add)
+    await user.click(screen.getByRole('button', { name: '그룹 만들기' }))
     const dialog = screen.getByRole('dialog', { name: '새 그룹 만들기' })
     await user.type(within(dialog).getByLabelText('그룹 이름'), '새 그룹')
     await user.click(within(dialog).getByRole('button', { name: '만들기' }))
@@ -93,6 +93,8 @@ describe('GroupsPage', () => {
     expect(await within(info).findByRole('textbox', { name: '그룹 이름' })).toHaveValue('새 그룹')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(body).toEqual({ name: '새 그룹' })
+    // 빈 화면의 버튼은 사라졌으므로 늘 있는 추가 버튼으로 포커스가 돌아온다.
+    await waitFor(() => expect(screen.getByRole('button', { name: '그룹 추가' })).toHaveFocus())
   })
 
   it('keeps the group info title on failure and restores both cards after retry', async () => {

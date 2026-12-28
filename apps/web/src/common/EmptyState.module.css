@@ -1,5 +1,5 @@
 .empty { min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1); padding: var(--space-5) var(--space-4); text-align: center; overflow-wrap: anywhere; }
 .icon { display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: var(--space-2); border-radius: 50%; background: var(--brand-tint); color: var(--brand); }
-.title, .title > * { margin: 0; font-size: var(--text-body); line-height: 1.5; font-weight: 700; }
+.empty .title, .empty .title > * { margin: 0; font-size: var(--text-body); line-height: 1.5; font-weight: 700; }
 .empty .description { margin: 0; max-width: 40ch; color: var(--ink-muted); font-size: var(--text-sub); line-height: 1.5; }
 .action { margin-top: var(--space-4); }

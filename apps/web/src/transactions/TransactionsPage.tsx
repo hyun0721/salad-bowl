@@ -339,12 +339,12 @@ export default function TransactionsPage({ today }: Props) {
             </div>
           )}
           {/* 결과가 없어지는 순간을 알리려면 내용보다 알림 영역이 먼저 있어야 한다. */}
-          <div role="status" aria-label="조회 결과" className={empty ? undefined : styles.visuallyHidden}>
+          <div role="status" aria-label="조회 결과" className={empty ? styles.emptyState : styles.visuallyHidden}>
             {empty && (list.data.length > 0 ? (
-              <EmptyState icon="search" title="검색 결과가 없어요." description={`${Number(month.slice(5))}월 ${inGroup ? '그룹' : '내'} 거래에서 찾았어요.`}
+              <EmptyState icon="search" title="검색 결과가 없어요." description={`${Number(month.slice(5))}월 ${inGroup ? '그룹' : '내'} 거래${isFilterApplied(filter) || memberId !== null ? ' 중 선택한 조건' : ''}에서 찾았어요.`}
                 action={<button type="button" className={ui.button} onClick={() => { setSearch(''); listHeadingRef.current?.focus() }}>검색어 지우기</button>} />
             ) : isFilterApplied(filter) ? (
-              <EmptyState icon="funnel" title="조건에 맞는 거래가 없어요." description="필터를 초기화하면 이 달의 거래를 모두 볼 수 있어요."
+              <EmptyState icon="funnel" title="조건에 맞는 거래가 없어요." description={`필터를 초기화하면 ${memberId !== null ? '선택한 멤버의 ' : ''}이 달 거래를 모두 볼 수 있어요.`}
                 action={<button type="button" className={ui.button} onClick={() => { applyFilter(DEFAULT_FILTER); listHeadingRef.current?.focus() }}>필터 초기화</button>} />
             ) : (
               <EmptyState icon="receipt" title="이 달에 거래가 없어요." description={inGroup ? '멤버가 공개한 거래가 있으면 여기에 보여요.' : '홈에서 엑셀을 올리거나 위의 추가 버튼으로 입력하세요.'}

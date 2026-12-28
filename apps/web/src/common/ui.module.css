@@ -13,6 +13,7 @@
 .ghost, .ghost:disabled { background: transparent; border-color: transparent; }
 /* 목록·카드의 위험 동작처럼 눈에 덜 띄어야 하는 글자 버튼. 빨간색은 확인창의 확정 버튼(.dangerFill)에만 쓴다. */
 .quiet, .quiet:disabled { background: transparent; border-color: transparent; color: var(--ink-muted); }
+.quiet:disabled { opacity: .5; }
 /* 넓은 화면과 가운데 창은 보조 1 : 주 2. 하단 창은 Overlay.module.css의 --sheet-* 변수로 주 버튼을 위에 한 줄로 둔다. */
 .confirmActions { display: grid; grid-template-columns: var(--sheet-action-columns, minmax(0, 1fr) minmax(0, 2fr)); gap: var(--space-3); width: 100%; }
 .confirmActions > :last-child { order: var(--sheet-primary-order, 0); }
