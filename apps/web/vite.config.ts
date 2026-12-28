@@ -29,6 +29,8 @@ const pwa = VitePWA({
   },
   workbox: {
     globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+    // 글꼴은 쓰는 글자 조각만 브라우저가 필요할 때 받는다. woff2는 위 확장자에 없고, 글꼴 CSS는 여기서 뺀다.
+    globIgnores: ['**/pretendardvariable-*'],
     navigateFallback: '/index.html',
     navigateFallbackDenylist: [/^\/api(\/|$)/],
     runtimeCaching: [],
