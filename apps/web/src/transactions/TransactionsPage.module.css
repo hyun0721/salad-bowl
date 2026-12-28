@@ -73,7 +73,9 @@
 .cardContent { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
 
 /* 태그가 많아 창이 길어져도 적용 버튼이 화면 아래에 남는다. */
-.bulkActions { position: sticky; bottom: 0; padding-block: var(--space-2); background: var(--surface-000); }
+/* 화면 키보드로 창이 낮아져도 포커스한 입력칸이 아래에 붙은 적용 버튼에 가리지 않게 비켜 스크롤한다. */
+.bulkForm input { scroll-margin-bottom: calc(var(--control-height-primary) + var(--space-4)); }
+.bulkActions { position: sticky; bottom: var(--sticky-bottom, 0); padding-block: var(--space-2); background: var(--surface-000); }
 .bulkActions > button { width: 100%; }
 .categoryFields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 

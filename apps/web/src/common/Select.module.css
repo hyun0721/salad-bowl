@@ -9,6 +9,8 @@
 .chevron { flex: none; display: flex; color: var(--ink-muted); }
 .select[data-open] .chevron { transform: rotate(180deg); }
 .list { padding: var(--space-1); outline: none; }
+/* 하단 창에서는 글자를 제목과 같은 선에 맞추고 선택 배경만 바깥으로 내보낸다. */
+.sheetList { padding: 0; margin-inline: calc(-1 * var(--space-3)); }
 .item { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--row-height); padding: 0 var(--space-3); border-radius: var(--radius-sm); cursor: pointer; outline: none; }
 .item[data-selected] { color: var(--brand); }
 .item[data-focused], .item[data-hovered] { background: var(--surface-100); }

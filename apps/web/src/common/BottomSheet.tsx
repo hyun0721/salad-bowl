@@ -17,7 +17,7 @@ type Props = {
   children: (opts: { close: () => void }) => ReactNode
 }
 
-/** 아이콘 버튼으로 여는 하단 시트. Esc·바깥을 누르면 닫힌다.
+/** 아이콘 버튼으로 여는 하단 시트. 손잡이와 제목은 고정하고 본문만 스크롤한다. Esc·바깥을 누르면 닫힌다.
  *  RAC Sheet는 안드로이드에서 닫힘이 끝나지 않아 배경이 남으므로 쓸어 닫기 대신 ModalOverlay와 CSS 애니메이션을 쓴다. */
 export default function BottomSheet({ title, triggerLabel, triggerIcon, triggerClassName, triggerText, isDisabled, onOpen, children }: Props) {
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -34,17 +34,16 @@ export default function BottomSheet({ title, triggerLabel, triggerIcon, triggerC
         <Icon name={triggerIcon} />
         {triggerText != null && <span className={styles.triggerText}>{triggerText}</span>}
       </Button>
-      <ModalOverlay isDismissable className={styles.backdrop}>
-        <Modal ref={revealFocusedField} className={styles.sheet}>
-          <Dialog className={`${styles.content} ${overlay.typography}`}>
+      <ModalOverlay isDismissable className={overlay.sheetBackdrop}>
+        <Modal ref={revealFocusedField} className={`${overlay.modalSheet} ${overlay.pinned}`}>
+          <Dialog className={`${overlay.content} ${overlay.typography}`}>
             {({ close }) => (
               <>
-                <span className={styles.handle} aria-hidden="true" />
                 <div className={overlay.header}>
                   <Heading slot="title" className={overlay.dialogTitle}>{title}</Heading>
                   <Button aria-label="닫기" className={`${ui.button} ${ui.iconButton} ${ui.ghost}`} onPress={close}><Icon name="x" /></Button>
                 </div>
-                {children({ close })}
+                <div className={overlay.scrollBody}>{children({ close })}</div>
               </>
             )}
           </Dialog>

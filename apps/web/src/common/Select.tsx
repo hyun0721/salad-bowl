@@ -30,7 +30,7 @@ export default function Select({ label, items, selectedKey, onSelectionChange, v
   const [open, setOpen] = useState(false)
   const mobile = useNarrowWhileOpen(open)
   const list = (
-    <ListBox items={items} className={styles.list} aria-label={label}>
+    <ListBox items={items} className={mobile ? `${styles.list} ${styles.sheetList}` : styles.list} aria-label={label}>
       {(item) => (
         <ListBoxItem id={item.id} textValue={item.label} className={styles.item}>
           {({ isSelected }) => <><span><ItemLabel item={item} /></span>{isSelected && <Icon name="check" size={18} />}</>}

@@ -29,24 +29,25 @@ export function DialogFrame(props: FrameProps) {
   const narrow = useNarrowWhileOpen(isOpen)
   useDialogHistory(isOpen, closeDisabled, onOpenChange)
 
+  const sheet = narrow && !centered
+  // 하단 창은 늘 제목을 고정하고 본문만 스크롤한다. pinnedHeader 창은 본문이 스크롤할 영역을 직접 정한다.
+  const scrollBody = footer != null || (sheet && !pinnedHeader)
+
   const body = (close: () => void) => (
     <>
       <div className={styles.header}>
         <Heading slot="title" level={2} className={styles.dialogTitle}>{title}</Heading>
         {headerAction}
       </div>
-      {footer != null ? <>
-        <div className={styles.scrollBody}>{children({ close })}</div>
-        <div className={styles.footer}>{footer}</div>
-      </> : children({ close })}
+      {scrollBody ? <div className={styles.scrollBody}>{children({ close })}</div> : children({ close })}
+      {footer != null && <div className={styles.footer}>{footer}</div>}
     </>
   )
   // RAC Sheet는 닫힘을 IntersectionObserver로만 기다려, 안드로이드에서 시트가 화면 끝에 걸치면 배경이 남아 탭을 막는다.
   // 좁은 화면도 같은 ModalOverlay에 CSS 애니메이션을 달아 애니메이션이 끝나면 닫히게 한다.
   const sheetClass = fullHeight ? `${styles.modalSheet} ${styles.fullSheet}` : styles.modalSheet
   const modalClass = wide ? `${styles.modal} ${styles.wide}` : styles.modal
-  const pinned = pinnedHeader || footer != null ? ` ${styles.pinned}` : ''
-  const sheet = narrow && !centered
+  const pinned = pinnedHeader || scrollBody ? ` ${styles.pinned}` : ''
   const backdropClass = sheet ? styles.sheetBackdrop : narrow ? `${styles.backdrop} ${styles.centeredNarrow}` : styles.backdrop
   return (
     <ModalOverlay isOpen={isOpen} onOpenChange={onOpenChange} isDismissable={closeOnOutsideClick && !closeDisabled}

@@ -65,7 +65,7 @@ export default function TransactionBulkEdit({ items, categories, groupId, onClos
 
   return (
     <Dialog title="거래 일괄 편집" onClose={onClose} closeDisabled={saving}>
-      <form className={ui.stack} onSubmit={apply}>
+      <form className={`${ui.stack} ${styles.bulkForm}`} onSubmit={apply}>
         <p>선택한 {items.length}건에 적용해요. 비워 둔 항목은 바뀌지 않아요.</p>
         {tooMany && <p role="alert" className={ui.alert}>한 번에 최대 1,000건까지 수정할 수 있어요.</p>}
         <Select variant="field" label="타입" selectedKey={type || 'unchanged'}

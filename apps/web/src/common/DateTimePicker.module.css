@@ -6,7 +6,7 @@
 .segment[data-placeholder] { color: var(--ink-muted); }
 .segment[data-focused] { background: var(--brand); color: var(--on-brand); }
 .button { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: calc(var(--control-height) - 2px); border: 0; border-left: 1px solid var(--line); background: transparent; color: var(--ink-muted); cursor: pointer; }
-.calendar { padding: var(--space-3); }
+.calendar { padding: var(--sheet-panel-padding, var(--space-3)); }
 .header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
 .month { margin: 0; font-size: var(--text-body); font-weight: 700; }
 .nav { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); cursor: pointer; }
