@@ -1,21 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
-import DonutChart, { sliceStyle } from '../common/DonutChart'
-import { NARROW, useMediaQuery } from '../common/useMediaQuery'
-import { AmountText, spokenAmount, useAmountFormatter } from '../common/AmountMask'
 import ui from '../common/ui.module.css'
 import { percent } from './percent'
 import styles from './CategoryBreakdown.module.css'
 import CategoryTransactionsDialog from './CategoryTransactionsDialog'
 import { dashboardApi, type MonthlySummary } from './dashboardApi'
+import DonutBreakdown from './DonutBreakdown'
 import DistributionBars from './DistributionBars'
 import ChartViewToggle from './ChartViewToggle'
 import trendStyles from './CategoryTrend.module.css'
 
-type Props = { groupId: number; month: string; summary: MonthlySummary }
+type Props = { groupId: number; month: string; summary: MonthlySummary; introPlayed: Set<string> }
 
-export default function CategoryBreakdown({ groupId, month, summary }: Props) {
-  const formatWon = useAmountFormatter('EXPENSE')
+export default function CategoryBreakdown({ groupId, month, summary, introPlayed }: Props) {
   const [view, setView] = useState('chart')
   const memberQuery = useQuery({
     queryKey: ['summary', groupId, month, 'members'],
@@ -23,8 +20,6 @@ export default function CategoryBreakdown({ groupId, month, summary }: Props) {
     enabled: view === 'list',
   })
   const memberData = memberQuery.isSuccess ? memberQuery.data : undefined
-  const compact = useMediaQuery(NARROW)
-  const [activeId, setActiveId] = useState<string | null>(null)
   const [category, setCategory] = useState<string | null>(null)
   const scope = `${groupId}:${month}`
   const [legend, setLegend] = useState({ scope, expanded: false })
@@ -50,36 +45,8 @@ export default function CategoryBreakdown({ groupId, month, summary }: Props) {
               .reduce((sum, row) => sum + row.expense, 0),
           })),
         }))} /> : items.length === 0 ? <p className={ui.status}>지출이 없어요.</p> : (
-        <div className={styles.content}>
-          <DonutChart formatValue={formatWon} compact={compact} slices={slices}
-            centerLabel="총지출" centerValue={formatWon(summary.expense)} activeId={activeId}
-            onActiveChange={setActiveId} onSelect={setCategory} className={styles.chart} />
-          <div className={styles.legend}>
-            <ul className={styles.list}>
-              {(expanded ? items : items.slice(0, 6)).map((item, index) => {
-              const swatch = sliceStyle(index)
-              return (
-                <li key={item.category}>
-                  <button type="button" className={styles.row}
-                    aria-label={spokenAmount(`${item.category} ${percent(item.expense, total)} ${formatWon(item.expense)}`)}
-                    // 대화상자가 닫히며 터치로 연 행에 포커스가 돌아와도 강조가 남지 않게, 마우스 호버와 키보드 포커스만 강조한다.
-                    onPointerEnter={(e) => { if (e.pointerType === 'mouse') setActiveId(item.category) }} onPointerLeave={() => setActiveId(null)}
-                    onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) setActiveId(item.category) }} onBlur={() => setActiveId(null)}
-                    onClick={() => setCategory(item.category)}>
-                    <span aria-hidden="true" className={swatch.pattern === 'solid' ? styles.swatch : `${styles.swatch} ${styles[swatch.pattern]}`}
-                      style={{ '--swatch-color': `var(--chart-${swatch.slot})` } as React.CSSProperties} />
-                    <span className={styles.name}>{item.category}</span>
-                    <span className={styles.amount}><AmountText>{formatWon(item.expense)}</AmountText></span>
-                    <span className={styles.percent}>{percent(item.expense, total)}</span>
-                  </button>
-                </li>
-              )
-              })}
-            </ul>
-            {items.length > 6 && <button type="button" className={ui.button} aria-expanded={expanded}
-              onClick={() => setLegend({ scope, expanded: !expanded })}>{expanded ? '접기' : `나머지 ${items.length - 6}개 더 보기`}</button>}
-          </div>
-        </div>
+        <DonutBreakdown categoryIcons slices={slices} total={summary.expense} onSelect={setCategory}
+          expanded={expanded} onExpandedChange={(next) => setLegend({ scope, expanded: next })} introPlayed={introPlayed} introId="major" />
       )}
       <CategoryTransactionsDialog groupId={groupId} month={month} category={category} onClose={() => setCategory(null)} />
     </section>

@@ -1,10 +1,14 @@
 .list { display: flex; flex-direction: column; }
-.card { display: flex; flex-direction: column; gap: var(--space-1); min-height: var(--control-height-primary); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); background: var(--surface-000); color: var(--ink); cursor: pointer; outline: none; }
+.card { position: relative; display: flex; flex-direction: column; gap: var(--space-1); min-height: var(--control-height-primary); padding: var(--space-3) var(--card-inline, var(--space-4)) calc(var(--space-3) + 1px); background: var(--surface-000); color: var(--ink); cursor: pointer; outline: none; }
+/* 구분선은 붙어 있는 행 사이에만 그린다. 모서리와 들여쓰기는 쓰는 화면이 --card-*로 정한다. */
+.card + .card::before { content: ""; position: absolute; top: 0; left: var(--card-divider-start, 0); right: var(--card-divider-end, 0); height: 1px; background: var(--line); }
+.list > .card:first-child, .groupHeader + .card { border-top-left-radius: var(--card-radius, 0); border-top-right-radius: var(--card-radius, 0); }
+.card:last-child { border-bottom-left-radius: var(--card-radius, 0); border-bottom-right-radius: var(--card-radius, 0); }
 .card[data-hovered] { background: var(--surface-100); }
 .card[data-focus-visible] { outline: 2px solid var(--brand); outline-offset: -2px; }
-.current, .current[data-hovered] { background: var(--brand-tint); }
+.current, .current[data-hovered] { background: var(--brand-tint); --card-icon-background: var(--surface-000); }
 
-.card[data-selected] { background: var(--brand-tint); }
+.card[data-selected] { background: var(--brand-tint); --card-icon-background: var(--surface-000); }
 .card[data-disabled] { cursor: default; }
 /* 붙어 있는 행은 줄이지 않고, 현재/선택된 행도 누르는 동안 배경만 바꾼다. */
 .card[data-pressed]:not([data-disabled]):not([aria-disabled="true"]) { background: var(--surface-100); }

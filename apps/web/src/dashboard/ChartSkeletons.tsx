@@ -1,4 +1,4 @@
-import { donutHeight } from '../common/DonutChart'
+import { donutHeight, OUTER_RADIUS } from '../common/DonutChart'
 import Skeleton from '../common/Skeleton'
 import ui from '../common/ui.module.css'
 import breakdown from './CategoryBreakdown.module.css'
@@ -9,16 +9,16 @@ const LEGEND_ROWS = 6
 const CHIPS = [64, 52, 76, 58, 68, 72, 56, 80, 62, 74, 54, 70]
 
 export function DonutLegendSkeleton({ compact }: { compact: boolean }) {
-  const height = donutHeight(LEGEND_ROWS, compact)
+  const height = donutHeight(compact)
   return (
     <div className={breakdown.content}>
       <div className={styles.donut} style={{ height }}>
-        <Skeleton width={height * (compact ? 0.46 : 0.52)} height="auto" radius="50%" className={styles.ring} />
+        <Skeleton width={height * OUTER_RADIUS} height="auto" radius="50%" className={styles.ring} />
       </div>
       <div className={breakdown.legend}>
         {Array.from({ length: LEGEND_ROWS }, (_, i) => (
           <div key={i} className={styles.legendRow}>
-            <Skeleton width={14} height={14} radius={2} />
+            <Skeleton width={24} height={24} radius={8} />
             <Skeleton width={`${70 - i * 6}%`} height={12} />
             <Skeleton width={64} height={12} />
             <Skeleton width={40} height={12} />

@@ -99,7 +99,7 @@ export default function CategoryTransactionsDialog({ groupId, month, category, m
             <TransactionPanel key={selected.id} tx={selected} onSaved={backToList} onDeleted={backToList} />
           </div> : <>
           {transactions.isPending && <div className={`${styles.dialogList} ${styles.transactionList}`}>
-            <TransactionListSkeleton showOwner />
+            <TransactionListSkeleton showOwner categoryIcons={false} />
           </div>}
           {transactions.isError && <div className={ui.row}>
             <p role="alert" className={ui.alert}>거래를 불러오지 못했어요.</p>

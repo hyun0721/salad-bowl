@@ -2,3 +2,7 @@
 .date { font-weight: 600; color: var(--ink); }
 .totals { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2) var(--space-4); margin-left: auto; min-width: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .income { color: var(--amount-income); }
+@media (max-width: 820px) {
+  .header { padding: var(--space-5) var(--space-4) var(--space-2); border-bottom: 0; }
+  .income { color: inherit; }
+}
