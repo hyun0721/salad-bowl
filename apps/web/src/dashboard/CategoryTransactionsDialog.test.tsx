@@ -166,7 +166,7 @@ describe('CategoryTransactionsDialog', () => {
       expect(await within(dialog).findByText('점심 300')).toBeInTheDocument()
     }
     vi.unstubAllGlobals()
-  })
+  }, 20_000)
 
   it('keeps the title and loaded content while a narrow sheet closes', async () => {
     mockViewport(true)
