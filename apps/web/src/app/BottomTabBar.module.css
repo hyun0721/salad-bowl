@@ -2,7 +2,13 @@
 .tab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; color: var(--ink-muted); font-size: var(--text-xs); line-height: 16px; text-decoration: none; }
 .active { color: var(--brand); font-weight: 700; }
 .tab:focus-visible { outline: 2px solid var(--brand); outline-offset: -4px; }
-.indicator { position: absolute; top: 0; left: 25%; right: 25%; height: 3px; border-radius: 0 0 3px 3px; background: var(--brand); transition: translate 200ms ease-out, width 200ms ease-out; }
+.indicator { position: absolute; top: 0; left: 25%; right: 25%; height: 3px; border-radius: 0 0 3px 3px; background: var(--brand); transition: translate var(--motion-move) var(--ease-move); }
 @media (prefers-reduced-motion: reduce) {
   .indicator { transition: none; }
+}
+
+.active svg { animation: selected-icon var(--motion-move) var(--ease-out); }
+@keyframes selected-icon { from { transform: scale(.86); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .active svg { animation: none; }
 }

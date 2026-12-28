@@ -70,18 +70,26 @@ Salad Bowl 앱 전체의 화면 정책이며, 새 화면과 수정하는 화면�
 
 - 여러 값 중 하나를 고르는 컨트롤은 회색 트랙 위 흰 조각 한 가지 모양을 쓴다. 공통 스타일은 `common/Segmented.module.css`이며 `SegmentedControl`, `Tabs`, 대시보드 메뉴, 차트 보기 전환, 거래 종류 필터가 이를 가져다 쓴다.
 - 넓은 화면의 선택 조각은 `--segment-height`, 페이지 탭은 `--tab-height`를 쓴다. 카드 제목 옆에 단독으로 놓이는 차트 보기 전환은 38px 예외다. 선택은 굵은 글자와 `--shadow-raised`, 포커스는 `--brand` 외곽선으로 표시한다.
+- 단일 선택은 `SelectionIndicator`의 `IndicatorGroup`·`Indicator`로 선택 배경을 이전 위치에서 새 위치로 옮긴다. 글자는 배경 위에 두며, 다중 선택인 거래 종류 필터에는 이동 조각을 쓰지 않는다.
 - 새 선택 컨트롤을 만들 때 스타일을 복제하지 않고 이 공통 스타일을 `composes`로 가져다 쓴다.
-- `composes: segment`를 쓰는 모듈은 `min-height`·`padding`을 직접 쓰지 않고 아래 변수로 바꾼다. production 빌드는 composes한 규칙을 청크마다 복제하므로, 직접 쓴 속성은 나중 청크에서 덮어써진다.
+- `composes: segment`를 쓰는 모듈은 `min-height`·`padding`·선택 배경·그림자를 직접 쓰지 않고 아래 변수로 바꾼다. production 빌드는 composes한 규칙을 청크마다 복제하므로, 직접 쓴 속성은 나중 청크에서 덮어써진다.
 
 | 바꿀 값 | 설정할 변수 |
 |---|---|
 | 조각 최소 높이 | `--segment-min-height` (기본 `--segment-height`) |
 | 조각 여백 | `--segment-padding` |
 | 좁은 화면 좌우 여백 | `--segment-padding-inline` |
+| 이동 조각을 쓰는 모음의 선택 배경·그림자 | `--segment-selected-background: transparent`·`--segment-selected-shadow: none` |
 
 - 즉시 반영되는 설정은 Switch, 저장 시 반영되는 선택은 Checkbox라는 기존 구분은 그대로다.
 
 ## 문구와 정보의 우선순위
+
+### 카드와 요약
+
+- `ui.card`는 테두리 없이 페이지와 다른 배경색(`--surface-000`)으로 구분한다. 안쪽 여백은 `--space-6`, 모서리는 `--radius-lg`다. 입력칸·확인창·미등록 달 점선의 경계는 유지한다.
+- 홈·대시보드 요약은 한 카드 안에 수입·지출을 두고 `1px solid var(--line)` 세로선으로 나눈다. 홈은 바깥 요약 카드 한 겹만 쓰며 요약 금액은 `--text-page-title`을 쓴다. 좁은 폭·큰 금액·글자 확대 시 금액 전체를 줄바꿈해 보여 주고 자르지 않는다. 누르기·접근성 이름·금액 가림은 유지한다.
+- 모바일 상단 헤더는 테두리 없이 불투명한 페이지 배경(`--surface-100`)을 쓴다. 헤더 아이콘 버튼과 Stepper·축약 MonthPicker의 바깥 테두리·배경은 없애되 터치 영역과 키보드 초점 표시는 유지한다.
 
 ### 카드 제목
 
@@ -216,7 +224,7 @@ Salad Bowl 앱 전체의 화면 정책이며, 새 화면과 수정하는 화면�
 | 버튼을 명시적으로 지정하는 곳 | `--text-button` |
 | 강조 금액·이름·로고 | `--text-emphasis` |
 | 카드 제목·창 제목·강조 합계 | `--text-title` |
-| 페이지 제목 | `--text-page-title` |
+| 페이지 제목·홈/대시보드 요약 금액 | `--text-page-title` |
 | 터치 입력칸 | `--text-input` |
 | 본문 행간 | `--line-height-body` |
 
@@ -274,7 +282,8 @@ Salad Bowl 앱 전체의 화면 정책이며, 새 화면과 수정하는 화면�
 ## 토큰과 공용 부품
 
 - 색·간격·글자·모서리·컨트롤 높이는 기존 디자인 토큰을 우선한다. 이 문서에 토큰 값을 복제하지 않는다.
-- 스타일은 CSS Modules, 아이콘은 `common/Icon.tsx`의 기존 체계를 따른다.
+- 스타일은 CSS Modules, 아이콘은 `common/Icon.tsx`의 Phosphor Icons core 2.1.1(MIT) 경로를 쓴다. 기존 이름과 장식용 접근성 처리를 유지하고 기본은 regular, `filled`는 제공된 fill 경로, 선택한 하단 탭은 fill이다. `funnel-filled` 이름도 유지한다.
+- 분류 아이콘은 `common/CategoryIcon.tsx`의 대분류 이름 매핑과 duotone을 쓴다. 승인된 짧은 이름(쇼핑·주거·문화·의료)도 지원하며, 그 밖의 별칭은 추가하지 않는다. 모르는 이름·null·직접 만든 분류는 tag다. 아이콘은 `aria-hidden`으로 두고 duotone의 불투명도는 원문을 유지한다.
 - `apps/web/src/common/`의 부품을 먼저 확인한다. 창·선택·입력·목록은 [공용 부품 선택표](#공용-부품-선택표)를 따른다.
 - 라벨 옆 별도 도움말처럼 공용 부품만으로 구성하기 어려운 경우, 기존 React Aria 부품과
   공용 스타일로 조합하고 라벨 연결·포커스·오류 처리를 유지한다.
@@ -283,6 +292,12 @@ Salad Bowl 앱 전체의 화면 정책이며, 새 화면과 수정하는 화면�
 - 터치 영역·주 버튼 높이·선택 조각·그림자는 `--touch-target`, `--control-height-primary`, `--segment-height`, `--tab-height`, `--shadow-raised`를 쓴다.
 - `apps/web/src/styles/designTokens.test.ts`가 `tokens.css` 밖의 CSS에서 색 리터럴, 숫자 `font-size`, `44px`/`48px` 리터럴을 막는다.
   `44px`은 모든 곳에서, `48px`은 `height`·`min-height`·`max-height`에서만 막는다(열 너비는 허용). 예외가 필요하면 토큰을 먼저 추가한다.
+
+## 움직임
+
+- 공용 버튼과 누를 수 있는 단독 카드는 누르는 동안 `scale(.97)`, `--motion-press`·`--ease-out`을 쓴다. 비활성·처리 중 버튼은 제외하며 기존 transform을 쓰는 요소와 분리한다. 붙어 있는 `CardList` 행은 scale 없이 누르는 동안 배경만 `--surface-100`으로 바꾼다.
+- 선택 조각 이동은 `--motion-move`·`--ease-move`, 선택한 하단 탭 아이콘은 `scale(.86)`에서 1로 `--motion-move`·`--ease-out` 동안 한 번 재생한다.
+- 라이브러리 없이 CSS transform 계열·opacity만 움직이며 `prefers-reduced-motion: reduce`에서는 끈다. 금액 카운트업과 목록 순차 등장은 넣지 않는다.
 
 ## 적용과 검증
 

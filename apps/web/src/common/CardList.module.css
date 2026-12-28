@@ -6,6 +6,8 @@
 
 .card[data-selected] { background: var(--brand-tint); }
 .card[data-disabled] { cursor: default; }
+/* 붙어 있는 행은 줄이지 않고, 현재/선택된 행도 누르는 동안 배경만 바꾼다. */
+.card[data-pressed]:not([data-disabled]):not([aria-disabled="true"]) { background: var(--surface-100); }
 
 .groupHeader { position: sticky; top: 0; z-index: 1; }
 

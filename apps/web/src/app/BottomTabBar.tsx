@@ -15,7 +15,7 @@ export default function BottomTabBar() {
             {({ isActive }) => (
               <>
                 <Indicator isSelected={isActive} className={styles.indicator} />
-                <Icon name={item.icon} size={22} />
+                <Icon name={item.icon} size={22} filled={isActive} />
                 <span>{item.shortLabel}</span>
               </>
             )}

@@ -1,0 +1,6 @@
+.press { transition: transform var(--motion-press) var(--ease-out); }
+.press:is(:active, [data-pressed]):not(:disabled, [data-disabled], [aria-disabled="true"], [data-pending]) { transform: scale(.97); }
+@media (prefers-reduced-motion: reduce) {
+  .press { transition: none; }
+  .press:is(:active, [data-pressed]):not(:disabled, [data-disabled], [aria-disabled="true"], [data-pending]) { transform: none; }
+}

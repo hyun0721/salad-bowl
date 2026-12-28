@@ -1,4 +1,6 @@
 import { ToggleButton, ToggleButtonGroup } from 'react-aria-components'
+import { Indicator, IndicatorGroup } from './SelectionIndicator'
+import segment from './Segmented.module.css'
 import styles from './SegmentedControl.module.css'
 
 type Props = {
@@ -17,9 +19,11 @@ export default function SegmentedControl({ label, items, selectedKey, onSelectio
         // 이미 선택된 것을 다시 눌러도 RAC가 같은 키로 알려 오므로 걸러낸다.
         if (key != null && String(key) !== selectedKey) onSelectionChange(String(key))
       }} className={styles.group}>
-      {items.map((item) => (
-        <ToggleButton key={item.id} id={item.id} aria-label={item.ariaLabel} isDisabled={item.isDisabled} className={styles.button}>{item.label}</ToggleButton>
-      ))}
+      <IndicatorGroup>
+        {items.map((item) => (
+          <ToggleButton key={item.id} id={item.id} aria-label={item.ariaLabel} isDisabled={item.isDisabled} className={styles.button}>{({ isSelected }) => <><Indicator isSelected={isSelected} className={segment.indicator} /><span>{item.label}</span></>}</ToggleButton>
+        ))}
+      </IndicatorGroup>
     </ToggleButtonGroup>
   )
 }

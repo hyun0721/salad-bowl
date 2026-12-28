@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import { Tab, TabList, TabPanel, Tabs as AriaTabs } from 'react-aria-components'
+import { Indicator, IndicatorGroup } from './SelectionIndicator'
+import segment from './Segmented.module.css'
 import styles from './Tabs.module.css'
 
 type Props = {
@@ -16,7 +18,9 @@ export default function Tabs({ label, tabs, selectedKey, onSelectionChange, chil
   return (
     <AriaTabs selectedKey={selectedKey} onSelectionChange={(key) => onSelectionChange(String(key))} className={className}>
       <TabList aria-label={label} className={styles.list}>
-        {tabs.map((t) => <Tab key={t.id} id={t.id} className={styles.tab}>{t.label}</Tab>)}
+        <IndicatorGroup>
+          {tabs.map((t) => <Tab key={t.id} id={t.id} className={styles.tab}>{({ isSelected }) => <><Indicator isSelected={isSelected} className={segment.indicator} /><span>{t.label}</span></>}</Tab>)}
+        </IndicatorGroup>
       </TabList>
       {tabs.map((t) => (
         <TabPanel key={t.id} id={t.id} className={styles.panel}>{children(t.id)}</TabPanel>
