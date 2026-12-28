@@ -109,7 +109,13 @@ keepalive Worker는 같은 `API_HEALTH_URL`을 5분마다 호출한다. 별도 W
 scripts/smoke.sh 'https://<project>.pages.dev'
 ```
 
-모든 항목이 PASS이고 `failures: 0`인지 확인한다. 스크립트는 정적 파일의 상태·형식, workbox, `X-Content-Type-Options: nosniff`, 서비스 워커 관련 파일의 `no-cache`, health의 UP, `/api`·`/api/`·`/api/me`의 401 JSON 응답을 확인한다. Origin을 붙인 refresh도 CORS 403이 아닌 401 JSON인지 확인한다. health는 콜드스타트를 고려해 최대 약 7분 동안 재시도한다. 계정은 생성하지 않는다.
+모든 항목이 PASS이고 `failures: 0`인지 확인한다. 스크립트는 정적 파일과 첫 화면이 참조하는 js·css의 상태·형식, 없는 `/assets` 주소의 404, workbox, `X-Content-Type-Options: nosniff`, 서비스 워커 관련 파일의 `no-cache`, health의 UP, `/api`·`/api/`·`/api/me`의 401 JSON 응답을 확인한다. Origin을 붙인 refresh도 CORS 403이 아닌 401 JSON인지 확인한다. health는 콜드스타트를 고려해 최대 약 7분 동안 재시도한다. 계정은 생성하지 않는다.
+
+서비스 워커가 받을 파일이 빌드 결과와 같은 바이트로 배포됐는지는 `apps/web`에서 다음 명령으로 확인한다. Cloudflare가 응답 본문을 바꾸는 기능(Web Analytics 자동 삽입 등)을 켜면 해시가 달라져 모든 기기에서 앱 업데이트가 멈추므로, 그런 설정을 바꾼 뒤에도 실행한다.
+
+```bash
+node scripts/checkPrecache.mjs 'https://<project>.pages.dev'
+```
 
 ### 큰 파일 업로드 확인
 
@@ -183,6 +189,8 @@ Pages는 Deployments에서 이전 배포로 Rollback한다. Render는 이전 커
 |---|---|
 | keepalive가 멈춤 | Cloudflare Workers의 `salad-bowl-keepalive` → Cron Events 실패 여부와 `API_HEALTH_URL`의 UP 응답을 확인한다. 보조 GitHub 예약 실행은 공개 저장소에서 60일 활동이 없으면 꺼질 수 있으므로 Actions → keepalive → Enable workflow 후 수동 실행한다. |
 | sleep 뒤 API가 429 challenge(`cf-mitigated: challenge`)를 반환 | 브라우저로 `https://<render-host>/actuator/health`를 열어 깨우고 3~4분 기다린다. Worker Cron Events 실패 여부를 확인한다. [이슈 #92](https://github.com/hyun0721/salad-bowl/issues/92). |
+| 배포 뒤 화면의 CSS가 대부분 빠지고 새로고침해도 그대로임 | 서비스 워커가 설치 중 CSS 대신 받은 HTML을 저장한 상태다. `scripts/smoke.sh`로 서버의 js·css가 정상인지 먼저 확인한다. 정상이면 앱을 다시 열어 “새 버전이 있어요” → 새로고침을 누른다. 알림이 없으면 브라우저에서 이 사이트의 데이터를 지우고, iPhone 홈 화면 앱은 삭제한 뒤 다시 추가한다(다시 로그인해야 한다). |
+| 새 버전을 배포했는데 “새 버전이 있어요”가 나오지 않음 | 받은 파일이 빌드 결과와 다르면 설치를 멈추고 이전 버전을 유지한다. 다음 확인(1시간마다, 화면에 돌아올 때) 때 다시 시도한다. 계속되면 6장의 `checkPrecache.mjs`로 배포된 파일을 확인한다. |
 | `/api/*`가 HTML을 반환함 | Function 경로, `_routes.json`, `API_ORIGIN`과 Pages 재배포 여부를 확인한다. 화면에는 “요청을 처리하지 못했습니다.”로 표시될 수 있으므로 응답 형식도 확인한다. |
 | health가 계속 실패함 | 약 3~4분의 기동 시간을 기다린 뒤 Render 로그에서 DB 연결, `sslmode=require`, 세션 풀러 사용자 이름을 확인한다. Spring이 빠진 환경변수를 `${DB_USERNAME}` 같은 문자열로 처리할 수 있어 “값 없음” 대신 DB 인증 오류 또는 “app.jwt.secret must be at least 32 bytes”로 나타날 수 있으므로 GitHub Environment 값과 sync-config 실행 여부를 확인한다. |
 | 업로드가 503 `IMPORT_BUSY`로 실패함 | 화면에 “다른 업로드를 처리하고 있습니다. 잠시 후 다시 시도해 주세요.”를 표시한다. import는 서버 전체에서 동시에 1건만 처리하고 20초 대기 후 거절한다. CPU 0.1에서 한도 근처 파일은 1분 이상 걸릴 수 있으므로 기존 작업 완료 후 재시도한다. |
