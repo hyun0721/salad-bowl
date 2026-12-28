@@ -42,3 +42,8 @@ it('subtracts the body safe-area padding from viewport-height shells', () => {
   expect(heights).toHaveLength(4)
   for (const height of heights) expect(height).toContain('- env(safe-area-inset-top, 0px)')
 })
+
+it('fills the screen and matches the header behind the iOS status bar', () => {
+  expect(readFileSync('src/styles/base.css', 'utf8')).toMatch(/@media \(display-mode: standalone\) \{\s*html \{ min-height: min\(100lvh, calc\(100% \+ env\(safe-area-inset-top, 0px\)\)\); \}/)
+  expect(readFileSync('src/styles/tokens.css', 'utf8').match(/--status-bar:[^;]*;/g)).toEqual(['--status-bar: var(--surface-header);'])
+})

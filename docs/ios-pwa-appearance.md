@@ -47,7 +47,7 @@
 | 정상 뷰포트 | 874 | 62 | 874 | 874(스크롤 없음) |
 | 상태바 뒤로 그리지 않는 설치본 | 812 | 0 | 874 | 812(변화 없음) |
 
-- 메뉴나 바깥 상자의 높이만 늘리면 iOS가 짧은 경계에서 그리기를 멈춰 글자가 잘린다. 문서 높이를 늘려야 한다([frappe-ui의 시뮬레이터 확인](https://github.com/frappe/frappe-ui/pull/1284)).
+- 메뉴나 바깥 상자의 높이만 늘리면 iOS가 짧은 경계에서 그리기를 멈춰 글자가 잘린다. 문서 높이를 늘려야 한다. iOS가 뷰포트를 늘리는 동작은 [frappe-ui의 iOS 26.2 시뮬레이터 확인](https://github.com/frappe/frappe-ui/pull/1284)이 근거이며 iOS 27에서는 확인하지 않았다.
 - 화면 높이에 맞추는 `.shell`은 `body` 여백만큼 뺀 `calc(100dvh - 위쪽 안전 영역)`을 쓴다. 빼지 않으면 거래 목록의 끝이 하단 메뉴에 가려진다.
 - 문서 흐름의 요소에 `env(safe-area-inset-top)` 여백을 더하지 않는다. 화면에 고정된 창과 알림은 `body` 밖에서 배치되므로 직접 더한다. `tests/pwaAppearance.test.ts`가 확인한다.
 - `apple-mobile-web-app-status-bar-style`은 홈 화면에 추가할 때의 값이 유지되므로 이 값을 바꿔도 이미 설치한 앱은 고쳐지지 않는다.
