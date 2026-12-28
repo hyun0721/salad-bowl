@@ -1,4 +1,4 @@
-import { getLocalTimeZone, now, toCalendarDateTime } from '@internationalized/date'
+import { CalendarDateTime } from '@internationalized/date'
 import DateTimePicker from '../common/DateTimePicker'
 import MoneyField from '../common/MoneyField'
 import SegmentedControl from '../common/SegmentedControl'
@@ -35,10 +35,12 @@ export type AddDraft = {
 const TYPE_ITEMS = [{ id: 'EXPENSE', label: '지출' }, { id: 'INCOME', label: '수입' }, { id: 'TRANSFER', label: '이체(출금)' }]
 
 /** 새 입력. 일시는 창을 연 시점의 기기 현지 시각(분 단위)으로 시작한다. */
-const newDraft = (): AddDraft => ({
-  occurredAt: toCalendarDateTime(now(getLocalTimeZone())).toString().slice(0, 16),
-  type: 'EXPENSE', major: '', minor: '', description: '', amount: null, payment: '', memo: '',
-})
+function newDraft(): AddDraft {
+  // getLocalTimeZone()은 첫 시간대를 기억하므로, 켜 둔 채 시간대가 바뀌어도 맞도록 Date의 현지 값을 쓴다.
+  const d = new Date()
+  const occurredAt = new CalendarDateTime(d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()).toString().slice(0, 16)
+  return { occurredAt, type: 'EXPENSE', major: '', minor: '', description: '', amount: null, payment: '', memo: '' }
+}
 
 type Props = {
   onDone: (created: TransactionView) => void
