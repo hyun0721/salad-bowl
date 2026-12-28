@@ -57,7 +57,13 @@
   --radius-md: 12px;
   --radius-lg: 14px;
 
-  --font-sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --ease-move: cubic-bezier(.77, 0, .175, 1);
+  --motion-press: 140ms;
+  --motion-fast: 200ms;
+  --motion-move: 220ms;
+
+  --font-sans: "Pretendard Variable", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
