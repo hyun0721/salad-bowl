@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { I18nProvider } from 'react-aria-components'
@@ -46,6 +46,9 @@ describe('DateTimePicker', () => {
     await user.click(screen.getByRole('button', { name: /달력/ }))
     const dialog = await screen.findByRole('dialog', { name: '일시' })
     expect(within(dialog).getByRole('heading', { name: '일시' })).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: '닫기' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('button', { name: /달력/ })).toHaveFocus())
     expect(spies.flatMap((spy) => spy.mock.calls)).toEqual([])
     spies.forEach((spy) => spy.mockRestore())
   })

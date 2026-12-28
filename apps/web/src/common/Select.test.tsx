@@ -31,11 +31,36 @@ describe('Select', () => {
     const dialog = await screen.findByRole('dialog', { name: '그룹' })
     expect(within(dialog).getByRole('heading', { name: '그룹' })).toBeInTheDocument()
     // 제목은 스크롤 영역 밖에 있어야 목록을 내려도 남는다.
-    const body = dialog.querySelector('.sheetBody')
+    const body = dialog.querySelector('.scrollBody')
     expect(body).toContainElement(within(dialog).getByRole('listbox'))
     expect(body).not.toContainElement(within(dialog).getByRole('heading', { name: '그룹' }))
     expect([...warn.mock.calls, ...error.mock.calls]).toEqual([])
     warn.mockRestore(); error.mockRestore()
+  })
+
+  it('closes the mobile sheet from its close button without changing the value', async () => {
+    mockViewport(true)
+    const onSelectionChange = vi.fn()
+    const user = userEvent.setup()
+    render(<Select label="그룹" items={items} selectedKey={10} onSelectionChange={onSelectionChange} />)
+    const trigger = screen.getByRole('button', { name: /그룹/ })
+    await user.click(trigger)
+    const dialog = await screen.findByRole('dialog', { name: '그룹' })
+    // 닫기 버튼이 앞에 있어도 열면 선택된 항목에서 시작한다.
+    await waitFor(() => expect(within(dialog).getByRole('option', { name: '우리집' })).toHaveFocus())
+    await user.click(within(dialog).getByRole('button', { name: '닫기' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(onSelectionChange).not.toHaveBeenCalled()
+    await waitFor(() => expect(trigger).toHaveFocus())
+  })
+
+  it('has no close button in the wide popover', async () => {
+    mockViewport(false)
+    const user = userEvent.setup()
+    render(<Select label="그룹" items={items} selectedKey={10} onSelectionChange={vi.fn()} />)
+    await user.click(screen.getByRole('button', { name: /그룹/ }))
+    await screen.findByRole('listbox')
+    expect(screen.queryByRole('button', { name: '닫기' })).not.toBeInTheDocument()
   })
 
   it.each([false, true])('keeps the open overlay and focus when resizing from mobile=%s', async (initialMobile) => {

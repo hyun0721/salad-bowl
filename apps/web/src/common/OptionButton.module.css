@@ -1,9 +1,9 @@
 .applied { background: var(--brand-tint); border-color: var(--brand); color: var(--brand); }
-.panel { display: grid; gap: 16px; padding: 16px; min-width: 260px; }
+.panel { display: grid; gap: 16px; padding: var(--sheet-panel-padding, 16px); min-width: 260px; }
 .group { display: grid; gap: var(--space-4); border: 0; margin: 0; padding: 0; }
 .legend { font-weight: 700; margin-bottom: var(--space-2); }
 .radio { display: flex; align-items: center; gap: var(--space-4); min-height: 40px; cursor: pointer; }
-.actions { display: flex; flex-direction: var(--sheet-actions-direction, row); gap: var(--space-3); justify-content: flex-end; position: sticky; bottom: 0; padding-bottom: var(--space-4); background: var(--surface-000); }
+.actions { display: flex; flex-direction: var(--sheet-actions-direction, row); gap: var(--space-3); justify-content: flex-end; position: sticky; bottom: var(--sticky-bottom, 0); padding-bottom: var(--space-4); background: var(--surface-000); }
 /* 팝오버는 보조(초기화) : 핵심(적용) = 1 : 2, 하단 창은 핵심을 위에 전체 폭으로 쌓는다. */
 .ctaActions > button { flex: 1 1 var(--sheet-action-basis, 0px); }
 .ctaActions > button:last-child:not(:first-child) { flex-grow: 2; }

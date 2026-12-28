@@ -1,17 +1,4 @@
 .trigger { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: var(--touch-target); min-height: var(--touch-target); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-000); color: var(--ink); cursor: pointer; }
 .trigger[data-focus-visible] { outline: 2px solid var(--brand); outline-offset: 2px; }
-.backdrop { position: fixed; inset: 0 0 auto; height: var(--visual-viewport-height); z-index: 20; display: flex; align-items: flex-end; background: var(--overlay); }
-/* 배경이 키보드 위에서 끝나므로 그 아래(틈, 반투명 키보드 뒤)로 뒤 페이지가 비치지 않게 채운다. */
-.backdrop::after { content: ''; position: absolute; top: 100%; left: 0; right: 0; height: 100vh; background: var(--surface-000); }
-.backdrop[data-entering] { animation: fade-in 160ms ease-out; }
-.backdrop[data-exiting] { animation: fade-in 120ms ease-in reverse; }
-.sheet { width: 100%; display: flex; flex-direction: column; overflow: hidden; background: var(--surface-000); border-radius: var(--radius-lg) var(--radius-lg) 0 0; max-height: min(70vh, 100%); max-height: min(70dvh, 100%); padding-bottom: env(safe-area-inset-bottom); }
-.sheet[data-entering] { animation: slide-in 160ms ease-out; }
-.sheet[data-exiting] { animation: slide-in 120ms ease-in reverse; }
-@keyframes fade-in { from { opacity: 0; } }
-@keyframes slide-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
-.content { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--space-6); padding: 0 max(var(--space-4), env(safe-area-inset-right, 0px)) var(--space-4) max(var(--space-4), env(safe-area-inset-left, 0px)); outline: none; }
-.handle { flex: none; align-self: center; width: 36px; height: 4px; margin: var(--space-2) 0; border-radius: 2px; background: var(--line); }
-
 .trigger:has(.triggerText) { gap: var(--space-2); padding: 0 var(--space-2); }
 .triggerText { max-width: 120px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

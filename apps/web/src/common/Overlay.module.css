@@ -1,25 +1,21 @@
 .popover { min-width: var(--trigger-width); background: var(--surface-000); border: 1px solid var(--line); border-radius: var(--radius-sm); box-shadow: 0 4px 16px var(--overlay); overflow: auto; }
-.sheet { position: fixed !important; inset: auto 0 0 !important; width: 100%; max-height: 70vh !important; max-height: 70dvh !important; display: flex; flex-direction: column; overflow: hidden; background: var(--surface-000); border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 0 0 100vmax var(--overlay); }
+.sheet { position: fixed !important; inset: auto 0 0 !important; width: 100%; max-height: 70vh !important; max-height: 70dvh !important; background: var(--surface-000); border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 0 0 100vmax var(--overlay); }
+/* 배경은 이 그림자다. 창이 움직여도 화면을 덮으므로 색만 서서히 바꾼다. */
+.sheet[data-entering] { animation: slide-in 160ms ease-out, dim 160ms ease-out; }
+.sheet[data-exiting] { animation: slide-in 120ms ease-in reverse, dim 120ms ease-in reverse; }
+@keyframes dim { from { box-shadow: 0 0 0 100vmax transparent; } }
 .dialog { outline: none; }
 .typography { font-size: var(--text-body); line-height: 1.5; }
-.typography h2, .typography .title, .typography .dialogTitle { font-size: var(--text-title); line-height: 1.5; }
+.typography h2, .typography .dialogTitle { font-size: var(--text-title); line-height: 1.5; }
 .typography h3 { font-size: var(--text-body); line-height: 1.5; }
 .typography p, .typography label { line-height: inherit; overflow-wrap: anywhere; }
 .typography button, .typography [role="button"] { font-size: var(--text-button); }
 .typography form { gap: var(--space-5); }
-.title { margin: 0; padding: var(--space-4); font-size: var(--text-title); min-width: 0; overflow-wrap: anywhere; }
-.sheet > .dialog { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.sheetHeader { flex: none; display: flex; align-items: center; justify-content: space-between; padding-right: var(--space-2); }
-.close { border: 0; background: none; }
-/* 제목 없는 넓은 화면 팝오버에서는 오른쪽 위에 띄운다. */
-.popover .close { position: absolute; top: var(--space-2); right: var(--space-2); }
-.sheet[data-entering], .modalSheet[data-entering] { animation: slide-in 160ms ease-out; }
-.sheet[data-exiting], .modalSheet[data-exiting] { animation: slide-in 120ms ease-in reverse; }
+/* 제목 없는 넓은 화면 팝오버에서는 닫기 버튼을 오른쪽 위에 띄운다. */
+.close { border: 0; background: none; position: absolute; top: var(--space-2); right: var(--space-2); }
+.modalSheet[data-entering] { animation: slide-in 160ms ease-out; }
+.modalSheet[data-exiting] { animation: slide-in 120ms ease-in reverse; }
 @keyframes slide-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
-@media (prefers-reduced-motion: reduce) {
-  .sheet[data-entering], .sheet[data-exiting] { animation: none; }
-}
-
 /* Dialog: 가운데 모달(넓은 화면)과 하단 시트(좁은 화면). 값은 옛 Modal.module.css를 그대로 옮겼다. */
 .backdrop { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: var(--space-6) max(16px, env(safe-area-inset-left, 0px)); background: var(--overlay); }
 .modal { width: 100%; max-width: 560px; max-height: 100%; overflow: auto; background: var(--surface-000); border-radius: var(--radius-lg); }
@@ -28,7 +24,6 @@
 .centeredNarrow { inset: 0 0 auto; height: var(--visual-viewport-height); z-index: 20; padding: var(--space-4) max(16px, env(safe-area-inset-right, 0px)) var(--space-4) max(16px, env(safe-area-inset-left, 0px)); }
 .centeredNarrow .content { padding: var(--space-4); }
 .content { display: flex; flex-direction: column; gap: var(--space-6); padding: var(--space-6); outline: none; }
-/* 선택 시트의 .title에는 안쪽 여백이 있어 일반 창 제목은 별도 클래스로 쓴다. */
 .dialogTitle { margin: 0; font-size: var(--text-title); line-height: 1.5; min-width: 0; overflow-wrap: anywhere; }
 .header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .sheetBackdrop { position: fixed; inset: 0 0 auto; height: var(--visual-viewport-height); z-index: 20; display: flex; align-items: flex-end; background: var(--overlay); }
@@ -37,10 +32,17 @@
 .sheetBackdrop[data-entering] { animation: fade-in 160ms ease-out; }
 .sheetBackdrop[data-exiting] { animation: fade-in 120ms ease-in reverse; }
 @keyframes fade-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  :is(.sheet, .modalSheet, .sheetBackdrop):is([data-entering], [data-exiting]) { animation: none; }
+}
 .modalSheet { width: 100%; max-height: min(70vh, 100%); max-height: min(70dvh, 100%); overflow: auto; background: var(--surface-000); border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding-bottom: env(safe-area-inset-bottom); overscroll-behavior: contain; }
-.modalSheet .content { padding: var(--space-4) max(var(--space-4), env(safe-area-inset-right, 0px)) var(--space-4) max(var(--space-4), env(safe-area-inset-left, 0px)); }
 
-/* 하단 창 공통: 장식 손잡이, 가로로 꽉 찬 주 버튼과 그 아래 보조 버튼. 화면을 다 쓰는 창(fullSheet)에는 손잡이가 없다. */
+
+/* 하단 창 공통(선택 시트 .sheet, 나머지 .modalSheet): 좌우 여백, 제목 줄 높이, 장식 손잡이,
+   가로로 꽉 찬 주 버튼과 그 아래 보조 버튼. 화면을 다 쓰는 창(fullSheet)에는 손잡이가 없다. */
+.sheet, .modalSheet { --sheet-inline: 16px; --sheet-panel-padding: 0px; }
+:is(.sheet, .modalSheet) .content { padding: var(--space-4) max(var(--sheet-inline), env(safe-area-inset-right, 0px)) var(--space-4) max(var(--sheet-inline), env(safe-area-inset-left, 0px)); }
+:is(.sheet, .modalSheet) .header { min-height: var(--touch-target); }
 .sheet, .modalSheet { --sheet-action-columns: minmax(0, 1fr); --sheet-primary-order: -1; --sheet-actions-direction: column-reverse; --sheet-action-basis: auto; }
 .sheet::before, .modalSheet:not(.fullSheet)::before { content: ''; display: block; flex: none; width: 36px; height: 4px; margin: var(--space-2) auto 0; border-radius: 2px; background: var(--line); }
 
@@ -52,6 +54,9 @@
 .pinned:has(.scrollBody) { overflow: hidden; }
 .pinned .content { flex: 1 1 auto; min-height: 0; }
 .pinned .header { flex: none; }
-.scrollBody, .sheetBody { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.scrollBody { display: flex; flex-direction: column; gap: var(--space-6); padding: var(--space-2); margin: calc(-1 * var(--space-2)); }
+/* relative: RAC의 숨은 radio·checkbox input이 본문과 함께 스크롤돼야 Tab 포커스가 보이는 곳으로 따라온다.
+   --sticky-bottom: 아래에 붙는 버튼 막대가 안쪽 여백만큼 떠서 본문이 비치는 것을 막는다. */
+.scrollBody { --sticky-bottom: calc(-1 * var(--space-2)); position: relative; display: flex; flex-direction: column; gap: var(--space-6); flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: var(--space-2); margin: calc(-1 * var(--space-2)); }
+/* 하단 창은 스크롤 영역을 창 가장자리까지 넓혀, 목록의 선택 배경이 여백 쪽으로 나가도 잘리지 않는다. */
+:is(.sheet, .modalSheet) .scrollBody { margin-inline: calc(-1 * var(--sheet-inline)); padding-inline: var(--sheet-inline); }
 .footer { flex: none; border-top: 1px solid var(--line); padding-top: var(--space-4); }
