@@ -1,7 +1,14 @@
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #root { height: 100%; }
+html { background: var(--surface-100); }
+/* iOS 홈 화면 앱은 문서가 화면보다 짧으면 뷰포트를 상태바 높이만큼 짧게 잡아 하단 메뉴가 떠 보인다(WebKit 301108).
+   문서를 화면 높이까지 늘리면 전체 높이를 쓴다. 100lvh로 막아 화면보다 길어져 스크롤되지 않게 한다. */
+@media (display-mode: standalone) {
+  html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }
+}
 body {
   margin: 0;
+  /* 문서 흐름의 위쪽 안전 영역은 여기서만 더한다. 안쪽 요소가 또 더하면 두 번 들어간다. */
   padding-top: env(safe-area-inset-top, 0px);
   background: var(--surface-100);
   color: var(--ink);
@@ -9,8 +16,8 @@ body {
   font-size: var(--text-body);
   line-height: var(--line-height-body);
 }
-/* 홈 화면 앱(iOS standalone)은 상태바 뒤까지 그린다(black-translucent). 상태바 글자가 흰색이라 그 뒤를 칠하고,
-   스크롤한 내용이 상태바 뒤로 비치지 않게 맨 위에 띠를 고정한다. 상태바가 없는 환경에서는 높이가 0이다. */
+/* 홈 화면 앱(iOS standalone)은 상태바 뒤까지 그린다(black-translucent). 스크롤한 내용이 상태바 뒤로 비치지 않게
+   맨 위에 헤더와 같은 색의 띠를 고정한다. 상태바가 없는 환경에서는 높이가 0이다. */
 body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; z-index: 40; height: env(safe-area-inset-top, 0px); background: var(--status-bar); pointer-events: none; }
 h1 { margin: 0; font-size: var(--text-page-title); line-height: 26px; font-weight: 700; }
 h2 { margin: 0; font-size: var(--text-title); line-height: 20px; font-weight: 700; }
