@@ -12,7 +12,7 @@ import Skeleton, { SkeletonRegion } from '../common/Skeleton'
 import { NARROW, useMediaQuery } from '../common/useMediaQuery'
 import styles from './TransactionsPage.module.css'
 import { TransactionCard, transactionColumns, useTransactionName } from './transactionRows'
-import TransactionDayHeader from './TransactionDayHeader'
+import TransactionDayHeader, { TransactionDayHeaderSkeleton } from './TransactionDayHeader'
 import { summarize } from './summary'
 import type { TransactionSort } from './transactionQuery'
 import type { TransactionView } from './transactionsApi'
@@ -27,13 +27,17 @@ type Props = {
   onSelectionChange?: (ids: Set<number>) => void
   onTagClick?: (tag: string) => void
   saving?: boolean
+  /** 대분류 하나만 모은 창이면 행마다 같은 대분류 이름과 아이콘을 반복하지 않는다. */
+  singleCategory?: boolean
+  /** 상세에서 돌아올 때 포커스를 받을 거래. 처음 300건 밖에 있어도 바로 그린다. */
+  revealId?: number | null
 }
 
 const RENDER_BATCH = 300
 
 const selectionCheckbox = () => <Checkbox slot="selection" />
 
-export default function TransactionList({ items, showOwner, selectedId, onSelect, selectedIds, onSelectionChange, saving = false, onTagClick, sort = 'DATE_DESC' }: Props) {
+export default function TransactionList({ items, showOwner, selectedId, onSelect, selectedIds, onSelectionChange, saving = false, onTagClick, sort = 'DATE_DESC', singleCategory = false, revealId = null }: Props) {
   const narrow = useMediaQuery(NARROW)
   const transactionName = useTransactionName(showOwner)
   const [tableSort, setTableSort] = useState<SortDescriptor>()
@@ -50,7 +54,7 @@ export default function TransactionList({ items, showOwner, selectedId, onSelect
   }, [items])
   const dayHeader = (date: string) => <TransactionDayHeader date={date} {...days.get(date)!} />
   const onScroll = useScrollActivity()
-  const [visibleCount, setVisibleCount] = useState(RENDER_BATCH)
+  const [visibleCount, setVisibleCount] = useState(() => Math.max(RENDER_BATCH, items.findIndex((tx) => tx.id === revealId) + 1))
   const scrollRef = useRef<HTMLDivElement>(null)
   const sentinelRef = useRef<HTMLDivElement>(null)
   const hasMore = visibleCount < items.length
@@ -73,15 +77,15 @@ export default function TransactionList({ items, showOwner, selectedId, onSelect
   } : undefined
   // 선택이 바뀔 때마다 목록을 다시 그리지 않도록 열과 카드 내용의 정체성을 유지한다.
   const columns = useMemo(() => selecting
-    ? [{ id: 'selection', label: '선택', width: '48px', render: selectionCheckbox }, ...transactionColumns(showOwner, true, onTagClick, grouped)]
-    : transactionColumns(showOwner, true, onTagClick, grouped), [selecting, showOwner, onTagClick, grouped])
+    ? [{ id: 'selection', label: '선택', width: '48px', render: selectionCheckbox }, ...transactionColumns(showOwner, !singleCategory, onTagClick, grouped)]
+    : transactionColumns(showOwner, !singleCategory, onTagClick, grouped), [selecting, showOwner, onTagClick, grouped, singleCategory])
   const renderCard = useCallback((tx: TransactionView) => (
     <div className={styles.cardRow}>
       {selecting ? <div className={styles.cardCheck}>{selectionCheckbox()}</div>
-        : <span className={styles.cardIcon}><CategoryIcon name={tx.categoryMajor} /></span>}
-      <div className={styles.cardContent}><TransactionCard tx={tx} showOwner={showOwner} onTagClick={onTagClick} timeOnly={grouped} /></div>
+        : !singleCategory && <span className={styles.cardIcon}><CategoryIcon name={tx.categoryMajor} /></span>}
+      <div className={styles.cardContent}><TransactionCard tx={tx} showOwner={showOwner} showMajor={!singleCategory} onTagClick={onTagClick} timeOnly={grouped} /></div>
     </div>
-  ), [selecting, showOwner, onTagClick, grouped])
+  ), [selecting, showOwner, onTagClick, grouped, singleCategory])
   const visibleDays = new Map<string, TransactionView[]>()
   if (grouped && narrow) for (const tx of items.slice(0, visibleCount)) {
     const date = tx.occurredAt.slice(0, 10)
@@ -113,17 +117,19 @@ export default function TransactionList({ items, showOwner, selectedId, onSelect
 const SKELETON_ROWS = Array.from({ length: 8 }, (_, i) => i)
 
 /** 넓은 화면은 DataTable, 좁은 화면은 CardList와 같은 클래스로 그려 데이터가 와도 목록 자리가 밀리지 않는다. */
-export function TransactionListSkeleton({ showOwner, categoryIcons = true }: { showOwner: boolean; categoryIcons?: boolean }) {
+export function TransactionListSkeleton({ showOwner, singleCategory = false, dayHeader = false }: { showOwner: boolean; singleCategory?: boolean; dayHeader?: boolean }) {
   const narrow = useMediaQuery(NARROW)
-  const columns = transactionColumns(showOwner)
+  const columns = transactionColumns(showOwner, !singleCategory)
+  const header = dayHeader && <TransactionDayHeaderSkeleton />
   return (
     <SkeletonRegion className={styles.listScroll}>
       {narrow ? (
         <div className={cardStyles.list}>
+          {header && <div className={cardStyles.groupHeader}>{header}</div>}
           {SKELETON_ROWS.map((i) => (
             <div key={i} className={`${cardStyles.card} ${styles.skeletonCard}`}>
               <div className={styles.cardRow}>
-                {categoryIcons && <Skeleton width={38} height={38} radius={12} />}
+                {!singleCategory && <Skeleton width={38} height={38} radius={12} />}
                 <div className={styles.cardContent}>
                   <div className={styles.cardTop}><Skeleton width={`${50 - (i % 3) * 8}%`} height={12} /><Skeleton width={72} height={12} className={styles.skeletonInset} /></div>
                   <div className={styles.cardBody}><Skeleton width="40%" height={12} /><Skeleton width={64} height={12} className={`${styles.when} ${styles.skeletonInset}`} /></div>
@@ -141,6 +147,7 @@ export function TransactionListSkeleton({ showOwner, categoryIcons = true }: { s
             ))}</tr>
           </thead>
           <tbody>
+            {header && <tr><td colSpan={columns.length} className={tableStyles.groupCell}>{header}</td></tr>}
             {SKELETON_ROWS.map((i) => (
               <tr key={i} className={`${tableStyles.row} ${styles.skeletonCard}`}>
                 {columns.map((c) => (

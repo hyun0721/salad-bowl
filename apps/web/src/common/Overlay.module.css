@@ -30,6 +30,10 @@
 /* 선택 시트의 .title에는 안쪽 여백이 있어 일반 창 제목은 별도 클래스로 쓴다. */
 .dialogTitle { margin: 0; font-size: var(--text-title); line-height: 1.5; min-width: 0; overflow-wrap: anywhere; }
 .header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+/* 제목이 길어 줄바꿈해도 아이콘과 버튼은 줄이지 않는다. */
+.titleIcon { flex: none; display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; margin-right: calc(var(--space-5) - var(--space-3)); border-radius: var(--radius-md); background: var(--brand-tint); color: var(--brand); }
+.titleIcon + .dialogTitle { flex: 1; min-width: 0; }
+.titleIcon ~ :last-child { flex: none; }
 .sheetBackdrop { position: fixed; inset: 0 0 auto; height: var(--visual-viewport-height); z-index: 20; display: flex; align-items: flex-end; background: var(--overlay); }
 /* 배경이 키보드 위에서 끝나므로 그 아래(틈, 반투명 키보드 뒤)로 뒤 페이지가 비치지 않게 채운다. */
 .sheetBackdrop::after { content: ''; position: absolute; top: 100%; left: 0; right: 0; height: 100vh; background: var(--surface-000); }
@@ -37,6 +41,7 @@
 .sheetBackdrop[data-exiting] { animation: fade-in 120ms ease-in reverse; }
 @keyframes fade-in { from { opacity: 0; } }
 .modalSheet { width: 100%; max-height: min(70vh, 100%); max-height: min(70dvh, 100%); overflow: auto; background: var(--surface-000); border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding-bottom: env(safe-area-inset-bottom); overscroll-behavior: contain; }
+.tinted { background: var(--surface-100); }
 .modalSheet .content { padding: var(--space-4) max(var(--space-4), env(safe-area-inset-right, 0px)) var(--space-4) max(var(--space-4), env(safe-area-inset-left, 0px)); }
 
 /* 하단 창 공통: 장식 손잡이, 가로로 꽉 찬 주 버튼과 그 아래 보조 버튼. 화면을 다 쓰는 창(fullSheet)에는 손잡이가 없다. */

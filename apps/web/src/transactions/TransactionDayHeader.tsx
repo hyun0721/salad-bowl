@@ -1,4 +1,5 @@
 import { useAmountText } from '../common/AmountMask'
+import Skeleton from '../common/Skeleton'
 import styles from './TransactionDayHeader.module.css'
 
 export default function TransactionDayHeader({ date, income, expense }: { date: string; income: number; expense: number }) {
@@ -13,4 +14,9 @@ export default function TransactionDayHeader({ date, income, expense }: { date: 
       {expense !== 0 && <span>{formatExpense(-expense)}</span>}
     </span>
   </div>
+}
+
+/** 날짜 머리글과 같은 높이의 로딩 자리. */
+export function TransactionDayHeaderSkeleton() {
+  return <div className={styles.header}><Skeleton width={72} height="1lh" /><Skeleton width={64} height="1lh" /></div>
 }

@@ -1,19 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import CardList from '../common/CardList'
-import { useScrollActivity } from '../common/useScrollActivity'
-import scrollStyles from '../common/ScrollActivity.module.css'
-import DataTable from '../common/DataTable'
+import CategoryIcon from '../common/CategoryIcon'
 import { DialogFrame } from '../common/Dialog'
 import { useAmountText } from '../common/AmountMask'
 import Icon from '../common/Icon'
+import Skeleton from '../common/Skeleton'
 import SortButton from '../common/SortButton'
 import ui from '../common/ui.module.css'
-import { NARROW, useMediaQuery } from '../common/useMediaQuery'
-import { TransactionCard, transactionColumns, useTransactionName } from '../transactions/transactionRows'
 import TransactionPanel from '../transactions/TransactionPanel'
-import { TransactionListSkeleton } from '../transactions/TransactionList'
+import TransactionList, { TransactionListSkeleton } from '../transactions/TransactionList'
 import { DEFAULT_SORT, SORT_OPTIONS, type TransactionSort } from '../transactions/transactionQuery'
 import { dashboardApi } from './dashboardApi'
 import styles from './CategoryBreakdown.module.css'
@@ -21,12 +17,10 @@ import styles from './CategoryBreakdown.module.css'
 type Props = { groupId: number; month: string; category: string | null; minor?: string | null; onClose: () => void }
 
 export default function CategoryTransactionsDialog({ groupId, month, category, minor, onClose }: Props) {
-  const onScroll = useScrollActivity()
   const formatWon = useAmountText('EXPENSE')
-  const transactionName = useTransactionName(true)
   const navigate = useNavigate()
-  const narrow = useMediaQuery(NARROW)
   const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [lastId, setLastId] = useState<number | null>(null)
   const [sort, setSort] = useState<TransactionSort>(DEFAULT_SORT)
   const listRef = useRef<HTMLDivElement>(null)
   const summaryRef = useRef<HTMLParagraphElement>(null)
@@ -70,6 +64,7 @@ export default function CategoryTransactionsDialog({ groupId, month, category, m
   const showTransaction = (id: number) => {
     focusId.current = null
     setSelectedId(id)
+    setLastId(id)
   }
   // 대분류에서 한 단계 들어가는 이동이라 push한다. 뒤로가기로 대분류 화면에 돌아온다.
   const showMinors = () => {
@@ -79,6 +74,7 @@ export default function CategoryTransactionsDialog({ groupId, month, category, m
 
   return (
     <DialogFrame isOpen={category !== null} title={selected?.description ?? title} onOpenChange={(open) => { if (!open) close() }}
+      titleIcon={!selected && <CategoryIcon name={displayedCategory} />} tinted={!selected}
       closeOnOutsideClick wide pinnedHeader headerAction={
         <div className={ui.row}>
           {selected && <button type="button" className={`${ui.button} ${ui.iconButton}`}
@@ -98,9 +94,12 @@ export default function CategoryTransactionsDialog({ groupId, month, category, m
           {selected ? <div className={styles.dialogList}>
             <TransactionPanel key={selected.id} tx={selected} onSaved={backToList} onDeleted={backToList} />
           </div> : <>
-          {transactions.isPending && <div className={`${styles.dialogList} ${styles.transactionList}`}>
-            <TransactionListSkeleton showOwner categoryIcons={false} />
-          </div>}
+          {transactions.isPending && <>
+            <div className={styles.summary}><Skeleton width={140} height="1lh" /></div>
+            <div className={styles.transactionList}>
+              <TransactionListSkeleton showOwner singleCategory dayHeader={sort.startsWith('DATE_')} />
+            </div>
+          </>}
           {transactions.isError && <div className={ui.row}>
             <p role="alert" className={ui.alert}>거래를 불러오지 못했어요.</p>
             <button type="button" className={ui.button} onClick={() => void transactions.refetch()}><Icon name="refresh-cw" size={18} />다시 시도</button>
@@ -108,12 +107,8 @@ export default function CategoryTransactionsDialog({ groupId, month, category, m
           {transactions.isSuccess && <>
             <p ref={summaryRef} tabIndex={-1} className={styles.summary}>{items.length}건 · 합계 {formatWon(total)}</p>
             {items.length === 0 ? <p className={ui.status}>거래가 없어요.</p> : (
-              <div ref={listRef} className={`${styles.dialogList} ${styles.transactionList} ${scrollStyles.scroll}`} onScroll={onScroll} data-dialog-list="">
-                {narrow ? (
-                  <CardList label="거래 목록" items={items} textValue={transactionName} onAction={(id) => showTransaction(Number(id))}>
-                    {(tx) => <TransactionCard tx={tx} showOwner showMajor={false} />}
-                  </CardList>
-                ) : <DataTable label="거래 목록" columns={transactionColumns(true, false)} items={items} rowText={(tx) => tx.description} onRowAction={(id) => showTransaction(Number(id))} />}
+              <div ref={listRef} className={styles.transactionList} data-dialog-list="">
+                <TransactionList items={items} showOwner singleCategory sort={sort} selectedId={null} revealId={lastId} onSelect={showTransaction} />
               </div>
             )}
           </>}
