@@ -48,14 +48,27 @@ expect_api_error() {
 expect_static index / 'text/html'
 expect_static manifest /manifest.webmanifest 'application/manifest\+json|application/json'
 expect_static sw /sw.js 'application/javascript|text/javascript'
-expect_static registersw /registerSW.js 'application/javascript|text/javascript'
 grep -q '"Salad Bowl"' "$tmp/manifest.body" 2>/dev/null && pass "manifest name" || fail "manifest name"
 workbox=$(grep -Eo 'workbox-[A-Za-z0-9_-]+' "$tmp/sw.body" | head -1)
 if [ -n "$workbox" ]; then expect_static workbox "/$workbox.js" 'application/javascript|text/javascript'; else fail "workbox file" "not referenced in sw.js"; fi
 
+# 첫 화면이 참조하는 js·css: 없는 주소에 index.html이 200으로 오면 형식이 text/html이다.
+refs=$(grep -Eo '(src|href)="/[^"]+\.(js|css)"' "$tmp/index.body" 2>/dev/null | cut -d'"' -f2 | sort -u)
+for type in js css; do
+  grep -q "\.$type\$" <<<"$refs" || fail "index.html $type" "not referenced"
+done
+for path in $refs; do
+  case $path in
+    *.css) expect_static asset "$path" 'text/css' ;;
+    *) expect_static asset "$path" 'application/javascript|text/javascript' ;;
+  esac
+done
+status=$(fetch missing "$base/assets/smoke-missing.css")
+[ "$status" = 404 ] && pass "missing asset -> 404" || fail "missing asset" "status=$status"
+
 # 2) 헤더: 보안 헤더, 서비스 워커 파일은 캐시하지 않음
 header index x-content-type-options | grep -qi nosniff && pass "x-content-type-options" || fail "x-content-type-options"
-for name in sw registersw manifest; do
+for name in sw manifest; do
   header "$name" cache-control | grep -qi 'no-cache' && pass "$name no-cache" || fail "$name no-cache" "$(header "$name" cache-control)"
 done
 

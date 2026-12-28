@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
@@ -30,7 +32,20 @@ const pwa = VitePWA({
   workbox: {
     globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
     // 글꼴은 쓰는 글자 조각만 브라우저가 필요할 때 받는다. woff2는 위 확장자에 없고, 글꼴 CSS는 여기서 뺀다.
-    globIgnores: ['**/pretendardvariable-*'],
+    // 404.html은 서버가 없는 /assets 주소에 쓰는 본문이라 앱 셸이 아니다.
+    globIgnores: ['**/pretendardvariable-*', '**/404.html'],
+    // 설치 중 받은 내용이 빌드 결과와 다르면(예: CSS 주소에 index.html이 200으로 옴) 설치를 실패시켜 이전 버전을 유지한다.
+    // workbox는 상태 코드만 보고 저장하고, 이름에 해시가 있는 파일은 다시 받지 않아 잘못된 내용이 계속 남는다.
+    manifestTransforms: [
+      async (entries) => ({
+        manifest: await Promise.all(entries.map(async (entry) => ({
+          ...entry,
+          integrity: `sha256-${createHash('sha256').update(await readFile(new URL(`./dist/${entry.url}`, import.meta.url))).digest('base64')}`,
+        }))),
+      }),
+    ],
+    // 기본 이름(workbox)의 캐시에는 잘못된 내용이 남은 기기가 있다. 새 이름의 캐시에 모두 다시 받고, 이전 캐시는 켜질 때 지운다.
+    cacheId: 'salad-bowl',
     navigateFallback: '/index.html',
     navigateFallbackDenylist: [/^\/api(\/|$)/],
     runtimeCaching: [],
