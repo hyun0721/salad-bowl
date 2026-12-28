@@ -27,4 +27,13 @@ describe('Toast', () => {
 
     expect(screen.queryByText('링크를 복사했어요.')).not.toBeInTheDocument()
   })
+
+  it('drops the ingredients into a decorative bowl only when asked', () => {
+    render(<ToastRegion />)
+    act(() => toast('거래 3건을 반영했어요.', { bowl: true }))
+
+    const bowl = screen.getByRole('region', { name: '알림' }).querySelector('svg[viewBox="40 60 432 360"]')!
+    expect(bowl).toHaveAttribute('aria-hidden', 'true')
+    expect(bowl.querySelectorAll('g')).toHaveLength(4)
+  })
 })

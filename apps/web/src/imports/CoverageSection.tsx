@@ -1,14 +1,16 @@
 import { useIsMutating, useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Dialog from '../common/Dialog'
 import Icon from '../common/Icon'
 import stepper from '../common/Stepper.module.css'
 import Skeleton, { SkeletonRegion } from '../common/Skeleton'
+import { toast } from '../common/Toast'
 import ui from '../common/ui.module.css'
 import { currentYearMonth, defaultYearMonth, formatMonthLabel, isYearMonth } from '../common/format'
 import CoverageCalendar from './CoverageCalendar'
 import calendarStyles from './CoverageCalendar.module.css'
 import { coverageApi, type CoverageMonth } from './coverageApi'
+import type { ImportResult } from './importsApi'
 import MonthDataDialog from './MonthDataDialog'
 import UploadForm from './UploadForm'
 import UploadHistoryDialog from './UploadHistoryDialog'
@@ -24,8 +26,32 @@ export default function CoverageSection({ today, initialMonth, onInitialMonthHan
   const [managed, setManaged] = useState<CoverageMonth | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
+  // 창이 달력을 가리므로 업로드가 끝난 표시(칸 채우기·알림)는 창을 닫을 때 보인다.
+  const uploaded = useRef<{ before: Set<string>; count: number } | null>(null)
+  const [registeredBefore, setRegisteredBefore] = useState<Set<string>>()
   const uploading = useIsMutating({ mutationKey: ['upload'] }) > 0
   const coverage = useQuery({ queryKey: ['coverage', year], queryFn: () => coverageApi.get(year) })
+
+  function changeYear(next: number) {
+    setNotice(null)
+    setRegisteredBefore(undefined)
+    setYear(next)
+  }
+
+  function onUploaded(result: ImportResult) {
+    const count = (uploaded.current?.count ?? 0) + result.createdRows + result.updatedRows
+    // 한 창에서 여러 번 올려도 첫 업로드 전 상태와 견준다. 이 시점의 목록은 아직 다시 받기 전이다.
+    const before = uploaded.current?.before ?? new Set(coverage.data?.map((c) => c.month))
+    uploaded.current = { before, count }
+  }
+
+  function showUploaded() {
+    if (!uploaded.current) return
+    const { before, count } = uploaded.current
+    uploaded.current = null
+    setRegisteredBefore(before)
+    if (count > 0) toast(`거래 ${count.toLocaleString('ko-KR')}건을 반영했어요.`, { bowl: true })
+  }
 
   useEffect(() => {
     if (!initialMonth) return
@@ -44,9 +70,9 @@ export default function CoverageSection({ today, initialMonth, onInitialMonthHan
         <h2 id="coverage-title">월별 등록 현황</h2>
         <div className={ui.row}>
           <div className={stepper.stepper}>
-            <button type="button" className={`${ui.button} ${stepper.step}`} aria-label="이전 연도" onClick={() => { setNotice(null); setYear(year - 1) }}><Icon name="chevron-left" size={18} /></button>
+            <button type="button" className={`${ui.button} ${stepper.step}`} aria-label="이전 연도" onClick={() => changeYear(year - 1)}><Icon name="chevron-left" size={18} /></button>
             <span aria-live="polite" className={`${stepper.value} ${stepper.text} ${stepper.year}`}>{year}년</span>
-            <button type="button" className={`${ui.button} ${stepper.step}`} aria-label="다음 연도" onClick={() => { setNotice(null); setYear(year + 1) }}><Icon name="chevron-right" size={18} /></button>
+            <button type="button" className={`${ui.button} ${stepper.step}`} aria-label="다음 연도" onClick={() => changeYear(year + 1)}><Icon name="chevron-right" size={18} /></button>
           </div>
           <button type="button" className={`${ui.button} ${ui.iconButton}`} aria-label="업로드 이력" onClick={() => setHistoryOpen(true)}><Icon name="history" /></button>
         </div>
@@ -65,19 +91,19 @@ export default function CoverageSection({ today, initialMonth, onInitialMonthHan
         </div>
       )}
       {coverage.data && (
-        <CoverageCalendar year={year} today={today} coverage={coverage.data} onPickMissing={(month) => { setNotice(null); setUploadMonth(month) }}
+        <CoverageCalendar year={year} today={today} coverage={coverage.data} registeredBefore={registeredBefore} onPickMissing={(month) => { setNotice(null); setUploadMonth(month) }}
           onPickRegistered={(entry) => { setNotice(null); setManaged(entry) }} />
       )}
       {uploadMonth && (
-        <Dialog title={`${formatMonthLabel(uploadMonth)} 데이터 업로드`} onClose={() => setUploadMonth(null)} closeDisabled={uploading}>
+        <Dialog title={`${formatMonthLabel(uploadMonth)} 데이터 업로드`} onClose={() => { setUploadMonth(null); showUploaded() }} closeDisabled={uploading}>
           <p className={ui.status}>뱅크샐러드에서 내려받은 엑셀(.xlsx)을 올려 주세요. 여러 달이 들어 있어도 거래 일자에 맞게 반영돼요.</p>
           <p className={ui.muted}>뱅크샐러드 앱에서 기간을 3개월 이하로 선택해 가계부 엑셀을 내려받아요.</p>
           <p className={ui.muted}>이미 있는 거래는 건너뛰고, 내가 고친 카테고리·메모는 유지돼요.</p>
-          <UploadForm />
+          <UploadForm onDone={onUploaded} />
         </Dialog>
       )}
       {managed && (
-        <MonthDataDialog coverage={managed} onClose={() => setManaged(null)}
+        <MonthDataDialog coverage={managed} onUploaded={onUploaded} onClose={() => { setManaged(null); showUploaded() }}
           onDeleted={(message) => { setManaged(null); setNotice(message) }} />
       )}
       {historyOpen && <UploadHistoryDialog onClose={() => setHistoryOpen(false)} />}

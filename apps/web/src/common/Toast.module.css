@@ -1,5 +1,5 @@
 .region { position: fixed; left: 50%; bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px)); translate: -50% 0; z-index: 30; display: flex; flex-direction: column; gap: var(--space-2); width: max-content; max-width: calc(100vw - 2 * var(--space-4)); outline: none; }
-.toast { display: flex; align-items: center; gap: var(--space-2); min-height: var(--touch-target); padding: 0 var(--space-2) 0 var(--space-4); border-radius: var(--radius-sm); background: var(--ink); color: var(--surface-000); box-shadow: 0 4px 16px var(--overlay); }
+.toast { display: flex; align-items: center; gap: var(--space-2); min-height: var(--touch-target); padding: 0 var(--space-2) 0 var(--space-4); border-radius: var(--radius-sm); background: var(--ink); color: var(--surface-000); box-shadow: 0 4px 16px var(--overlay); animation: toast-in 250ms var(--ease-out); }
 .toast[data-focus-visible] { outline: 2px solid var(--brand); outline-offset: 2px; }
 .content { flex: 1; }
 .close { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; cursor: pointer; }
@@ -7,4 +7,13 @@
   /* 하단 탭 바(56px) 위에 띄운다. */
   .region { bottom: calc(56px + var(--space-3) + env(safe-area-inset-bottom, 0px)); }
   .close { width: var(--touch-target); height: var(--touch-target); }
+}
+
+/* 재료가 볼 위에서 떨어져 들어오므로 잘리지 않게 한다. */
+.bowl { flex: none; overflow: visible; }
+.ingredient { animation: ingredient-drop 420ms var(--ease-out) both; }
+@keyframes toast-in { from { transform: translateY(14px); opacity: 0; } }
+@keyframes ingredient-drop { from { transform: translateY(-190px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .toast, .ingredient { animation: none; }
 }

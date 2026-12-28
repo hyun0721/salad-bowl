@@ -27,7 +27,7 @@ describe('CoverageSection', () => {
     const status = within(region).getByRole('status')
     expect(status).toHaveAttribute('aria-busy', 'true')
     expect(status.querySelectorAll('li')).toHaveLength(12)
-    await within(region).findByRole('button', { name: '2026년 1월 미등록, 업로드하기' })
+    await within(region).findByRole('button', { name: '2026년 1월 미등록, 올리기' })
   })
   it('draws the year buttons as icons', async () => {
     handlers([])
@@ -45,21 +45,19 @@ describe('CoverageSection', () => {
 
     const calendar = await screen.findByRole('region', { name: '월별 등록 현황' })
     expect(screen.getByText('거래 일자 기준 · 미등록 월을 누르면 업로드할 수 있어요')).toBeInTheDocument()
-    expect(await within(calendar).findByText('등록됨 · 168건')).toBeInTheDocument()
-    expect(within(calendar).getByText('등록됨 · 120건')).toBeInTheDocument()
-    expect(within(calendar).getByRole('button', { name: '2026년 2월 미등록, 업로드하기' })).toBeInTheDocument()
-    expect(within(calendar).getByRole('button', { name: '2026년 10월 미등록, 업로드하기' })).toBeInTheDocument()
+    expect(await within(calendar).findByText('168건')).toBeInTheDocument()
+    expect(within(calendar).getByText('120건')).toBeInTheDocument()
+    expect(within(calendar).getByRole('button', { name: '2026년 2월 미등록, 올리기' })).toBeInTheDocument()
+    expect(within(calendar).getByRole('button', { name: '2026년 10월 미등록, 올리기' })).toBeInTheDocument()
     expect(within(calendar).queryByRole('button', { name: /2026년 11월/ })).not.toBeInTheDocument()
     expect(within(calendar).getAllByText('예정')).toHaveLength(2)
   })
 
-  it('splits the missing-month text so the upload hint can hide in narrow cells', async () => {
-    handlers([])
+  it('shows short cell text with thousands separators', async () => {
+    handlers([{ month: '2026-01', importedCount: 1080, manualCount: 0 }])
     renderPage(<CoverageSection today={today} />)
-    const calendar = await screen.findByRole('region', { name: '월별 등록 현황' })
-    const cell = await within(calendar).findByRole('button', { name: '2026년 1월 미등록, 업로드하기' })
-    expect(cell).toHaveTextContent('미등록 · 업로드하기')
-    expect(within(cell).getByText(/업로드하기/)).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '2026년 1월 등록됨 1,080건, 데이터 관리' })).toHaveTextContent('1월1,080건')
+    expect(screen.getByRole('button', { name: '2026년 2월 미등록, 올리기' })).toHaveTextContent('2월올리기')
   })
 
   it('starts in January on last year, where last month is', async () => {
@@ -82,14 +80,14 @@ describe('CoverageSection', () => {
     handlers([{ month: '2026-09', importedCount: 168, manualCount: 0 }])
     const { user } = renderPage(<CoverageSection today={today} />)
 
-    await screen.findByText('등록됨 · 168건')
+    await screen.findByText('168건')
     const year = screen.getByText('2026년')
     expect(year.parentElement?.className).toMatch(/stepper/)
     expect(year.parentElement?.children).toHaveLength(3)
     await user.click(screen.getByRole('button', { name: '이전 연도' }))
 
     expect(await screen.findByText('2025년')).toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: '2025년 9월 미등록, 업로드하기' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '2025년 9월 미등록, 올리기' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '다음 연도' }))
     expect(await screen.findByText('2026년')).toBeInTheDocument()
   })
@@ -98,8 +96,8 @@ describe('CoverageSection', () => {
     let uploaded = false
     server.use(
       http.get('*/api/me/coverage', () => HttpResponse.json(uploaded
-        ? [{ month: '2026-02', importedCount: 90, manualCount: 0 }]
-        : [])),
+        ? [{ month: '2026-01', importedCount: 10, manualCount: 0 }, { month: '2026-02', importedCount: 90, manualCount: 0 }]
+        : [{ month: '2026-01', importedCount: 10, manualCount: 0 }])),
       http.get('*/api/me/transactions', () => HttpResponse.json([])),
       http.get('*/api/imports', () => HttpResponse.json([])),
       http.post('*/api/imports', () => {
@@ -109,7 +107,7 @@ describe('CoverageSection', () => {
     )
     const { user } = renderPage(<CoverageSection today={today} />)
 
-    await user.click(await screen.findByRole('button', { name: '2026년 2월 미등록, 업로드하기' }))
+    await user.click(await screen.findByRole('button', { name: '2026년 2월 미등록, 올리기' }))
     const dialog = screen.getByRole('dialog', { name: '2026년 2월 데이터 업로드' })
     await user.upload(dialog.querySelector<HTMLInputElement>('input[type="file"]')!,
       new File([new Uint8Array(10)], 'feb.xlsx'))
@@ -118,14 +116,39 @@ describe('CoverageSection', () => {
     await user.click(within(dialog).getByRole('button', { name: '닫기' }))
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(await screen.findByText('등록됨 · 90건')).toBeInTheDocument()
+    expect((await screen.findByText('90건')).closest('button')!.className).toMatch(/filled/)
+    expect(screen.getByRole('button', { name: /2026년 1월/ }).className).not.toMatch(/filled/)
+    expect(screen.getByText('거래 90건을 반영했어요.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '이전 연도' }))
+    await user.click(screen.getByRole('button', { name: '다음 연도' }))
+    expect((await screen.findByText('90건')).closest('button')!.className).not.toMatch(/filled/)
+  })
+
+  it('does not announce an upload that changed nothing', async () => {
+    server.use(
+      http.get('*/api/me/coverage', () => HttpResponse.json([{ month: '2026-09', importedCount: 3, manualCount: 0 }])),
+      http.post('*/api/imports', () => HttpResponse.json({ batchId: 1, totalRows: 3, createdRows: 0, updatedRows: 0, unchangedRows: 3 }, { status: 201 })),
+    )
+    const { user } = renderPage(<CoverageSection today={today} />)
+
+    await user.click(await screen.findByRole('button', { name: '2026년 9월 등록됨 3건, 데이터 관리' }))
+    await user.click(screen.getByRole('button', { name: '다시 업로드' }))
+    const dialog = screen.getByRole('dialog', { name: '2026년 9월 데이터' })
+    await user.upload(dialog.querySelector<HTMLInputElement>('input[type="file"]')!, new File([new Uint8Array(10)], 'sep.xlsx'))
+    await user.click(within(dialog).getByRole('button', { name: '업로드' }))
+    await within(dialog).findByText('업로드가 끝났어요.')
+    await user.click(within(dialog).getByRole('button', { name: '닫기' }))
+
+    expect(screen.queryByText(/반영했어요/)).not.toBeInTheDocument()
+    expect(screen.getByText('3건').closest('button')!.className).not.toMatch(/filled/)
   })
 
   it('shows the download and duplicate handling guidance in the upload dialog', async () => {
     handlers([])
     const { user } = renderPage(<CoverageSection today={today} />)
 
-    await user.click(await screen.findByRole('button', { name: '2026년 2월 미등록, 업로드하기' }))
+    await user.click(await screen.findByRole('button', { name: '2026년 2월 미등록, 올리기' }))
     const dialog = screen.getByRole('dialog', { name: '2026년 2월 데이터 업로드' })
     expect(within(dialog).getByText('뱅크샐러드 앱에서 기간을 3개월 이하로 선택해 가계부 엑셀을 내려받아요.')).toBeInTheDocument()
     expect(within(dialog).getByText('이미 있는 거래는 건너뛰고, 내가 고친 카테고리·메모는 유지돼요.')).toBeInTheDocument()
@@ -143,7 +166,7 @@ describe('CoverageSection', () => {
     )
     const { user } = renderPage(<CoverageSection today={today} />)
 
-    await user.click(await screen.findByRole('button', { name: '2026년 2월 미등록, 업로드하기' }))
+    await user.click(await screen.findByRole('button', { name: '2026년 2월 미등록, 올리기' }))
     const dialog = screen.getByRole('dialog', { name: '2026년 2월 데이터 업로드' })
     await user.upload(dialog.querySelector<HTMLInputElement>('input[type="file"]')!, new File([new Uint8Array(10)], 'feb.xlsx'))
     await user.click(within(dialog).getByRole('button', { name: '업로드' }))
@@ -202,7 +225,7 @@ describe('CoverageSection', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(query.get('month')).toBe('2026-09')
     expect(query.get('includeManual')).toBe('true')
-    expect(await screen.findByRole('button', { name: '2026년 9월 미등록, 업로드하기' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '2026년 9월 미등록, 올리기' })).toBeInTheDocument()
   })
 
   it('hides the manual option when there are none and shows delete errors in the dialog', async () => {

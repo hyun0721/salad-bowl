@@ -9,14 +9,15 @@ import { formatMonthLabel } from '../common/format'
 import ui from '../common/ui.module.css'
 import UploadForm from './UploadForm'
 import type { CoverageMonth } from './coverageApi'
+import type { ImportResult } from './importsApi'
 import styles from './MonthDataDialog.module.css'
 import { useDeleteMonth } from './useDeleteMonth'
 
-type Props = { coverage: CoverageMonth; onClose: () => void; onDeleted: (message: string) => void }
+type Props = { coverage: CoverageMonth; onClose: () => void; onDeleted: (message: string) => void; onUploaded?: (result: ImportResult) => void }
 type Step = 'summary' | 'upload' | 'confirm'
 
 /** 등록된 달의 건수, 다시 업로드, 영구 삭제. 삭제는 월(YYYY-MM)을 똑같이 입력해야 켜진다. */
-export default function MonthDataDialog({ coverage, onClose, onDeleted }: Props) {
+export default function MonthDataDialog({ coverage, onClose, onDeleted, onUploaded }: Props) {
   const { month, importedCount, manualCount } = coverage
   const label = formatMonthLabel(month)
   const [step, setStep] = useState<Step>('summary')
@@ -76,7 +77,7 @@ export default function MonthDataDialog({ coverage, onClose, onDeleted }: Props)
       {step === 'upload' && (
         <>
           <p ref={introRef} tabIndex={-1} className={ui.status}>뱅크샐러드에서 내려받은 엑셀(.xlsx)을 올려 주세요. 여러 달이 들어 있어도 거래 일자에 맞게 반영돼요.</p>
-          <UploadForm />
+          <UploadForm onDone={onUploaded} />
         </>
       )}
 
