@@ -5,7 +5,7 @@ import styles from './Overlay.module.css'
 import ui from './ui.module.css'
 
 /**
- * 넓은 화면은 트리거 아래 팝오버, 좁은 화면은 하단 시트로 띄운다.
+ * 넓은 화면은 트리거 아래 팝오버, 좁은 화면은 하단 시트로 띄운다. 시트는 손잡이와 제목을 고정하고 본문만 스크롤한다.
  * 모양은 부모가 useNarrowWhileOpen으로 정한다.
  */
 // Modal은 닫힌 상태에서 Select가 컬렉션을 수집하지 못하므로 모바일도 Popover를 쓴다.
@@ -22,7 +22,7 @@ export function ResponsiveOverlay({ mobile, title, children, dialog = true, clos
           <Heading id={titleId} slot="title" className={styles.title}>{title}</Heading>
           {close}
         </div>
-        {children}
+        <div className={styles.sheetBody}>{children}</div>
       </Dialog>
     </Popover>
   ) : !dialog ? (

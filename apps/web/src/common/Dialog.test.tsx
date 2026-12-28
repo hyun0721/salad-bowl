@@ -257,6 +257,28 @@ describe('centered dialogs', () => {
     expect(screen.getByRole('dialog', { name: '그룹 만들기' }).parentElement).toHaveClass('modalSheet')
   })
 
+  it('keeps the sheet title and close button outside the scrolling body', () => {
+    mockViewport(true)
+    render(<Dialog title="업로드 이력" onClose={() => {}}><p>본문</p></Dialog>)
+
+    const dialog = screen.getByRole('dialog', { name: '업로드 이력' })
+    const body = dialog.querySelector('.scrollBody')
+    expect(dialog.parentElement).toHaveClass('modalSheet', 'pinned')
+    expect(body).toContainElement(screen.getByText('본문'))
+    expect(body).not.toContainElement(screen.getByRole('heading', { name: '업로드 이력' }))
+    expect(body).not.toContainElement(screen.getByRole('button', { name: '닫기' }))
+  })
+
+  it('leaves the scroll area to the content of pinnedHeader sheets and wide modals', () => {
+    mockViewport(true)
+    const { unmount } = render(<DialogFrame isOpen onOpenChange={() => {}} title="식비" pinnedHeader>{() => <p>본문</p>}</DialogFrame>)
+    expect(screen.getByRole('dialog').querySelector('.scrollBody')).toBeNull()
+    unmount()
+    mockViewport(false)
+    render(<Dialog title="업로드 이력" onClose={() => {}}><p>본문</p></Dialog>)
+    expect(screen.getByRole('dialog').querySelector('.scrollBody')).toBeNull()
+  })
+
   it('keeps the wide-screen modal unchanged when centered', () => {
     mockViewport(false)
     render(<DialogFrame isOpen onOpenChange={() => {}} title="기본정보" centered>{() => <p>본문</p>}</DialogFrame>)

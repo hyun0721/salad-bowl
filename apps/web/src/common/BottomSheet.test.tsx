@@ -42,6 +42,15 @@ describe('BottomSheet', () => {
     expect(disconnect).toHaveBeenCalledOnce()
   })
 
+  it('keeps the title and close button outside the scrolling body', async () => {
+    const user = renderSheet()
+    await user.click(screen.getByRole('button', { name: '계정' }))
+    const body = screen.getByRole('dialog').querySelector('.scrollBody')
+    expect(body).toContainElement(screen.getByText('나'))
+    expect(body).not.toContainElement(screen.getByRole('heading', { name: '계정' }))
+    expect(body).not.toContainElement(screen.getByRole('button', { name: '닫기' }))
+  })
+
   it('opens a titled dialog from an icon button and requests closing from its content', async () => {
     const user = renderSheet()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

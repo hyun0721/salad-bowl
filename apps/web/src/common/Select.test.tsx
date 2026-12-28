@@ -30,6 +30,10 @@ describe('Select', () => {
     await user.click(screen.getByRole('button', { name: /그룹/ }))
     const dialog = await screen.findByRole('dialog', { name: '그룹' })
     expect(within(dialog).getByRole('heading', { name: '그룹' })).toBeInTheDocument()
+    // 제목은 스크롤 영역 밖에 있어야 목록을 내려도 남는다.
+    const body = dialog.querySelector('.sheetBody')
+    expect(body).toContainElement(within(dialog).getByRole('listbox'))
+    expect(body).not.toContainElement(within(dialog).getByRole('heading', { name: '그룹' }))
     expect([...warn.mock.calls, ...error.mock.calls]).toEqual([])
     warn.mockRestore(); error.mockRestore()
   })
