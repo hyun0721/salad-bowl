@@ -41,7 +41,6 @@
 .sheetBackdrop[data-exiting] { animation: fade-in 120ms ease-in reverse; }
 @keyframes fade-in { from { opacity: 0; } }
 .modalSheet { width: 100%; max-height: min(70vh, 100%); max-height: min(70dvh, 100%); overflow: auto; background: var(--surface-000); border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding-bottom: env(safe-area-inset-bottom); overscroll-behavior: contain; }
-.tinted { background: var(--surface-100); }
 .modalSheet .content { padding: var(--space-4) max(var(--space-4), env(safe-area-inset-right, 0px)) var(--space-4) max(var(--space-4), env(safe-area-inset-left, 0px)); }
 
 /* 하단 창 공통: 장식 손잡이, 가로로 꽉 찬 주 버튼과 그 아래 보조 버튼. 화면을 다 쓰는 창(fullSheet)에는 손잡이가 없다. */
@@ -58,3 +57,5 @@
 .pinned .header { flex: none; }
 .scrollBody { display: flex; flex-direction: column; gap: var(--space-6); flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: var(--space-2); margin: calc(-1 * var(--space-2)); }
 .footer { flex: none; border-top: 1px solid var(--line); padding-top: var(--space-4); }
+/* 하단 창 바탕을 페이지 색으로 깐다. .modalSheet 뒤에 있어야 이긴다. */
+.tinted { background: var(--surface-100); }

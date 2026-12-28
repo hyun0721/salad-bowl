@@ -46,18 +46,17 @@ export function DialogFrame(props: FrameProps) {
       </> : children({ close })}
     </>
   )
-  const sheet = narrow && !centered
   // RAC Sheet는 닫힘을 IntersectionObserver로만 기다려, 안드로이드에서 시트가 화면 끝에 걸치면 배경이 남아 탭을 막는다.
   // 좁은 화면도 같은 ModalOverlay에 CSS 애니메이션을 달아 애니메이션이 끝나면 닫히게 한다.
   const sheetClass = fullHeight ? `${styles.modalSheet} ${styles.fullSheet}` : styles.modalSheet
-  const tintClass = sheet && tinted ? ` ${styles.tinted}` : ''
   const modalClass = wide ? `${styles.modal} ${styles.wide}` : styles.modal
   const pinned = pinnedHeader || footer != null ? ` ${styles.pinned}` : ''
+  const sheet = narrow && !centered
   const backdropClass = sheet ? styles.sheetBackdrop : narrow ? `${styles.backdrop} ${styles.centeredNarrow}` : styles.backdrop
   return (
     <ModalOverlay isOpen={isOpen} onOpenChange={onOpenChange} isDismissable={closeOnOutsideClick && !closeDisabled}
       isKeyboardDismissDisabled={closeDisabled} className={backdropClass}>
-      <Modal ref={narrow ? revealFocusedField : undefined} className={(sheet ? sheetClass : modalClass) + pinned + tintClass}>
+      <Modal ref={narrow ? revealFocusedField : undefined} className={(sheet ? sheetClass : modalClass) + pinned + (sheet && tinted ? ` ${styles.tinted}` : '')}>
         <AriaDialog className={`${styles.content} ${styles.typography}`}>{({ close }) => body(close)}</AriaDialog>
       </Modal>
     </ModalOverlay>
