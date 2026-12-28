@@ -39,6 +39,10 @@
 .modalSheet { width: 100%; max-height: min(70vh, 100%); max-height: min(70dvh, 100%); overflow: auto; background: var(--surface-000); border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding-bottom: env(safe-area-inset-bottom); overscroll-behavior: contain; }
 .modalSheet .content { padding: var(--space-4) max(var(--space-4), env(safe-area-inset-right, 0px)) var(--space-4) max(var(--space-4), env(safe-area-inset-left, 0px)); }
 
+/* 하단 창 공통: 장식 손잡이, 가로로 꽉 찬 주 버튼과 그 아래 보조 버튼. 화면을 다 쓰는 창(fullSheet)에는 손잡이가 없다. */
+.sheet, .modalSheet { --sheet-action-columns: minmax(0, 1fr); --sheet-primary-order: -1; --sheet-actions-direction: column-reverse; --sheet-action-basis: auto; }
+.sheet::before, .modalSheet:not(.fullSheet)::before { content: ''; display: block; flex: none; width: 36px; height: 4px; margin: var(--space-2) auto 0; border-radius: 2px; background: var(--line); }
+
 /* 거래 상세·추가처럼 내용이 긴 시트는 화면 높이를 다 쓴다. 위쪽 안전 영역(노치)을 피한다. */
 .fullSheet { height: 100%; max-height: 100%; border-radius: 0; padding-top: env(safe-area-inset-top); }
 

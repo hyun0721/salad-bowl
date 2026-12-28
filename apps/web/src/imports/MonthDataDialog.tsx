@@ -34,7 +34,7 @@ export default function MonthDataDialog({ coverage, onClose, onDeleted, onUpload
   }, [step])
   const remove = useDeleteMonth()
   const uploading = useIsMutating({ mutationKey: ['upload'] }) > 0
-  const target = includeManual ? `거래 ${importedCount + manualCount}건` : `업로드한 거래 ${importedCount}건`
+  const target = includeManual ? `거래 ${(importedCount + manualCount).toLocaleString('ko-KR')}건` : `업로드한 거래 ${importedCount.toLocaleString('ko-KR')}건`
 
   function cancelConfirm() {
     setTyped('')
@@ -62,13 +62,13 @@ export default function MonthDataDialog({ coverage, onClose, onDeleted, onUpload
       {step === 'summary' && (
         <div className={ui.stack}>
           <dl className={styles.totals}>
-            <div><dt>업로드한 거래</dt><dd>{importedCount}건</dd></div>
-            {manualCount > 0 && <div><dt>직접 추가한 거래</dt><dd>{manualCount}건</dd></div>}
+            <div><dt>업로드한 거래</dt><dd>{importedCount.toLocaleString('ko-KR')}건</dd></div>
+            {manualCount > 0 && <div><dt>직접 추가한 거래</dt><dd>{manualCount.toLocaleString('ko-KR')}건</dd></div>}
           </dl>
           {uploading && <p className={ui.status}>업로드가 끝난 뒤 삭제할 수 있어요.</p>}
-          <div className={ui.row}>
-            <button type="button" className={ui.button} onClick={() => setStep('upload')}>다시 업로드</button>
-            <button ref={deleteRef} type="button" className={`${ui.button} ${ui.danger}`} disabled={uploading}
+          <div className={styles.actions}>
+            <button type="button" className={`${ui.button} ${ui.primary} ${ui.cta}`} onClick={() => setStep('upload')}>다시 업로드</button>
+            <button ref={deleteRef} type="button" className={`${ui.button} ${ui.quiet}`} disabled={uploading}
               onClick={() => setStep('confirm')}><Icon name="trash" size={18} />이 달 데이터 삭제</button>
           </div>
         </div>

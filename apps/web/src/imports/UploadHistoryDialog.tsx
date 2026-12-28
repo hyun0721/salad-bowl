@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import Dialog from '../common/Dialog'
+import EmptyState from '../common/EmptyState'
 import Icon from '../common/Icon'
 import Skeleton, { SkeletonRegion } from '../common/Skeleton'
 import ui from '../common/ui.module.css'
@@ -21,7 +22,7 @@ export default function UploadHistoryDialog({ onClose }: { onClose: () => void }
           <button type="button" className={ui.button} onClick={() => void history.refetch()}><Icon name="refresh-cw" size={18} />다시 시도</button>
         </div>
       )}
-      {history.data && history.data.length === 0 && <p className={ui.status}>아직 올린 파일이 없어요.</p>}
+      {history.data && history.data.length === 0 && <EmptyState icon="history" title="아직 올린 파일이 없어요." description="월별 등록 현황에서 달을 눌러 엑셀을 올리면 여기에 기록돼요." />}
       {history.data && history.data.length > 0 && (
         <ul className={ui.stack}>
           {history.data.map((batch) => (

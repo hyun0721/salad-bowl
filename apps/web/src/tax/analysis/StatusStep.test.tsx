@@ -26,7 +26,7 @@ function belowThreshold(total: number, deduction: Partial<Deduction> = {}): Part
 }
 
 async function status() {
-  return within(await screen.findByRole('tabpanel', { name: '① 현황' }))
+  return within(await screen.findByRole('tabpanel', { name: '현황' }))
 }
 
 describe('StatusStep — ① 현황', () => {
@@ -40,6 +40,10 @@ describe('StatusStep — ① 현황', () => {
     expect(summary).toHaveTextContent(/최저사용금액\?달성 · 142\.4%₩ 17,800,000 \/ ₩ 12,500,000/)
     expect(summary).toHaveTextContent(/기본한도 사용\?49\.2%₩ 1,475,000 \/ ₩ 3,000,000/)
     expect(summary).toHaveTextContent(/추가한도 사용\?0\.0%₩ 0 \/ ₩ 3,000,000/)
+    // 막대는 장식이다. 100%를 넘는 값도 그대로 두고 화면에서만 가득 찬 길이로 자른다.
+    const meters = [...summary.querySelectorAll<HTMLElement>('[data-meter]')]
+    expect(meters.map((m) => m.getAttribute('aria-hidden'))).toEqual(['true', 'true', 'true'])
+    expect(meters.map((m) => (m.firstElementChild as HTMLElement).style.width)).toEqual(['142.4%', '49.2%', '0%'])
     expect(step.getByText(/^참고:/)).toHaveTextContent('참고: 기본한도까지 남은 공제 여유 ₩ 1,525,000')
     expect(summary).not.toHaveTextContent('추정')
   })
@@ -164,6 +168,6 @@ describe('StatusStep — ① 현황', () => {
 
     expect(step.getByRole('region', { name: '현재 요약' })).toHaveTextContent(/소득공제액\?₩ •••••/)
     expect(step.getByRole('region', { name: '현재 요약' })).not.toHaveTextContent('1,475,000')
-    expect(screen.getByText('예상 총급여').nextElementSibling).toHaveTextContent('₩ 50,000,000')
+    expect(screen.getByText('총급여').nextElementSibling).toHaveTextContent('₩ 50,000,000')
   })
 })

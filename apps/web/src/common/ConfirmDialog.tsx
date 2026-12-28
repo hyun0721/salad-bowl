@@ -32,7 +32,7 @@ export default function ConfirmDialog(props: Props) {
   const close = () => setOpen(false)
   return (
     <>
-      <Button aria-label={triggerAriaLabel} className={`${ui.button} ${ui.danger} ${triggerIconOnly ? ui.iconButton : ''}`}
+      <Button aria-label={triggerAriaLabel} className={`${ui.button} ${ui.quiet} ${triggerIconOnly ? ui.iconButton : ''}`}
         onPress={() => { onOpen?.(); setOpen(true) }}>
         {triggerIcon && <Icon name={triggerIcon} size={18} />}{!triggerIconOnly && triggerLabel}
       </Button>

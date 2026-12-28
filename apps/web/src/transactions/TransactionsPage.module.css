@@ -7,6 +7,8 @@
 /* 음수 여백으로 상자는 화면 끝까지 나가므로, 가로 모드 노치만큼 안쪽 여백으로 글자를 비킨다. */
 .listCard { flex: 1 1 0; padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); min-height: 0; overflow: hidden; gap: 0; border-top: 1px solid var(--line); border-radius: 0; }
 .listCard > p, .listCard > div:not(.listScroll) { margin: var(--space-4); }
+/* 가로 모드처럼 목록이 낮으면 빈 화면 안내의 버튼까지 스크롤로 닿게 한다. */
+.listCard > .emptyState[role='status'] { flex: 1; min-height: 0; overflow: auto; margin: 0; }
 /* 칸 안에서 줄바꿈하지 않고 표 전체를 가로로 스크롤한다. */
 .listCard table { min-width: 720px; }
 .listCard :is(th, td) { white-space: nowrap; }

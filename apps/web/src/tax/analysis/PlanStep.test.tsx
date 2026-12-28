@@ -17,9 +17,9 @@ const savedBody = {
 
 async function openPlan() {
   const page = renderTaxAnalysis()
-  await page.user.click(await screen.findByRole('tab', { name: '② 지출계획' }))
-  const step = within(screen.getByRole('tabpanel', { name: '② 지출계획' }))
-  const field = (group: string, label: string) => within(within(screen.getByRole('tabpanel', { name: '② 지출계획' })).getByRole('group', { name: group })).getByLabelText(label)
+  await page.user.click(await screen.findByRole('tab', { name: '지출계획' }))
+  const step = within(screen.getByRole('tabpanel', { name: '지출계획' }))
+  const field = (group: string, label: string) => within(within(screen.getByRole('tabpanel', { name: '지출계획' })).getByRole('group', { name: group })).getByLabelText(label)
   return { ...page, step, field }
 }
 
@@ -55,11 +55,11 @@ describe('PlanStep — ② 지출계획', () => {
     await user.clear(field('일반', '바꿀 수 있음'))
     await user.type(field('일반', '바꿀 수 있음'), '900000')
     await user.tab()
-    expect(step.getByText('저장하지 않은 변경이 있어요. ③ 추천은 마지막으로 저장한 계획 기준이에요.')).toBeInTheDocument()
-    await user.click(screen.getByRole('tab', { name: '③ 추천' }))
-    await user.click(screen.getByRole('tab', { name: '② 지출계획' }))
+    expect(step.getByText('저장하지 않은 변경이 있어요. 추천은 마지막으로 저장한 계획 기준이에요.')).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: '추천' }))
+    await user.click(screen.getByRole('tab', { name: '지출계획' }))
 
-    const plan = within(screen.getByRole('tabpanel', { name: '② 지출계획' }))
+    const plan = within(screen.getByRole('tabpanel', { name: '지출계획' }))
     expect(within(plan.getByRole('group', { name: '일반' })).getByLabelText('바꿀 수 있음')).toHaveValue('900,000')
     expect(puts).toBe(0)
     expect(calls.analysis).toBe(1)
@@ -81,12 +81,12 @@ describe('PlanStep — ② 지출계획', () => {
     await user.type(field('일반', '바꿀 수 있음'), '900000')
     await user.click(screen.getByRole('button', { name: '계산하기' }))
 
-    await waitFor(() => expect(screen.getByRole('tab', { name: '③ 추천' })).toHaveAttribute('aria-selected', 'true'))
+    await waitFor(() => expect(screen.getByRole('tab', { name: '추천' })).toHaveAttribute('aria-selected', 'true'))
     expect(body).toEqual({ ...savedBody, rowVersion: 55 })
     expect(after?.analysis).toBe(1)
     expect(await screen.findByText('지출계획을 저장했어요.')).toBeInTheDocument()
-    await user.click(screen.getByRole('tab', { name: '② 지출계획' }))
-    const plan = within(screen.getByRole('tabpanel', { name: '② 지출계획' }))
+    await user.click(screen.getByRole('tab', { name: '지출계획' }))
+    const plan = within(screen.getByRole('tabpanel', { name: '지출계획' }))
     expect(within(plan.getByRole('group', { name: '일반' })).getByLabelText('바꿀 수 있음')).toHaveValue('900,000')
     expect(plan.queryByText(/저장하지 않은 변경/)).not.toBeInTheDocument()
   })
@@ -119,7 +119,7 @@ describe('PlanStep — ② 지출계획', () => {
     expect(step.getByText('자료가 완료되지 않았거나 세법이 준비 중이라 [계산하기]는 지출계획을 저장만 해요.')).toBeInTheDocument()
     await user.click(step.getByRole('button', { name: '계산하기' }))
 
-    await waitFor(() => expect(screen.getByRole('tab', { name: '③ 추천' })).toHaveAttribute('aria-selected', 'true'))
+    await waitFor(() => expect(screen.getByRole('tab', { name: '추천' })).toHaveAttribute('aria-selected', 'true'))
     expect(puts).toBe(1)
   })
 
@@ -163,7 +163,7 @@ describe('PlanStep — ② 지출계획', () => {
 
     expect(await step.findByRole('alert')).toHaveTextContent('다른 곳에서 수정되거나 삭제됐어요. 저장하지 않았어요.')
     expect(field('일반', '바꿀 수 있음')).toHaveValue('900,000')
-    expect(screen.getByRole('tab', { name: '② 지출계획' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: '지출계획' })).toHaveAttribute('aria-selected', 'true')
     await user.click(step.getByRole('button', { name: '다시 불러오기' }))
 
     await waitFor(() => expect(field('일반', '신용카드 고정')).toHaveValue('700,000'))
@@ -256,7 +256,7 @@ describe('PlanStep — ② 지출계획', () => {
     await waitFor(() => expect(client.getQueryData(['tax', 'year', 2026])).toMatchObject({ plan: { rowVersion: 56 } }))
     expect(client.getQueryData(['tax', 'year', 2025])).toMatchObject({ taxYear: 2025 })
     expect(field('일반', '바꿀 수 있음')).toHaveValue('200,000')
-    expect(screen.getByRole('tab', { name: '② 지출계획' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: '지출계획' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.queryByText('지출계획을 저장했어요.')).not.toBeInTheDocument()
   })
 

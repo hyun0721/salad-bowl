@@ -43,6 +43,7 @@ function Status({ analysis: a, d, rates }: { analysis: TaxAnalysisView; d: Deduc
               <HelpButton title="최저사용금액">{`총급여의 ${rates.minSpendRatePct}%예요. 전체 사용액이 이 금액을 넘어야 공제가 시작돼요. 비율은 최저사용금액에 견준 전체 사용액이에요.`}</HelpButton>
             </dt>
             <dd className={styles.big}>{d.thresholdReached ? '달성' : '미달'}{reached && ` · ${reached}`}</dd>
+            <Meter ratio={percent(d.total, d.threshold)} />
             <Ratio used={won(d.total)} base={won(d.threshold)} />
           </div>
           <div>
@@ -51,6 +52,7 @@ function Status({ analysis: a, d, rates }: { analysis: TaxAnalysisView; d: Deduc
               <HelpButton title="기본한도 사용">쓴 금액이 아니라 공제액 기준이에요. 기본한도 가운데 지금까지 인정된 공제액의 비율이에요.</HelpButton>
             </dt>
             <dd className={styles.big}>{percent(d.basicUsed, d.basicLimit) ?? '—'}</dd>
+            <Meter ratio={percent(d.basicUsed, d.basicLimit)} />
             <Ratio used={won(d.basicUsed)} base={won(d.basicLimit)} />
           </div>
           <div>
@@ -59,6 +61,7 @@ function Status({ analysis: a, d, rates }: { analysis: TaxAnalysisView; d: Deduc
               <HelpButton title="추가한도 사용">{`기본한도를 넘은 공제액 가운데 ${extraNames}에서 나온 금액을 더 인정하는 한도예요.`}</HelpButton>
             </dt>
             <dd className={styles.big}>{percent(d.extraUsed, d.extraCap) ?? '—'}</dd>
+            <Meter ratio={percent(d.extraUsed, d.extraCap)} />
             <Ratio used={won(d.extraUsed)} base={won(d.extraCap)} />
           </div>
         </dl>
@@ -81,6 +84,11 @@ function Status({ analysis: a, d, rates }: { analysis: TaxAnalysisView; d: Deduc
       <p className={ui.muted}>참고: 기본한도까지 남은 공제 여유 {won(d.basicLimit - d.basicUsed)}</p>
     </>
   )
+}
+
+/** 비율 막대. 100%를 넘으면 가득 채우고, 정확한 값은 위 수치가 알린다. */
+function Meter({ ratio }: { ratio: string | null }) {
+  return <dd aria-hidden="true" data-meter="" className={styles.meter}><span style={{ width: ratio ?? 0 }} /></dd>
 }
 
 /** 사용한 금액 / 기준 금액. 좁은 칸에서는 금액 중간이 아니라 두 금액 사이에서 줄을 바꾼다. */

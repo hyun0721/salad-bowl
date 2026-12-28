@@ -1,11 +1,8 @@
 import { NavLink } from 'react-router'
 import { MENU, visibleChildren } from '../app/menu'
 import { useAuth } from '../auth/AuthProvider'
-import { Indicator, IndicatorGroup } from '../common/SelectionIndicator'
-import segment from '../common/Segmented.module.css'
 import { NARROW, useMediaQuery } from '../common/useMediaQuery'
-// 대시보드 화면 안 메뉴와 같은 모양을 쓴다.
-import styles from '../dashboard/DashboardMenu.module.css'
+import styles from './TaxTabs.module.css'
 
 const TAX = MENU.find((item) => item.to === '/tax')!
 
@@ -19,19 +16,10 @@ export default function TaxTabs() {
   const links = visibleChildren(TAX, me?.serviceAdmin ?? false)
   if (!narrow || links.length < 2) return null
   return (
-    <nav aria-label="소득공제 메뉴" className={styles.menu}>
-      <div className={styles.group}>
-        <IndicatorGroup>
-          {links.map((link) => (
-            <NavLink key={link.to} to={link.to} replace className={styles.link}>
-              {({ isActive }) => <>
-                <Indicator isSelected={isActive} className={segment.indicator} />
-                <span>{link.shortLabel ?? link.label}</span>
-              </>}
-            </NavLink>
-          ))}
-        </IndicatorGroup>
-      </div>
+    <nav aria-label="소득공제 메뉴" className={styles.tabs}>
+      {links.map((link) => (
+        <NavLink key={link.to} to={link.to} replace className={styles.tab}>{link.shortLabel ?? link.label}</NavLink>
+      ))}
     </nav>
   )
 }

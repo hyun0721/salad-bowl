@@ -121,7 +121,7 @@ describe('AppRoutes', () => {
       .toEqual(['홈', '소득공제', '입력자료', '분석·지출계획', '대시보드', '대분류', '소분류', '거래 목록', '그룹 관리'])
     await user.click(within(nav).getByRole('link', { name: '소득공제' }))
 
-    expect(await screen.findByRole('tab', { name: '① 현황' })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByRole('tab', { name: '현황' })).toHaveAttribute('aria-selected', 'true')
     expect(within(nav).getByRole('link', { name: '분석·지출계획' })).toHaveAttribute('aria-current', 'page')
   })
 
@@ -140,7 +140,7 @@ describe('AppRoutes', () => {
     await user.click(screen.getByRole('button', { name: '이전 연도' }))
     await user.click(within(screen.getByRole('navigation', { name: '주 메뉴' })).getByRole('link', { name: '소득공제' }))
 
-    expect(await screen.findByRole('tab', { name: '① 현황' })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByRole('tab', { name: '현황' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('shows 연도별 세법 관리 third under 소득공제 to a service admin only and opens it', async () => {
@@ -599,12 +599,10 @@ describe('AppRoutes on a narrow screen', () => {
 
     const tabs = await screen.findByRole('navigation', { name: '소득공제 메뉴' })
     expect(within(tabs).getAllByRole('link').map((l) => l.textContent)).toEqual(['입력자료', '분석·지출계획', '세법 관리'])
-    expect([...tabs.querySelectorAll('[data-indicator]')].map((e) => e.parentElement?.textContent)).toEqual(['입력자료'])
     expect(within(tabs).getByRole('link', { name: '입력자료' })).toHaveAttribute('aria-current', 'page')
     await user.click(within(tabs).getByRole('link', { name: '세법 관리' }))
 
     expect(await screen.findByRole('region', { name: '2026년 버전' })).toBeInTheDocument()
-    expect([...screen.getByRole('navigation', { name: '소득공제 메뉴' }).querySelectorAll('[data-indicator]')].map((e) => e.parentElement?.textContent)).toEqual(['세법 관리'])
     expect(within(screen.getByRole('navigation', { name: '소득공제 메뉴' })).getByRole('link', { name: '세법 관리' }))
       .toHaveAttribute('aria-current', 'page')
     expect(within(screen.getByRole('banner')).getByRole('heading', { level: 1 })).toHaveTextContent('소득공제')
@@ -618,11 +616,9 @@ describe('AppRoutes on a narrow screen', () => {
 
     const tabs = await screen.findByRole('navigation', { name: '소득공제 메뉴' })
     expect(within(tabs).getAllByRole('link').map((l) => l.textContent)).toEqual(['입력자료', '분석·지출계획'])
-    expect([...tabs.querySelectorAll('[data-indicator]')].map((e) => e.parentElement?.textContent)).toEqual(['입력자료'])
     await user.click(within(tabs).getByRole('link', { name: '분석·지출계획' }))
 
     expect(await screen.findByRole('tablist', { name: '분석 단계' })).toBeInTheDocument()
-    expect([...screen.getByRole('navigation', { name: '소득공제 메뉴' }).querySelectorAll('[data-indicator]')].map((e) => e.parentElement?.textContent)).toEqual(['분석·지출계획'])
     expect(within(screen.getByRole('navigation', { name: '소득공제 메뉴' })).getByRole('link', { name: '분석·지출계획' }))
       .toHaveAttribute('aria-current', 'page')
   })

@@ -107,7 +107,7 @@ export default function PlanStep({ editor, ready }: Props) {
           {FIELDS.map(([field, fieldLabel]) => <div key={field}><dt>{fieldLabel}</dt><dd>{won(column(field))}</dd></div>)}
           <div className={styles.figuresTotal}><dt>총액</dt><dd>{won(sum(FIELDS.map(([field]) => column(field))))}</dd></div>
         </dl>
-        {editor.dirty && <p className={ui.status}>저장하지 않은 변경이 있어요. ③ 추천은 마지막으로 저장한 계획 기준이에요.</p>}
+        {editor.dirty && <p className={ui.status}>저장하지 않은 변경이 있어요. 추천은 마지막으로 저장한 계획 기준이에요.</p>}
         {error && (isStale(error) ? (
           <div className={inputs.split}>
             <p role="alert" className={ui.alert}>다른 곳에서 수정되거나 삭제됐어요. 저장하지 않았어요.</p>

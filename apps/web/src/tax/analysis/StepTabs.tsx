@@ -5,7 +5,7 @@ import styles from './analysis.module.css'
 
 export type Step = 'status' | 'plan' | 'recommend'
 const STEPS: { id: Step; label: string }[] = [
-  { id: 'status', label: '① 현황' }, { id: 'plan', label: '② 지출계획' }, { id: 'recommend', label: '③ 추천' },
+  { id: 'status', label: '현황' }, { id: 'plan', label: '지출계획' }, { id: 'recommend', label: '추천' },
 ]
 
 type Props = { step: Step; onStepChange: (step: Step) => void; children: (step: Step) => ReactNode }

@@ -12,8 +12,8 @@ const base = analysisView().recommendation!
 
 async function openRecommend() {
   const page = renderTaxAnalysis()
-  await page.user.click(await screen.findByRole('tab', { name: '③ 추천' }))
-  return { ...page, step: within(screen.getByRole('tabpanel', { name: '③ 추천' })) }
+  await page.user.click(await screen.findByRole('tab', { name: '추천' }))
+  return { ...page, step: within(screen.getByRole('tabpanel', { name: '추천' })) }
 }
 
 const ratio = (step: { getByText: (text: RegExp) => HTMLElement }) => step.getByText(/^지금까지의 결제수단 비율/).nextElementSibling as HTMLElement
@@ -100,8 +100,8 @@ describe('RecommendStep — ③ 추천', () => {
     await user.click(guide.getByRole('button', { name: '일반 추천 도움말' }))
     expect(await screen.findByRole('dialog', { name: '일반 추천 도움말' })).toHaveTextContent('최저사용금액 ₩ 12,500,000을 채워')
     await user.keyboard('{Escape}')
-    await user.click(step.getByRole('button', { name: '② 지출계획으로 가기' }))
-    expect(screen.getByRole('tab', { name: '② 지출계획' })).toHaveAttribute('aria-selected', 'true')
+    await user.click(step.getByRole('button', { name: '지출계획으로 가기' }))
+    expect(screen.getByRole('tab', { name: '지출계획' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('shows how much credit makes no difference, and groups 문화체육 with 일반 in the high bracket', async () => {
@@ -140,7 +140,7 @@ describe('RecommendStep — ③ 추천', () => {
     const { step } = await openRecommend()
 
     expect(step.getByRole('region', { name: '현재 기준 추천' })).toHaveTextContent('저장한 지출계획은 반영하지 않은 결과예요.')
-    expect(step.queryByRole('button', { name: '② 지출계획으로 가기' })).not.toBeInTheDocument()
+    expect(step.queryByRole('button', { name: '지출계획으로 가기' })).not.toBeInTheDocument()
     expect(step.getByRole('region', { name: '추천 결과' })).toHaveTextContent('바꿀 수 있는 금액이 없어 결제수단을 비교하지 않았어요.')
     expect(step.queryByText(/결제수단을 바꿔도/)).not.toBeInTheDocument()
   })
@@ -154,19 +154,19 @@ describe('RecommendStep — ③ 추천', () => {
     const { user, step } = await openRecommend()
     expect(rowOf(step.getByRole('table'), '현재 계획 대비 차이')).toHaveTextContent('+₩ 152,728')
 
-    await user.click(screen.getByRole('tab', { name: '② 지출계획' }))
-    const plan = within(screen.getByRole('tabpanel', { name: '② 지출계획' }))
+    await user.click(screen.getByRole('tab', { name: '지출계획' }))
+    const plan = within(screen.getByRole('tabpanel', { name: '지출계획' }))
     const flexible = within(plan.getByRole('group', { name: '일반' })).getByLabelText('바꿀 수 있음')
     await user.clear(flexible)
     await user.type(flexible, '1000000')
-    await user.click(screen.getByRole('tab', { name: '③ 추천' }))
-    const after = within(screen.getByRole('tabpanel', { name: '③ 추천' }))
+    await user.click(screen.getByRole('tab', { name: '추천' }))
+    const after = within(screen.getByRole('tabpanel', { name: '추천' }))
     expect(rowOf(after.getByRole('table'), '현재 계획 대비 차이')).toHaveTextContent('+₩ 152,728')
 
-    await user.click(screen.getByRole('tab', { name: '② 지출계획' }))
+    await user.click(screen.getByRole('tab', { name: '지출계획' }))
     await user.click(screen.getByRole('button', { name: '계산하기' }))
-    await waitFor(() => expect(screen.getByRole('tab', { name: '③ 추천' })).toHaveAttribute('aria-selected', 'true'))
-    const updated = within(screen.getByRole('tabpanel', { name: '③ 추천' }))
+    await waitFor(() => expect(screen.getByRole('tab', { name: '추천' })).toHaveAttribute('aria-selected', 'true'))
+    const updated = within(screen.getByRole('tabpanel', { name: '추천' }))
     expect(rowOf(updated.getByRole('table'), '현재 계획 대비 차이')).toHaveTextContent('+₩ 102,728')
   })
 
