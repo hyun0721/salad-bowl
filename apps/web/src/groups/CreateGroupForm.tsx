@@ -21,7 +21,7 @@ export default function CreateGroupForm({ onCreated }: Props) {
     <form className={ui.stack} onSubmit={onSubmit}>
       <TextField label="그룹 이름" value={name} onChange={setName} isRequired maxLength={50} />
       <div className={styles.actions}>
-        <button type="submit" className={`${ui.button} ${ui.primary}`}
+        <button type="submit" className={`${ui.button} ${ui.primary} ${ui.cta}`}
           disabled={create.isPending || name.trim() === ''}>만들기</button>
       </div>
       {create.isError && <p role="alert" className={ui.alert}>{errorMessage(create.error)}</p>}

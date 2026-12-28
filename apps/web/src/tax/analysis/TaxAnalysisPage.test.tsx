@@ -18,31 +18,31 @@ describe('TaxAnalysisPage — 단계 틀과 상태 알림', () => {
     const { user } = renderTaxAnalysis()
 
     const steps = await screen.findByRole('tablist', { name: '분석 단계' })
-    expect(within(steps).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['① 현황', '② 지출계획', '③ 추천'])
-    expect(screen.getByRole('tab', { name: '① 현황' })).toHaveAttribute('aria-selected', 'true')
+    expect(within(steps).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['현황', '지출계획', '추천'])
+    expect(screen.getByRole('tab', { name: '현황' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getAllByRole('tabpanel')).toHaveLength(1)
-    expect(screen.getByRole('tabpanel', { name: '① 현황' })).toBeInTheDocument()
+    expect(screen.getByRole('tabpanel', { name: '현황' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '이전' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: '다음' }))
-    expect(screen.getByRole('tab', { name: '② 지출계획' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('tab', { name: '② 지출계획' })).toHaveFocus()
+    expect(screen.getByRole('tab', { name: '지출계획' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: '지출계획' })).toHaveFocus()
     expect(screen.getAllByRole('tabpanel')).toHaveLength(1)
 
-    await user.click(screen.getByRole('tab', { name: '③ 추천' }))
-    expect(screen.getByRole('tabpanel', { name: '③ 추천' })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: '추천' }))
+    expect(screen.getByRole('tabpanel', { name: '추천' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '다음' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '이전' }))
-    expect(screen.getByRole('tab', { name: '② 지출계획' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: '지출계획' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('shows the applied law, data date and salary as labelled values under the personal-data note', async () => {
     serveAnalysis(analysisView())
     renderTaxAnalysis()
 
-    expect(await fact('적용 세법')).toHaveTextContent('2026년 귀속 v1 · 적용일 2026-01-15')
-    expect(await fact('자료 기준일')).toHaveTextContent('2026-06-30')
-    expect(await fact('예상 총급여')).toHaveTextContent('₩ 50,000,000')
+    expect(await fact('세법')).toHaveTextContent('2026년 귀속 v1 · 적용일 2026-01-15')
+    expect(await fact('기준일')).toHaveTextContent('2026-06-30')
+    expect(await fact('총급여')).toHaveTextContent('₩ 50,000,000')
     expect(screen.getByText('개인 자료 · 그룹과 무관')).toBeInTheDocument()
     expect(screen.queryByText(/자료의 기준일이 서로 달라요/)).not.toBeInTheDocument()
     expect(screen.queryByText(/근로기간이/)).not.toBeInTheDocument()
@@ -53,7 +53,7 @@ describe('TaxAnalysisPage — 단계 틀과 상태 알림', () => {
     serveAnalysis(analysisView({ estimated: true, asOfDateMin: '2026-05-31', partialYear: true }), readyYearView({ workStartMonth: 4 }))
     const { user } = renderTaxAnalysis()
 
-    expect(await fact('자료 기준일')).toHaveTextContent('2026-05-31 ~ 2026-06-30')
+    expect(await fact('기준일')).toHaveTextContent('2026-05-31 ~ 2026-06-30')
     expect(screen.getByText(/자료의 기준일이 서로 달라요/))
       .toHaveTextContent('추정 자료의 기준일이 서로 달라요.')
     expect(screen.getByText(/근로기간이/))
@@ -66,7 +66,7 @@ describe('TaxAnalysisPage — 단계 틀과 상태 알림', () => {
     serveAnalysis(analysisView({ status: 'LAW_PENDING', law: null, lawRates: null, deduction: null, recommendation: null }), readyYearView({ lawVersion: null }))
     renderTaxAnalysis()
 
-    expect(await fact('적용 세법')).toHaveTextContent('2026년 귀속 세법 준비 중')
+    expect(await fact('세법')).toHaveTextContent('2026년 귀속 준비 중')
   })
 
   it('keeps the old result until the member asks to recalculate with the newer law', async () => {
@@ -80,11 +80,11 @@ describe('TaxAnalysisPage — 단계 틀과 상태 알림', () => {
     const { user } = renderTaxAnalysis()
 
     expect(await screen.findByText(/새 세법 버전이 적용됐어요/)).toHaveTextContent('지금 결과는 v1 기준이며, 누르기 전에는 그대로예요.')
-    expect(await fact('적용 세법')).toHaveTextContent('v1 · 적용일 2026-01-15')
+    expect(await fact('세법')).toHaveTextContent('v1 · 적용일 2026-01-15')
     expect(refreshed).toBe(0)
     await user.click(screen.getByRole('button', { name: '새 버전으로 다시 계산' }))
 
-    await waitFor(async () => expect(await fact('적용 세법')).toHaveTextContent('v2 · 적용일 2026-03-02'))
+    await waitFor(async () => expect(await fact('세법')).toHaveTextContent('v2 · 적용일 2026-03-02'))
     expect(refreshed).toBe(1)
     expect(screen.queryByText(/새 세법 버전이 적용됐어요/)).not.toBeInTheDocument()
   })

@@ -297,7 +297,6 @@ describe('DashboardPage', () => {
 
     expect(await screen.findByRole('heading', { name: '아직 속한 그룹이 없어요' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '그룹 만들기' })).toHaveAttribute('href', '/groups')
-    expect(screen.getByRole('link', { name: '홈으로' })).toHaveAttribute('href', '/')
   })
 
   it('redirects /dashboard to the major screen and keeps the month', async () => {

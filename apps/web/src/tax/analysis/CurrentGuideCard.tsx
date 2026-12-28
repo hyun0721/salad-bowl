@@ -42,7 +42,7 @@ export default function CurrentGuideCard({ guide, d, rates, onPlan }: Props) {
         <div className={inputs.split}>
           <p>지출계획을 저장하면 연말 예상 소득공제액도 비교해요.</p>
           <div className={inputs.actions}>
-            <button type="button" className={`${ui.button} ${ui.primary}`} onClick={onPlan}>② 지출계획으로 가기</button>
+            <button type="button" className={`${ui.button} ${ui.primary}`} onClick={onPlan}>지출계획으로 가기</button>
           </div>
         </div>
       )}

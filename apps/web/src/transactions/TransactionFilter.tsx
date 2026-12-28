@@ -154,7 +154,7 @@ export default function TransactionFilter({ categories, value, onApply, member }
                 <div className={styles.types}>
                   {TRANSACTION_TYPES.map((t) => (
                     <button key={t} type="button" className={styles.type} aria-pressed={draft.types.includes(t)}
-                      onClick={() => toggleType(t)}>{TYPE_LABELS[t]}</button>
+                      onClick={() => toggleType(t)}>{draft.types.includes(t) && <Icon name="check" size={16} />}{TYPE_LABELS[t]}</button>
                   ))}
                 </div>
               </div>

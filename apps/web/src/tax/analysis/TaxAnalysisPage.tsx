@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useAmountText } from '../../common/AmountMask'
+import EmptyState from '../../common/EmptyState'
 import HelpButton from '../../common/HelpButton'
 import Icon from '../../common/Icon'
 import Skeleton, { SkeletonRegion } from '../../common/Skeleton'
@@ -67,14 +68,14 @@ export default function TaxAnalysisPage() {
 /** 단계 위 공통: 적용 세법·자료 기준일·예상 총급여(TAX-36)과 상태 알림(새 세법 버전, 추정, 근로기간). */
 function Notices({ analysis: a, view }: { analysis: TaxAnalysisView; view: TaxYearView }) {
   const income = useAmountText('income')
-  const law = a.law ? `${a.taxYear}년 귀속 v${a.law.versionNo} · 적용일 ${seoulDate(a.law.appliedAt)}` : `${a.taxYear}년 귀속 세법 준비 중`
+  const law = a.law ? `${a.taxYear}년 귀속 v${a.law.versionNo} · 적용일 ${seoulDate(a.law.appliedAt)}` : `${a.taxYear}년 귀속 준비 중`
   const asOf = asOfText(a.asOfDateMin, a.asOfDateMax)
   return (
     <>
       <dl className={styles.facts}>
-        <dt>적용 세법</dt><dd>{law}</dd>
-        <dt>자료 기준일</dt><dd>{asOf}</dd>
-        <dt>예상 총급여</dt><dd>{income(a.totalSalary)}</dd>
+        <div><dt>기준일</dt><dd>{asOf}</dd></div>
+        <div><dt>총급여</dt><dd>{income(a.totalSalary)}</dd></div>
+        <div><dt>세법</dt><dd>{law}</dd></div>
       </dl>
       {a.newerLawVersion && <NewerLaw year={a.taxYear} versionNo={a.law?.versionNo} />}
       {a.estimated && (
@@ -121,10 +122,10 @@ function NewerLaw({ year, versionNo }: { year: number; versionNo: number | undef
 
 function NoRecord({ year }: { year: number }) {
   return (
-    <section aria-labelledby="tax-analysis-empty-title" className={`${ui.card} ${inputs.empty}`}>
-      <h2 id="tax-analysis-empty-title">{year}년 귀속 기록이 없어요</h2>
-      <p>분석과 지출계획은 연도 기록이 있어야 볼 수 있어요. 입력자료에서 기본정보부터 입력하세요.</p>
-      <Link to="/tax/inputs" className={`${ui.button} ${ui.primary} ${ui.linkButton}`}>입력자료로 가기</Link>
+    <section aria-labelledby="tax-analysis-empty-title" className={ui.card}>
+      <EmptyState icon="calculator" title={<h2 id="tax-analysis-empty-title">{year}년 귀속 기록이 없어요</h2>}
+        description="분석과 지출계획은 연도 기록이 있어야 볼 수 있어요. 입력자료에서 기본정보부터 입력하세요."
+        action={<Link to="/tax/inputs" className={`${ui.button} ${ui.primary} ${ui.linkButton}`}>입력자료로 가기</Link>} />
     </section>
   )
 }

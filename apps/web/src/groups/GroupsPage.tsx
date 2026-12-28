@@ -1,6 +1,7 @@
 import { useIsMutating } from '@tanstack/react-query'
 import { useState } from 'react'
 import { menuLabel } from '../app/menu'
+import EmptyState from '../common/EmptyState'
 import Icon from '../common/Icon'
 import Dialog from '../common/Dialog'
 import { NARROW, useMediaQuery } from '../common/useMediaQuery'
@@ -43,7 +44,8 @@ export default function GroupsPage() {
             </div>
           )}
           {!isLoading && !isError && groups.length === 0 && (
-            <p className={ui.status}>아직 속한 그룹이 없어요. 그룹을 추가하거나 초대 링크로 합류하세요.</p>
+            <EmptyState icon="users" title="아직 속한 그룹이 없어요." description="그룹을 만들거나 받은 초대 링크를 열어 합류하세요."
+              action={<button type="button" className={ui.button} onClick={() => setCreating(true)}>그룹 만들기</button>} />
           )}
           {groups.length > 0 && (
             <ul className={styles.groupList}>

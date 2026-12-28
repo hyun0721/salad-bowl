@@ -233,6 +233,11 @@ describe('TransactionsPage', () => {
     await user.click(screen.getByRole('button', { name: '수입' }))
     await user.click(screen.getByRole('button', { name: '적용' }))
     expect(await screen.findByText('조건에 맞는 거래가 없어요.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '필터 초기화' }))
+    expect(await screen.findByText('이 달에 거래가 없어요.')).toBeInTheDocument()
+    expect(window.localStorage.getItem('saladbowl.transactionFilter') ?? '').not.toContain('"types":["INCOME"]')
+    expect(screen.getByRole('heading', { name: '거래 목록', level: 2 })).toHaveFocus()
   })
 
   it.each([false, true])('back closes only the modal and keeps the route (narrow: %s)', async (narrow) => {
@@ -901,6 +906,11 @@ describe('TransactionsPage', () => {
 
     expect(within(screen.getByRole('status', { name: '조회 결과' })).getByText('검색 결과가 없어요.')).toBeInTheDocument()
     expect(screen.queryByText('이 달에 거래가 없어요.')).not.toBeInTheDocument()
+
+    await user.click(within(screen.getByRole('status', { name: '조회 결과' })).getByRole('button', { name: '검색어 지우기' }))
+    expect(await screen.findByText('김밥')).toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: '검색' })).toHaveValue('')
+    expect(screen.getByRole('heading', { name: '거래 목록', level: 2 })).toHaveFocus()
   })
 
   it('jumps to the month of a manually added transaction and opens its panel', async () => {

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useAmountText } from '../../common/AmountMask'
+import EmptyState from '../../common/EmptyState'
 import Icon from '../../common/Icon'
 import Skeleton, { SkeletonRegion } from '../../common/Skeleton'
 import ui from '../../common/ui.module.css'
@@ -50,10 +51,10 @@ export default function TaxInputsPage() {
         <button type="button" className={ui.button} onClick={() => void law.refetch()}><Icon name="refresh-cw" size={18} />다시 시도</button>
       </div>}
       {view === null && (
-        <section aria-labelledby="tax-empty-title" className={`${ui.card} ${styles.empty}`}>
-          <h2 id="tax-empty-title">{year}년 귀속 기록이 없어요</h2>
-          <p>기본정보(예상 총급여·근로기간)를 입력하면 이 연도의 기록이 만들어져요.</p>
-          <button type="button" className={`${ui.button} ${ui.primary}`} disabled={!law.isSuccess} onClick={() => setEditing(true)}>기본정보 입력</button>
+        <section aria-labelledby="tax-empty-title" className={ui.card}>
+          <EmptyState icon="calculator" title={<h2 id="tax-empty-title">{year}년 귀속 기록이 없어요</h2>}
+            description="기본정보(예상 총급여·근로기간)를 입력하면 이 연도의 기록이 만들어져요."
+            action={<button type="button" className={`${ui.button} ${ui.primary}`} disabled={!law.isSuccess} onClick={() => setEditing(true)}>기본정보 입력</button>} />
         </section>
       )}
       {view && (
@@ -69,7 +70,7 @@ export default function TaxInputsPage() {
           <section aria-label="연도 기록 삭제" className={ui.card}>
             <div className={styles.split}>
               <p>이 연도의 기본정보·입력자료·금액·지출계획을 모두 지워요.</p>
-              <button type="button" className={`${ui.button} ${ui.danger}`} onClick={() => setDeleting(true)}>{year}년 기록 삭제</button>
+              <button type="button" className={`${ui.button} ${ui.quiet}`} onClick={() => setDeleting(true)}>{year}년 기록 삭제</button>
             </div>
           </section>
         </>
