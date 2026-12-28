@@ -1,7 +1,8 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { useState } from 'react'
+import CategoryIcon from '../common/CategoryIcon'
 import { mockViewport } from '../test/mockViewport'
 import { renderPage } from '../test/renderPage'
 import { server } from '../test/server'
@@ -70,10 +71,12 @@ describe('CategoryTransactionsDialog', () => {
     const summary = await within(dialog).findByText('3건 · 합계 ₩ 27,000')
     const grid = within(dialog).getByRole('grid', { name: '거래 목록' })
     expect(within(grid).getAllByRole('columnheader').map((h) => h.textContent))
-      .toEqual(['일시', '멤버', '소분류', '내용', '결제수단', '금액'])
+      .toEqual(['시각', '멤버', '소분류', '내용', '결제수단', '금액'])
+    expect(within(grid).getAllByRole('row')[1]).toHaveTextContent('10월 19일 (월)-₩ 27,000')
     // 창 제목이 대분류라 행에는 대분류를 다시 쓰지 않는다.
-    expect(within(grid).getAllByRole('row')[1]).toHaveTextContent('외식')
-    expect(within(grid).getAllByRole('row')[1]).not.toHaveTextContent('식비')
+    expect(within(grid).getAllByRole('row')[2]).toHaveTextContent('12:30')
+    expect(within(grid).getAllByRole('row')[2]).toHaveTextContent('외식')
+    expect(within(grid).getAllByRole('row')[2]).not.toHaveTextContent('식비')
     // 요약 줄은 목록 스크롤 영역 밖(위)에 있어 목록을 내려도 남는다.
     expect(summary.contains(grid)).toBe(false)
     expect(grid.closest('[data-dialog-list]')).not.toBeNull()
@@ -89,10 +92,14 @@ describe('CategoryTransactionsDialog', () => {
     const { user } = renderPage(<CategoryTransactionsDialog groupId={10} month="2026-10" category="식비" onClose={() => {}} />)
     const dialog = await screen.findByRole('dialog', { name: '식비' })
     const card = within(await within(dialog).findByRole('grid', { name: '거래 목록' })).getByRole('row', { name: /점심 1/ })
-    expect(card).toHaveTextContent(/점심 1.*-₩ 10,000외식.*10-19 12:30.*#점심.*메모.*회사 앞.*나/)
+    expect(card).toHaveTextContent(/점심 1.*-₩ 10,000외식.*12:30.*#점심.*메모.*회사 앞.*나/)
     expect(card).not.toHaveTextContent('식비')
+    expect(card).not.toHaveTextContent('10-19')
+    expect(card.querySelector('.cardIcon')).toBeNull()
+    expect(within(dialog).getByText('10월 19일 (월)')).toBeInTheDocument()
+    expect(dialog.parentElement).toHaveClass('tinted')
     const owner = within(card).getByText('나', { exact: true })
-    expect(owner.parentElement).not.toContainElement(within(card).getByText('10-19 12:30'))
+    expect(owner.parentElement).not.toContainElement(within(card).getByText('12:30'))
     expect(owner.parentElement!.parentElement).toContainElement(within(card).getByText('메모'))
     expect(owner.parentElement).not.toHaveTextContent('회사 앞')
     expect(within(card).getByText('#점심')).toHaveClass('tagChip')
@@ -100,9 +107,66 @@ describe('CategoryTransactionsDialog', () => {
     expect(within(dialog).queryByRole('columnheader')).not.toBeInTheDocument()
     await user.click(card)
     expect(within(dialog).getByRole('heading', { name: '점심 1' })).toBeInTheDocument()
+    expect(dialog.parentElement).not.toHaveClass('tinted')
     await user.click(within(dialog).getByRole('button', { name: '거래 목록으로 돌아가기' }))
     await waitFor(() => expect(within(dialog).getByRole('row', { name: /점심 1/ })).toHaveFocus())
   })
+
+  it.each([false, true])('shows one decorative category icon beside the list title only (narrow: %s)', async (narrow) => {
+    mockViewport(narrow)
+    server.use(
+      http.get('*/api/groups/10/summary/transactions', () => HttpResponse.json([tx(1, -10000)])),
+      http.get('*/api/me/categories', () => HttpResponse.json([])),
+      http.get('*/api/transactions/1/audits', () => HttpResponse.json([])),
+    )
+    const { user } = renderPage(<CategoryTransactionsDialog groupId={10} month="2026-10" category="식비" minor="외식" onClose={() => {}} />)
+    const dialog = await screen.findByRole('dialog', { name: '식비 · 외식' })
+    const { container } = render(<CategoryIcon name="식비" />)
+    expect(dialog.querySelector('.titleIcon[aria-hidden="true"]')!.innerHTML).toBe(container.innerHTML)
+    await user.click(await within(dialog).findByRole('row', { name: /점심 1/ }))
+    expect(within(dialog).getByRole('heading', { name: '점심 1' })).toBeInTheDocument()
+    expect(dialog.querySelector('.titleIcon')).toBeNull()
+  })
+
+  it.each([false, true])('shows date and time without day groups when sorted by amount (narrow: %s)', async (narrow) => {
+    mockViewport(narrow)
+    server.use(http.get('*/api/groups/10/summary/transactions', () => HttpResponse.json([tx(1, -10000)])))
+    const { user } = renderPage(<CategoryTransactionsDialog groupId={10} month="2026-10" category="식비" onClose={() => {}} />)
+    const dialog = await screen.findByRole('dialog', { name: '식비' })
+    expect(await within(dialog).findByText('10월 19일 (월)')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: '정렬, 최신순' }))
+    await user.click(screen.getByRole('radio', { name: '금액 큰 순' }))
+    await user.click(screen.getByRole('button', { name: '적용' }))
+    expect(await within(dialog).findByText('10-19 12:30')).toBeInTheDocument()
+    expect(within(dialog).queryByText('10월 19일 (월)')).not.toBeInTheDocument()
+  })
+
+  it('returns focus to a row beyond the first render batch', async () => {
+    mockViewport(true)
+    const observers: IntersectionObserverCallback[] = []
+    vi.stubGlobal('IntersectionObserver', class { constructor(callback: IntersectionObserverCallback) { observers.push(callback) } observe() {} disconnect() {} })
+    server.use(
+      http.get('*/api/groups/10/summary/transactions', () => HttpResponse.json(Array.from({ length: 320 }, (_, i) => tx(i + 1, -100)))),
+      http.get('*/api/me/categories', () => HttpResponse.json([])),
+      http.get('*/api/transactions/310/audits', () => HttpResponse.json([])),
+    )
+    const { user } = renderPage(<CategoryTransactionsDialog groupId={10} month="2026-10" category="식비" onClose={() => {}} />)
+    const dialog = await screen.findByRole('dialog', { name: '식비' })
+    await within(dialog).findByText('점심 300')
+    act(() => observers.at(-1)!([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver))
+    await user.click(within(dialog).getByText('점심 310'))
+    await user.click(within(dialog).getByRole('button', { name: '거래 목록으로 돌아가기' }))
+    await waitFor(() => expect(within(dialog).getByText('점심 310').closest('[data-key]')).toHaveFocus())
+    // 정렬을 바꾸면, 이미 받아 둔 정렬로 돌아올 때도 처음 300건부터 다시 그린다.
+    for (const [from, to] of [['최신순', '금액 큰 순'], ['금액 큰 순', '최신순']]) {
+      await user.click(within(dialog).getByRole('button', { name: new RegExp(`^정렬, ${from}`) }))
+      await user.click(screen.getByRole('radio', { name: to }))
+      await user.click(screen.getByRole('button', { name: '적용' }))
+      await waitFor(() => expect(within(dialog).queryByText('점심 301')).not.toBeInTheDocument())
+      expect(await within(dialog).findByText('점심 300')).toBeInTheDocument()
+    }
+    vi.unstubAllGlobals()
+  }, 20_000)
 
   it('keeps the title and loaded content while a narrow sheet closes', async () => {
     mockViewport(true)
@@ -146,6 +210,7 @@ describe('CategoryTransactionsDialog', () => {
       : HttpResponse.json([tx(1, -10000)])))
     const { user } = renderPage(<CategoryTransactionsDialog groupId={10} month="2026-10" category="식비" onClose={() => {}} />)
     expect(await screen.findByRole('alert')).toHaveTextContent('거래를 불러오지 못했어요.')
+    expect(screen.getByRole('dialog').parentElement).not.toHaveClass('tinted')
     fail = false
     await user.click(screen.getByRole('button', { name: '다시 시도' }))
     expect(await screen.findByText('1건 · 합계 ₩ 10,000')).toBeInTheDocument()

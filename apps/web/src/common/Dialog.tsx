@@ -11,6 +11,10 @@ type FrameProps = {
   isOpen: boolean
   onOpenChange: (open: boolean) => void
   title: string
+  /** 제목 왼쪽의 장식 아이콘. 창의 접근성 이름은 제목 글자만 쓴다. */
+  titleIcon?: ReactNode
+  /** 좁은 화면 시트의 바탕을 페이지 색으로 깔아 안쪽 흰 카드를 구분한다. */
+  tinted?: boolean
   closeDisabled?: boolean
   closeOnOutsideClick?: boolean
   fullHeight?: boolean
@@ -25,7 +29,7 @@ type FrameProps = {
 
 /** 넓은 화면은 가운데 모달, 좁은 화면은 아래에서 올라오는 시트(centered면 가운데 모달). 포커스 가두기·Esc·복귀는 RAC가 맡는다. */
 export function DialogFrame(props: FrameProps) {
-  const { isOpen, onOpenChange, title, closeDisabled = false, closeOnOutsideClick = false, fullHeight = false, wide = false, centered = false, pinnedHeader = false, headerAction, footer, children } = props
+  const { isOpen, onOpenChange, title, titleIcon, tinted = false, closeDisabled = false, closeOnOutsideClick = false, fullHeight = false, wide = false, centered = false, pinnedHeader = false, headerAction, footer, children } = props
   const narrow = useNarrowWhileOpen(isOpen)
   useDialogHistory(isOpen, closeDisabled, onOpenChange)
 
@@ -36,6 +40,7 @@ export function DialogFrame(props: FrameProps) {
   const body = (close: () => void) => (
     <>
       <div className={styles.header}>
+        {titleIcon && <span className={styles.titleIcon} aria-hidden="true">{titleIcon}</span>}
         <Heading slot="title" level={2} className={styles.dialogTitle}>{title}</Heading>
         {headerAction}
       </div>
@@ -52,7 +57,7 @@ export function DialogFrame(props: FrameProps) {
   return (
     <ModalOverlay isOpen={isOpen} onOpenChange={onOpenChange} isDismissable={closeOnOutsideClick && !closeDisabled}
       isKeyboardDismissDisabled={closeDisabled} className={backdropClass}>
-      <Modal ref={narrow ? revealFocusedField : undefined} className={(sheet ? sheetClass : modalClass) + pinned}>
+      <Modal ref={narrow ? revealFocusedField : undefined} className={(sheet ? sheetClass : modalClass) + pinned + (sheet && tinted ? ` ${styles.tinted}` : '')}>
         <AriaDialog className={`${styles.content} ${styles.typography}`}>{({ close }) => body(close)}</AriaDialog>
       </Modal>
     </ModalOverlay>

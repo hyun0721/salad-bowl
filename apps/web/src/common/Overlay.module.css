@@ -26,6 +26,10 @@
 .content { display: flex; flex-direction: column; gap: var(--space-6); padding: var(--space-6); outline: none; }
 .dialogTitle { margin: 0; font-size: var(--text-title); line-height: 1.5; min-width: 0; overflow-wrap: anywhere; }
 .header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+/* 제목이 길어 줄바꿈해도 아이콘과 버튼은 줄이지 않는다. */
+.titleIcon { flex: none; display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; margin-right: calc(var(--space-5) - var(--space-3)); border-radius: var(--radius-md); background: var(--brand-tint); color: var(--brand); }
+.titleIcon + .dialogTitle { flex: 1; min-width: 0; }
+.titleIcon ~ :last-child:not(.dialogTitle) { flex: none; }
 .sheetBackdrop { position: fixed; inset: 0 0 auto; height: var(--visual-viewport-height); z-index: 20; display: flex; align-items: flex-end; background: var(--overlay); }
 /* 배경이 키보드 위에서 끝나므로 그 아래(틈, 반투명 키보드 뒤)로 뒤 페이지가 비치지 않게 채운다. */
 .sheetBackdrop::after { content: ''; position: absolute; top: 100%; left: 0; right: 0; height: 100vh; background: var(--surface-000); }
@@ -60,3 +64,5 @@
 /* 하단 창은 스크롤 영역을 창 가장자리까지 넓혀, 목록의 선택 배경이 여백 쪽으로 나가도 잘리지 않는다. */
 :is(.sheet, .modalSheet) .scrollBody { margin-inline: calc(-1 * var(--sheet-inline)); padding-inline: var(--sheet-inline); }
 .footer { flex: none; border-top: 1px solid var(--line); padding-top: var(--space-4); }
+/* 하단 창 바탕을 페이지 색으로 깐다. .modalSheet 뒤에 있어야 이긴다. */
+.tinted { background: var(--surface-100); }
