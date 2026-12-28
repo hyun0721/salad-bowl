@@ -1,3 +1,4 @@
+import Icon from '../common/Icon'
 import styles from './CoverageCalendar.module.css'
 import type { CoverageMonth } from './coverageApi'
 
@@ -5,11 +6,13 @@ type Props = {
   year: number
   today: Date
   coverage: CoverageMonth[]
+  /** 방금 업로드로 새로 등록된 달을 가리는 기준: 업로드 전에 등록돼 있던 달. 없으면 채우는 움직임도 없다. */
+  registeredBefore?: ReadonlySet<string>
   onPickMissing: (month: string) => void
   onPickRegistered: (entry: CoverageMonth) => void
 }
 
-export default function CoverageCalendar({ year, today, coverage, onPickMissing, onPickRegistered }: Props) {
+export default function CoverageCalendar({ year, today, coverage, registeredBefore, onPickMissing, onPickRegistered }: Props) {
   const entries = new Map(coverage.map((c) => [c.month, c]))
   const thisYear = today.getFullYear()
   const thisMonth = today.getMonth() + 1
@@ -24,15 +27,13 @@ export default function CoverageCalendar({ year, today, coverage, onPickMissing,
         return (
           <li key={month}>
             {entry !== undefined ? (
-              <button type="button" className={`${styles.cell} ${styles.registered}`}
-                aria-label={`${year}년 ${label} 등록됨 ${entry.importedCount}건, 데이터 관리`}
+              <button type="button" className={`${styles.cell} ${styles.registered} ${registeredBefore && !registeredBefore.has(month) ? styles.filled : ''}`}
+                aria-label={`${year}년 ${label} 등록됨 ${entry.importedCount.toLocaleString('ko-KR')}건, 데이터 관리`}
                 onClick={() => onPickRegistered(entry)}>
                 <span className={styles.month}>{label}</span>
                 <span className={styles.state}>
-                  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-                    <path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                  등록됨 · {entry.importedCount}건
+                  <span className={styles.check}><Icon name="check" size={16} /></span>
+                  <span>{entry.importedCount.toLocaleString('ko-KR')}건</span>
                 </span>
               </button>
             ) : future ? (
@@ -42,10 +43,10 @@ export default function CoverageCalendar({ year, today, coverage, onPickMissing,
               </div>
             ) : (
               <button type="button" className={`${styles.cell} ${styles.missing}`}
-                aria-label={`${year}년 ${label} 미등록, 업로드하기`}
+                aria-label={`${year}년 ${label} 미등록, 올리기`}
                 onClick={() => onPickMissing(month)}>
                 <span className={styles.month}>{label}</span>
-                <span className={styles.state}>미등록<span className={styles.uploadHint}> · 업로드하기</span></span>
+                <span className={styles.state}>올리기</span>
               </button>
             )}
           </li>

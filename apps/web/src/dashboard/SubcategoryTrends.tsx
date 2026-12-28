@@ -2,12 +2,11 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { shiftMonth } from '../common/format'
-import { AmountText, spokenAmount, useAmountFormatter } from '../common/AmountMask'
-import DonutChart, { sliceStyle } from '../common/DonutChart'
 import { NARROW, useMediaQuery } from '../common/useMediaQuery'
 import Select from '../common/Select'
 import { SkeletonRegion } from '../common/Skeleton'
 import ui from '../common/ui.module.css'
+import DonutBreakdown from './DonutBreakdown'
 import DistributionBars from './DistributionBars'
 import { dashboardApi, type MemberTotal } from './dashboardApi'
 import CategoryTrend from './CategoryTrend'
@@ -21,14 +20,12 @@ import trendStyles from './CategoryTrend.module.css'
 import Icon from '../common/Icon'
 import pageStyles from './DashboardPage.module.css'
 
-export default function SubcategoryTrends({ groupId, month, members = [] }: { groupId: number; month: string; members?: Pick<MemberTotal, 'userId' | 'nickname'>[] }) {
-  const formatWon = useAmountFormatter('EXPENSE')
+export default function SubcategoryTrends({ groupId, month, members = [], introPlayed }: { groupId: number; month: string; introPlayed: Set<string>; members?: Pick<MemberTotal, 'userId' | 'nickname'>[] }) {
   const { pathname, search, state } = useLocation()
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const compact = useMediaQuery(NARROW)
   const [view, setView] = useState('chart')
-  const [activeId, setActiveId] = useState<string | null>(null)
   const [legend, setLegend] = useState({ scope: '', expanded: false })
   const [transactionSelection, setTransactionSelection] = useState<{ month: string; major: string; minor: string } | null>(null)
   const focusSubcategories = state?.focusSubcategories === true
@@ -104,28 +101,8 @@ export default function SubcategoryTrends({ groupId, month, members = [] }: { gr
         : !major ? <p className={ui.status}>대분류 하나를 선택하면 하위 소분류를 볼 수 있어요.</p>
         : <>
           {positiveTotal === 0 && <p className={ui.status}>이 달에 비율로 표시할 지출이 없어요.</p>}
-          {view === 'chart' ? positiveTotal > 0 && <div className={breakdown.content}>
-            <DonutChart formatValue={formatWon} compact={compact} slices={slices} centerLabel="총지출" centerValue={formatWon(positiveTotal)}
-              activeId={activeId} onActiveChange={setActiveId} onSelect={showTransactions} className={breakdown.chart} />
-            <div className={breakdown.legend}>
-              <ul className={breakdown.list}>{(expanded ? slices : slices.slice(0, 6)).map((slice, index) => {
-              const swatch = sliceStyle(index)
-              return <li key={slice.id}><button type="button" className={breakdown.row}
-                aria-haspopup="dialog" aria-label={spokenAmount(`${slice.label} ${slice.detail} ${formatWon(slice.value)}`)}
-                onClick={() => showTransactions(slice.id)}
-                onPointerEnter={(e) => { if (e.pointerType === 'mouse') setActiveId(slice.id) }} onPointerLeave={() => setActiveId(null)}
-                onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) setActiveId(slice.id) }} onBlur={() => setActiveId(null)}>
-                <span aria-hidden="true" className={swatch.pattern === 'solid' ? breakdown.swatch : `${breakdown.swatch} ${breakdown[swatch.pattern]}`}
-                  style={{ '--swatch-color': `var(--chart-${swatch.slot})` } as React.CSSProperties} />
-                <span className={breakdown.name}>{slice.label}</span>
-                <span className={breakdown.amount}><AmountText>{formatWon(slice.value)}</AmountText></span>
-                <span className={breakdown.percent}>{slice.detail}</span>
-              </button></li>
-              })}</ul>
-              {slices.length > 6 && <button type="button" className={ui.button} aria-expanded={expanded}
-                onClick={() => setLegend({ scope, expanded: !expanded })}>{expanded ? '접기' : `나머지 ${slices.length - 6}개 더 보기`}</button>}
-            </div>
-          </div> : view === 'list' && <DistributionBars positiveTotal={positiveTotal} members={members} onSelect={showTransactions}
+          {view === 'chart' ? positiveTotal > 0 && <DonutBreakdown slices={slices} total={positiveTotal} onSelect={showTransactions}
+            expanded={expanded} onExpandedChange={(next) => setLegend({ scope, expanded: next })} introPlayed={introPlayed} introId="minor" /> : view === 'list' && <DistributionBars positiveTotal={positiveTotal} members={members} onSelect={showTransactions}
             rows={minors.map(({ minor, value }) => ({ id: minor, label: minor || '미분류', value,
               memberExpenses: memberData?.filter((row) => row.major === major && row.minor === minor),
             }))} />}

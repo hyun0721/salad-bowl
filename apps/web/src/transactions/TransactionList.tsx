@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Selection, SortDescriptor } from 'react-aria-components'
+import CategoryIcon from '../common/CategoryIcon'
 import Checkbox from '../common/Checkbox'
 import { useScrollActivity } from '../common/useScrollActivity'
 import scrollStyles from '../common/ScrollActivity.module.css'
@@ -74,9 +75,13 @@ export default function TransactionList({ items, showOwner, selectedId, onSelect
   const columns = useMemo(() => selecting
     ? [{ id: 'selection', label: '선택', width: '48px', render: selectionCheckbox }, ...transactionColumns(showOwner, true, onTagClick, grouped)]
     : transactionColumns(showOwner, true, onTagClick, grouped), [selecting, showOwner, onTagClick, grouped])
-  const renderCard = useCallback((tx: TransactionView) => (selecting
-    ? <div className={styles.cardSelection}>{selectionCheckbox()}<div className={styles.cardContent}><TransactionCard tx={tx} showOwner={showOwner} onTagClick={onTagClick} timeOnly={grouped} /></div></div>
-    : <TransactionCard tx={tx} showOwner={showOwner} onTagClick={onTagClick} timeOnly={grouped} />), [selecting, showOwner, onTagClick, grouped])
+  const renderCard = useCallback((tx: TransactionView) => (
+    <div className={styles.cardRow}>
+      {selecting ? <div className={styles.cardCheck}>{selectionCheckbox()}</div>
+        : <span className={styles.cardIcon}><CategoryIcon name={tx.categoryMajor} /></span>}
+      <div className={styles.cardContent}><TransactionCard tx={tx} showOwner={showOwner} onTagClick={onTagClick} timeOnly={grouped} /></div>
+    </div>
+  ), [selecting, showOwner, onTagClick, grouped])
   const visibleDays = new Map<string, TransactionView[]>()
   if (grouped && narrow) for (const tx of items.slice(0, visibleCount)) {
     const date = tx.occurredAt.slice(0, 10)
@@ -108,7 +113,7 @@ export default function TransactionList({ items, showOwner, selectedId, onSelect
 const SKELETON_ROWS = Array.from({ length: 8 }, (_, i) => i)
 
 /** 넓은 화면은 DataTable, 좁은 화면은 CardList와 같은 클래스로 그려 데이터가 와도 목록 자리가 밀리지 않는다. */
-export function TransactionListSkeleton({ showOwner }: { showOwner: boolean }) {
+export function TransactionListSkeleton({ showOwner, categoryIcons = true }: { showOwner: boolean; categoryIcons?: boolean }) {
   const narrow = useMediaQuery(NARROW)
   const columns = transactionColumns(showOwner)
   return (
@@ -117,9 +122,14 @@ export function TransactionListSkeleton({ showOwner }: { showOwner: boolean }) {
         <div className={cardStyles.list}>
           {SKELETON_ROWS.map((i) => (
             <div key={i} className={`${cardStyles.card} ${styles.skeletonCard}`}>
-              <div className={styles.cardTop}><Skeleton width={`${50 - (i % 3) * 8}%`} height={12} /><Skeleton width={72} height={12} className={styles.skeletonInset} /></div>
-              <div className={styles.cardBody}><Skeleton width="40%" height={12} /><Skeleton width={64} height={12} className={`${styles.when} ${styles.skeletonInset}`} /></div>
-              <div className={styles.cardThird} />
+              <div className={styles.cardRow}>
+                {categoryIcons && <Skeleton width={38} height={38} radius={12} />}
+                <div className={styles.cardContent}>
+                  <div className={styles.cardTop}><Skeleton width={`${50 - (i % 3) * 8}%`} height={12} /><Skeleton width={72} height={12} className={styles.skeletonInset} /></div>
+                  <div className={styles.cardBody}><Skeleton width="40%" height={12} /><Skeleton width={64} height={12} className={`${styles.when} ${styles.skeletonInset}`} /></div>
+                  <div className={styles.cardThird} />
+                </div>
+              </div>
             </div>
           ))}
         </div>

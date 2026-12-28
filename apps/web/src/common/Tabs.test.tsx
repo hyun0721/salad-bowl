@@ -28,6 +28,8 @@ describe('Tabs', () => {
     const signupTab = screen.getByRole('tab', { name: '회원가입' })
     expect(signupTab).toHaveAttribute('aria-selected', 'true')
     expect(signupTab).toHaveFocus()
+    expect(signupTab.querySelector('[data-indicator]')).not.toBeNull()
+    expect(loginTab.querySelector('[data-indicator]')).toBeNull()
     expect(loginTab).toHaveAttribute('tabindex', '-1')
     expect(screen.getByRole('tabpanel', { name: '회원가입' })).toHaveTextContent('signup 패널')
   })

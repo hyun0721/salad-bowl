@@ -32,7 +32,7 @@ describe('HomePage', () => {
     expect(within(summary).getByRole('status').querySelectorAll('[class*="total"]')).toHaveLength(3)
     expect(within(coverage).getByRole('status').querySelectorAll('li')).toHaveLength(12)
     await within(summary).findByRole('button', { name: '수입 ₩ 0' })
-    await within(coverage).findByRole('button', { name: '2026년 9월 미등록, 업로드하기' })
+    await within(coverage).findByRole('button', { name: '2026년 9월 미등록, 올리기' })
   })
 
   it('puts the last month summary above the monthly coverage and drops the old cards', async () => {
@@ -42,7 +42,7 @@ describe('HomePage', () => {
 
     const coverage = await screen.findByRole('region', { name: '월별 등록 현황' })
     expect(await within(coverage).findByRole('button', { name: '2026년 9월 등록됨 168건, 데이터 관리' })).toBeInTheDocument()
-    expect(within(coverage).getByRole('button', { name: '2026년 8월 미등록, 업로드하기' })).toBeInTheDocument()
+    expect(within(coverage).getByRole('button', { name: '2026년 8월 미등록, 올리기' })).toBeInTheDocument()
     expect(within(coverage).getByRole('button', { name: '업로드 이력' })).toBeInTheDocument()
     // 좁은 화면은 문서 순서대로 쌓인다: 지난달 요약이 위, 월별 등록 현황이 아래.
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent))

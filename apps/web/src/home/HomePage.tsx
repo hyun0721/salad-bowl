@@ -36,14 +36,14 @@ export default function HomePage({ today: todayProp }: Props) {
       <div className={styles.twoColumns}>
         <section aria-labelledby="summary-title" className={`${ui.card} ${styles.summary}`}>
           <h2 id="summary-title">지난달 내 요약 ({formatMonthLabel(month)})</h2>
-          {mine.isPending && <SkeletonRegion><TotalsCardsSkeleton /></SkeletonRegion>}
+          {mine.isPending && <SkeletonRegion><TotalsCardsSkeleton embedded /></SkeletonRegion>}
           {mine.isError && (
             <div className={ui.row}>
               <p role="alert" className={ui.alert}>지난달 거래를 불러오지 못했어요.</p>
               <button type="button" className={ui.button} aria-label="요약 다시 시도" onClick={() => void mine.refetch()}><Icon name="refresh-cw" size={18} />다시 시도</button>
             </div>
           )}
-          {totals && <TotalsCards income={totals.income} expense={totals.expense} onSelect={() => navigate('/transactions')} />}
+          {totals && <TotalsCards embedded income={totals.income} expense={totals.expense} onSelect={() => navigate('/transactions')} />}
         </section>
 
         <div className={styles.coverage}>

@@ -41,12 +41,16 @@ describe('BottomTabBar', () => {
       .filter((link) => link.querySelector('[data-indicator]'))
       .map((link) => link.textContent)
     expect(indicatorOwners()).toEqual(['홈'])
+    const homePath = within(nav).getByRole('link', { name: '홈' }).querySelector('path')?.getAttribute('d')
+    const groupPath = within(nav).getByRole('link', { name: '그룹' }).querySelector('path')?.getAttribute('d')
 
     await user.click(within(nav).getByRole('link', { name: '그룹' }))
 
     expect(within(nav).getByRole('link', { name: '그룹' })).toHaveAttribute('aria-current', 'page')
     expect(within(nav).getByRole('link', { name: '홈' })).not.toHaveAttribute('aria-current')
     expect(indicatorOwners()).toEqual(['그룹'])
+    expect(within(nav).getByRole('link', { name: '홈' }).querySelector('path')?.getAttribute('d')).not.toBe(homePath)
+    expect(within(nav).getByRole('link', { name: '그룹' }).querySelector('path')?.getAttribute('d')).not.toBe(groupPath)
   })
 
   it('keeps home current only on the home path', () => {

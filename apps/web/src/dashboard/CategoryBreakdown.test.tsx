@@ -26,7 +26,7 @@ const summary: MonthlySummary = {
 
 describe('CategoryBreakdown', () => {
   it('shows positive expenses and their accessible percentages with a hidden chart', async () => {
-    renderPage(<CategoryBreakdown groupId={10} month="2026-10" summary={summary} />)
+    renderPage(<CategoryBreakdown introPlayed={new Set()} groupId={10} month="2026-10" summary={summary} />)
     const region = await screen.findByRole('region', { name: '대분류 분포' })
     expect(within(region).getByRole('button', { name: '식비 80% ₩ 200,000' })).toBeInTheDocument()
     expect(within(region).getByRole('button', { name: '기타 1% 미만 ₩ 1' })).toBeInTheDocument()
@@ -34,11 +34,11 @@ describe('CategoryBreakdown', () => {
     expect(within(region).queryByText('취소')).not.toBeInTheDocument()
     expect(region.querySelector('div[aria-hidden="true"]')).toBeInTheDocument()
     expect(within(region).getByRole('list')).toBeInTheDocument()
-    expect(region.querySelector('[aria-hidden="true"][style*="--swatch-color"]')).not.toHaveClass('undefined')
+    expect(region.querySelector('button[style*="--swatch-color"] [style*="width"]')).not.toHaveClass('undefined')
   })
 
   it('shows the empty state when no category has a positive expense', async () => {
-    renderPage(<CategoryBreakdown groupId={10} month="2026-10" summary={{ ...summary, byCategory: [{ category: '환불', expense: -1 }] }} />)
+    renderPage(<CategoryBreakdown introPlayed={new Set()} groupId={10} month="2026-10" summary={{ ...summary, byCategory: [{ category: '환불', expense: -1 }] }} />)
     expect(await screen.findByText('지출이 없어요.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /환불/ })).not.toBeInTheDocument()
   })
@@ -49,7 +49,7 @@ describe('CategoryBreakdown', () => {
       requests.push(new URL(request.url).search)
       return HttpResponse.json([])
     }))
-    const { user } = renderPage(<CategoryBreakdown groupId={10} month="2026-10" summary={summary} />)
+    const { user } = renderPage(<CategoryBreakdown introPlayed={new Set()} groupId={10} month="2026-10" summary={summary} />)
     await user.click(await screen.findByRole('button', { name: '식비 80% ₩ 200,000' }))
     expect(await screen.findByRole('dialog', { name: '식비' })).toBeInTheDocument()
     expect(new URLSearchParams(requests[0]).get('month')).toBe('2026-10')
@@ -57,7 +57,7 @@ describe('CategoryBreakdown', () => {
   })
 
   it('highlights the matching chart slice on row hover', async () => {
-    const { user } = renderPage(<CategoryBreakdown groupId={10} month="2026-10" summary={summary} />)
+    const { user } = renderPage(<CategoryBreakdown introPlayed={new Set()} groupId={10} month="2026-10" summary={summary} />)
     const row = await screen.findByRole('button', { name: '식비 80% ₩ 200,000' })
     // 첫 setOption 효과는 버튼이 보인 뒤에 실행될 수 있다(느린 CI). 끝난 뒤에 기록을 지운다.
     await waitFor(() => expect(chart.setOption).toHaveBeenCalled())
@@ -80,7 +80,7 @@ describe('CategoryBreakdown', () => {
   })
 
   it('does not highlight on touch or on focus that is not keyboard focus', async () => {
-    renderPage(<CategoryBreakdown groupId={10} month="2026-10" summary={summary} />)
+    renderPage(<CategoryBreakdown introPlayed={new Set()} groupId={10} month="2026-10" summary={summary} />)
     const row = await screen.findByRole('button', { name: '식비 80% ₩ 200,000' })
     await waitFor(() => expect(chart.setOption).toHaveBeenCalled())
     chart.dispatchAction.mockClear()
@@ -95,9 +95,9 @@ describe('CategoryBreakdown', () => {
 
 it('uses compact chart height and keeps the full accessible name on narrow screens', async () => {
   mockViewport(true)
-  renderPage(<CategoryBreakdown groupId={10} month="2026-10" summary={{ ...summary, byCategory: [{ category: '아주긴카테고리', expense: 1 }] }} />)
+  renderPage(<CategoryBreakdown introPlayed={new Set()} groupId={10} month="2026-10" summary={{ ...summary, byCategory: [{ category: '아주긴카테고리', expense: 1 }] }} />)
   const region = await screen.findByRole('region', { name: '대분류 분포' })
-  expect(region.querySelector('div[aria-hidden="true"]')).toHaveStyle({ height: '200px' })
+  expect(region.querySelector('div[aria-hidden="true"]')).toHaveStyle({ height: '150px' })
   expect(within(region).getByRole('button', { name: '아주긴카테고리 100% ₩ 1' })).toBeInTheDocument()
 })
 
@@ -106,7 +106,7 @@ it('shows six largest categories first and expands the rest on narrow screens', 
   const byCategory = [60, 10, 5, 4, 3, 3, 2, 2, 2, 2, 1, 1].map((expense, index) => ({
     category: `긴 카테고리 이름 ${index + 1}`, expense: expense * 10000,
   }))
-  const { user } = renderPage(<CategoryBreakdown groupId={10} month="2026-10" summary={{ ...summary, byCategory }} />)
+  const { user } = renderPage(<CategoryBreakdown introPlayed={new Set()} groupId={10} month="2026-10" summary={{ ...summary, byCategory }} />)
   const region = await screen.findByRole('region', { name: '대분류 분포' })
   const more = within(region).getByRole('button', { name: '나머지 6개 더 보기' })
   expect(more).toHaveAttribute('aria-expanded', 'false')
@@ -130,7 +130,7 @@ it('shows six largest categories first and expands the rest on narrow screens', 
   expect(within(region).getByRole('button', { name: /긴 카테고리 이름 12.*₩ 10,000/ })).toBeInTheDocument()
   await user.click(within(region).getByRole('button', { name: '접기' }))
   expect(within(region).getAllByRole('listitem')).toHaveLength(6)
-  expect(region.querySelector('div[aria-hidden="true"]')).toHaveStyle({ height: '272px' })
+  expect(region.querySelector('div[aria-hidden="true"]')).toHaveStyle({ height: '150px' })
 })
 
 it('folds the major legend again when the month changes', async () => {
@@ -138,7 +138,7 @@ it('folds the major legend again when the month changes', async () => {
   function MonthSwitch() {
     const [month, setMonth] = useState('2026-10')
     return <><button onClick={() => setMonth('2026-09')}>월 변경</button>
-      <CategoryBreakdown groupId={10} month={month} summary={{ ...summary, month, byCategory }} /></>
+      <CategoryBreakdown introPlayed={new Set()} groupId={10} month={month} summary={{ ...summary, month, byCategory }} /></>
   }
   const { user } = renderPage(<MonthSwitch />)
   const region = await screen.findByRole('region', { name: '대분류 분포' })
@@ -151,7 +151,7 @@ it('folds the major legend again when the month changes', async () => {
 
 it('shows no expand button for six categories', async () => {
   const byCategory = Array.from({ length: 6 }, (_, index) => ({ category: `분류 ${index + 1}`, expense: 6 - index }))
-  renderPage(<CategoryBreakdown groupId={10} month="2026-10" summary={{ ...summary, byCategory }} />)
+  renderPage(<CategoryBreakdown introPlayed={new Set()} groupId={10} month="2026-10" summary={{ ...summary, byCategory }} />)
   const region = await screen.findByRole('region', { name: '대분류 분포' })
   expect(within(region).getAllByRole('listitem')).toHaveLength(6)
   expect(within(region).queryByRole('button', { name: /더 보기|접기/ })).not.toBeInTheDocument()
@@ -165,7 +165,7 @@ it('switches to member bars, sums minors, and opens category transactions', asyn
     }),
     http.get('*/api/groups/10/summary/transactions', () => HttpResponse.json([])),
   )
-  const { user, client } = renderPage(<CategoryBreakdown groupId={10} month="2026-10" summary={{ ...summary, byMember: [{ userId: 1, nickname: '하나', income: 0, expense: 200000 }] }} />)
+  const { user, client } = renderPage(<CategoryBreakdown introPlayed={new Set()} groupId={10} month="2026-10" summary={{ ...summary, byMember: [{ userId: 1, nickname: '하나', income: 0, expense: 200000 }] }} />)
   const listToggle = await screen.findByRole('radio', { name: '목록으로 보기' })
   expect(client.getQueryState(['summary', 10, '2026-10', 'members'])?.fetchStatus).toBe('idle')
   expect(client.getQueryData(['summary', 10, '2026-10', 'members'])).toBeUndefined()
@@ -184,7 +184,7 @@ it('keeps list bars usable while member data loads and after it fails', async ()
     await pending
     return HttpResponse.json({}, { status: 503 })
   }))
-  const { user, client: queryClient } = renderPage(<CategoryBreakdown groupId={10} month="2026-10" summary={{ ...summary, byMember: [{ userId: 1, nickname: '하나', income: 0, expense: 200000 }] }} />)
+  const { user, client: queryClient } = renderPage(<CategoryBreakdown introPlayed={new Set()} groupId={10} month="2026-10" summary={{ ...summary, byMember: [{ userId: 1, nickname: '하나', income: 0, expense: 200000 }] }} />)
   await user.click(await screen.findByRole('radio', { name: '목록으로 보기' }))
   try {
     expect(screen.getByRole('img', { name: '식비 80.0%' }).firstElementChild).toHaveStyle({ background: 'var(--brand)' })

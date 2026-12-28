@@ -26,7 +26,7 @@ describe('SubcategoryTrends', () => {
       month: '2026-10', major, minor: `${major} ${index + 1}`, expense: 7 - index,
     })))
     server.use(http.get('*/api/groups/10/summary/subcategories', () => HttpResponse.json(rows)))
-    const { user } = renderPage(<SubcategoryTrends groupId={10} month="2026-10" />, { path: '/dashboard/minor?major=식비' })
+    const { user } = renderPage(<SubcategoryTrends introPlayed={new Set()} groupId={10} month="2026-10" />, { path: '/dashboard/minor?major=식비' })
     const share = await screen.findByRole('region', { name: '소분류 분포' })
     const more = await within(share).findByRole('button', { name: '나머지 1개 더 보기' })
     expect(more).toHaveAttribute('aria-expanded', 'false')
@@ -54,7 +54,7 @@ describe('SubcategoryTrends', () => {
       const type = useNavigationType()
       return <output aria-label="주소">{location.search} {type}</output>
     }
-    const { user } = renderPage(<><SubcategoryTrends groupId={10} month="2026-10" /><Address /></>, { path: '/dashboard/minor?month=2026-10&other=keep' })
+    const { user } = renderPage(<><SubcategoryTrends introPlayed={new Set()} groupId={10} month="2026-10" /><Address /></>, { path: '/dashboard/minor?month=2026-10&other=keep' })
     const share = await screen.findByRole('region', { name: '소분류 분포' })
     const trend = screen.getByRole('region', { name: '소분류 추이' })
     expect(share).toHaveAttribute('id', 'dashboard-share')
@@ -99,7 +99,7 @@ describe('SubcategoryTrends', () => {
       }
       return HttpResponse.json([{ month: '2026-10', major: '식비', minor: '외식', expense: 1000 }])
     }))
-    const { user } = renderPage(<SubcategoryTrends groupId={10} month="2026-10" />, { path: '/dashboard/minor?major=식비' })
+    const { user } = renderPage(<SubcategoryTrends introPlayed={new Set()} groupId={10} month="2026-10" />, { path: '/dashboard/minor?major=식비' })
     const trend = await screen.findByRole('region', { name: '소분류 추이' })
     await within(trend).findByRole('button', { name: '외식' })
     if (view === 'table') await user.click(within(trend).getByRole('radio', { name: '표로 보기' }))
@@ -119,7 +119,7 @@ describe('SubcategoryTrends', () => {
       requests.push(request.url)
       return HttpResponse.json([{ month: '2026-10', major: '식비', minor: '외식', expense: 1000 }])
     }))
-    renderPage(<SubcategoryTrends groupId={10} month="2026-10" />, { path: '/dashboard/minor?major=unknown' })
+    renderPage(<SubcategoryTrends introPlayed={new Set()} groupId={10} month="2026-10" />, { path: '/dashboard/minor?major=unknown' })
     const share = await screen.findByRole('region', { name: '소분류 분포' })
     expect(await within(share).findByText('대분류 하나를 선택하면 하위 소분류를 볼 수 있어요.')).toBeInTheDocument()
     expect(requests).toHaveLength(1)
@@ -148,7 +148,7 @@ describe('SubcategoryTrends', () => {
         }])
       }),
     )
-    const { user } = renderPage(<SubcategoryTrends groupId={10} month="2026-10" />, { path: "/dashboard/minor?month=2026-10&major=식비" })
+    const { user } = renderPage(<SubcategoryTrends introPlayed={new Set()} groupId={10} month="2026-10" />, { path: "/dashboard/minor?month=2026-10&major=식비" })
     const share = await screen.findByRole('region', { name: '소분류 분포' })
     await within(share).findByRole('button', { name: /^외식 / })
     if (view === 'list') await user.click(within(share).getByRole('radio', { name: '목록으로 보기' }))
@@ -193,7 +193,7 @@ describe('SubcategoryTrends', () => {
       await pending
       return HttpResponse.json([{ month: '2026-10', major: '식비', minor: '외식', expense: 1000 }])
     }))
-    const { user } = renderPage(<SubcategoryTrends groupId={10} month="2026-10" />, { path: "/dashboard/minor?major=식비" })
+    const { user } = renderPage(<SubcategoryTrends introPlayed={new Set()} groupId={10} month="2026-10" />, { path: "/dashboard/minor?major=식비" })
     expect(await screen.findByText('대분류 목록을 불러오는 중이에요.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /대분류/ })).not.toBeInTheDocument()
     expect(screen.queryByText('최근 6개월에 공개된 지출이 없어요.')).not.toBeInTheDocument()
@@ -212,7 +212,7 @@ describe('SubcategoryTrends', () => {
     server.use(http.get('*/api/groups/10/summary/subcategories', () => fail
       ? HttpResponse.json({ code: status === 404 ? 'NOT_FOUND' : 'SERVER_UNAVAILABLE' }, { status })
       : HttpResponse.json([{ month: '2026-10', major: '식비', minor: '외식', expense: 1000 }])))
-    const { user } = renderPage(<SubcategoryTrends groupId={10} month="2026-10" />, { path: "/dashboard/minor?major=식비" })
+    const { user } = renderPage(<SubcategoryTrends introPlayed={new Set()} groupId={10} month="2026-10" />, { path: "/dashboard/minor?major=식비" })
     expect(await screen.findByRole('alert')).toHaveTextContent('대분류 목록을 불러오지 못했어요.')
     expect(screen.queryByRole('button', { name: /대분류/ })).not.toBeInTheDocument()
     expect(screen.queryByText('최근 6개월에 공개된 지출이 없어요.')).not.toBeInTheDocument()
@@ -228,7 +228,7 @@ describe('SubcategoryTrends', () => {
 
   it('distinguishes an empty successful response from a failed or pending list', async () => {
     server.use(http.get('*/api/groups/10/summary/subcategories', () => HttpResponse.json([])))
-    renderPage(<SubcategoryTrends groupId={10} month="2026-10" />)
+    renderPage(<SubcategoryTrends introPlayed={new Set()} groupId={10} month="2026-10" />)
     expect(await screen.findByText('최근 6개월에 공개된 지출이 없어요.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /대분류/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -242,7 +242,7 @@ it('shows selected major member amounts in the monthly minor list', async () => 
     http.get('*/api/groups/10/summary/subcategories', () => HttpResponse.json([{ month: '2026-10', major: '식비', minor: '외식', expense: 100 }])),
     http.get('*/api/groups/10/summary/members', () => HttpResponse.json([{ major: '식비', minor: '외식', userId: 1, expense: 100 }, { major: '여가', minor: '외식', userId: 1, expense: 999 }])),
   )
-  const { user, client } = renderPage(<SubcategoryTrends groupId={10} month="2026-10" members={[{ userId: 1, nickname: '하나' }]} />, { path: '/dashboard/minor?major=식비' })
+  const { user, client } = renderPage(<SubcategoryTrends introPlayed={new Set()} groupId={10} month="2026-10" members={[{ userId: 1, nickname: '하나' }]} />, { path: '/dashboard/minor?major=식비' })
   const region = await screen.findByRole('region', { name: '소분류 분포' })
   expect(client.getQueryState(['summary', 10, '2026-10', 'members'])?.fetchStatus).toBe('idle')
   expect(client.getQueryData(['summary', 10, '2026-10', 'members'])).toBeUndefined()

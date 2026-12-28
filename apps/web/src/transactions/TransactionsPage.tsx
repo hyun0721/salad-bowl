@@ -15,6 +15,7 @@ import { NARROW, useMediaQuery, useNarrowWhileOpen } from '../common/useMediaQue
 import MonthPicker from '../common/MonthPicker'
 import ui from '../common/ui.module.css'
 import { defaultYearMonth, formatSignedWon } from '../common/format'
+import { useMonthSlide } from '../common/useMonthSlide'
 import { usePageTitle } from '../common/usePageTitle'
 import { useGroups } from '../groups/GroupProvider'
 import { groupsApi } from '../groups/groupsApi'
@@ -168,6 +169,7 @@ export default function TransactionsPage({ today }: Props) {
   }, [shownId])
 
   const listRef = useRef<HTMLElement>(null)
+  useMonthSlide(listRef, month)
   const listHeadingRef = useRef<HTMLHeadingElement>(null)
   const wasOpen = useRef(open)
   useEffect(() => {

@@ -12,6 +12,7 @@ describe('SegmentedControl', () => {
     render(<SegmentedControl label="범위" items={items} selectedKey="mine" onSelectionChange={onChange} />)
     const group = screen.getByRole('radiogroup', { name: '범위' })
     expect(group).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: '내 거래' }).querySelector('[data-indicator]')).not.toBeNull()
     expect(screen.getByRole('radio', { name: '내 거래' })).toBeChecked()
 
     await user.click(screen.getByRole('radio', { name: '그룹 거래' }))
