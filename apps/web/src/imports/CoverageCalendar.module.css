@@ -3,9 +3,9 @@
 .month { font-weight: 700; }
 .state { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); font-size: var(--text-sub); font-variant-numeric: tabular-nums; }
 .check { display: inline-flex; }
-.registered { background: var(--brand-tint); color: var(--ink); cursor: pointer; }
+.registered { composes: press from '../common/Press.module.css'; background: var(--brand-tint); color: var(--ink); cursor: pointer; }
 .registered .state { color: var(--brand); }
-.missing { border: 1px dashed var(--pending); background: var(--pending-tint); color: var(--ink); cursor: pointer; }
+.missing { composes: press from '../common/Press.module.css'; border: 1px dashed var(--pending); background: var(--pending-tint); color: var(--ink); cursor: pointer; }
 .missing .state { color: var(--pending); }
 .future { background: var(--surface-100); color: var(--ink-muted); }
 /* 방금 등록된 달: 미등록 색 위로 등록 색이 아래에서 차오르고 체크가 나타난다. */

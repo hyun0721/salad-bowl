@@ -1,6 +1,7 @@
+/* 창을 여는 버튼은 창이 열려 있는 동안 data-pressed가 남으므로 뺀다. */
 .press { transition: transform var(--motion-press) var(--ease-out); }
-.press:is(:active, [data-pressed]):not(:disabled, [data-disabled], [aria-disabled="true"], [data-pending]) { transform: scale(.97); }
+.press:is(:active, [data-pressed]:not([aria-expanded="true"])):not(:disabled, [data-disabled], [aria-disabled="true"], [data-pending]) { transform: scale(.97); }
 @media (prefers-reduced-motion: reduce) {
   .press { transition: none; }
-  .press:is(:active, [data-pressed]):not(:disabled, [data-disabled], [aria-disabled="true"], [data-pending]) { transform: none; }
+  .press:is(:active, [data-pressed]:not([aria-expanded="true"])):not(:disabled, [data-disabled], [aria-disabled="true"], [data-pending]) { transform: none; }
 }

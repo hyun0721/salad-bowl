@@ -82,7 +82,7 @@
     --danger: #f08c78;
     --on-danger: #0f1a13;
     --overlay: rgb(0 0 0 / 0.6);
-    --status-bar: var(--surface-000);
+    --status-bar: var(--surface-100);
     --chart-1: #3987e5;
     --chart-2: #d95926;
     --chart-3: #199e70;
@@ -109,7 +109,7 @@
   --danger: #f08c78;
   --on-danger: #0f1a13;
   --overlay: rgb(0 0 0 / 0.6);
-  --status-bar: var(--surface-000);
+  --status-bar: var(--surface-100);
   --chart-1: #3987e5;
   --chart-2: #d95926;
   --chart-3: #199e70;
