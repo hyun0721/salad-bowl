@@ -44,6 +44,42 @@ describe('ManualTransactionForm', () => {
     })
   })
 
+  it('asks for the amount before the category and starts at the local time the form opened', async () => {
+    vi.useFakeTimers({ now: new Date(2026, 9, 5, 9, 7, 42), toFake: ['Date'] })
+    try {
+      const onDraftChange = vi.fn()
+      const { user } = renderPage(<ManualTransactionForm onDone={vi.fn()} onDraftChange={onDraftChange} />)
+      await waitFor(() => expect(screen.getByRole('button', { name: /대분류/ })).toBeEnabled())
+      expect(onDraftChange).toHaveBeenLastCalledWith(expect.objectContaining({ occurredAt: '2026-10-05T09:07' }))
+
+      const fields = [screen.getByRole('radiogroup', { name: '타입' }), screen.getByLabelText('금액 (원)'), screen.getByLabelText('내용'),
+        screen.getByRole('button', { name: /대분류/ }), screen.getByRole('button', { name: /소분류/ }),
+        screen.getByRole('group', { name: '일시' }), screen.getByLabelText('결제수단'), screen.getByLabelText('메모')]
+      const all = [...document.body.querySelectorAll('*')]
+      expect(fields.map((f) => all.indexOf(f))).toEqual(fields.map((f) => all.indexOf(f)).toSorted((a, b) => a - b))
+      expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual(['지출', '수입', '이체(출금)'])
+
+      // 바꾼 일시는 시간이 흐르거나 다른 칸을 고쳐도 그대로다.
+      await typeDateTime(user, '202610011200')
+      vi.setSystemTime(new Date(2026, 9, 5, 9, 30))
+      await user.click(screen.getByRole('radio', { name: '이체(출금)' }))
+      expect(onDraftChange).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'TRANSFER', occurredAt: '2026-10-01T12:00' }))
+    } finally { vi.useRealTimers() }
+  })
+
+  it('moves to the first empty field in the new order when submitted', async () => {
+    const { user } = renderPage(<ManualTransactionForm onDone={vi.fn()} />)
+    await waitFor(() => expect(screen.getByRole('button', { name: /대분류/ })).toBeEnabled())
+    await user.click(screen.getByRole('button', { name: '추가' }))
+    expect(screen.getByLabelText('금액 (원)')).toHaveFocus()
+    await user.type(screen.getByLabelText('금액 (원)'), '6500')
+    await user.click(screen.getByRole('button', { name: '추가' }))
+    expect(screen.getByLabelText('내용')).toHaveFocus()
+    await user.type(screen.getByLabelText('내용'), '점심')
+    await user.click(screen.getByRole('button', { name: '추가' }))
+    expect(screen.getByRole('button', { name: /대분류/ })).toHaveFocus()
+  })
+
   it('shows server validation errors', async () => {
     server.use(http.post('*/api/me/transactions', () =>
       HttpResponse.json({ code: 'VALIDATION_FAILED', message: 'x' }, { status: 400 })))

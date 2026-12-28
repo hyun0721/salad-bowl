@@ -1,2 +1,3 @@
 .group { --segment-selected-background: transparent; --segment-selected-shadow: none; composes: track from './Segmented.module.css'; }
 .button { composes: segment from './Segmented.module.css'; }
+.fullWidth > .button { flex: 1; }
