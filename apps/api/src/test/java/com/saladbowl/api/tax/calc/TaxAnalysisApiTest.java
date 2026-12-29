@@ -122,6 +122,24 @@ class TaxAnalysisApiTest extends IntegrationTest {
     }
 
     @Test
+    void year2027CountsTransitByItsPaymentMethod() throws Exception {
+        TestTaxLaws.createApplied(mvc, admin, 2027);
+        createYear(mvc, owner, 2027);
+        // 예시 1과 같은 금액. 신용 대중교통 50만은 신용카드 15%로 계산한다.
+        addCard(mvc, owner, 2027, cardBody("가나카드", "2027-06-30", null,
+                12_000_000L, 1_000_000L, 500_000L, 500_000L, 2_000_000L, 0L, 0L, 0L));
+        putCash(mvc, owner, 2027, cashBody("2027-06-30", null, 1_000_000L, 0L, 0L, 0L)).andExpect(status().isOk());
+
+        analysis(owner, 2027).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("READY"))
+                .andExpect(jsonPath("$.lawRates.rateTransitPct").value(nullValue()))
+                .andExpect(jsonPath("$.deduction.transitByMethod").value(true))
+                .andExpect(jsonPath("$.deduction.cultureByMethod").value(false))
+                .andExpect(jsonPath("$.deduction.transit").value(0))
+                .andExpect(jsonPath("$.deduction.amount").value(1_825_000));
+    }
+
+    @Test
     void statusGoesFromNoInputToIncompleteToLawPendingToReady() throws Exception {
         // 적용 버전이 없는 연도의 기록(AC-20)
         createYear(mvc, owner, 2026);
