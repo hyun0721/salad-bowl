@@ -1,7 +1,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #root { height: 100%; }
 html { background: var(--surface-100); }
-/* iOS 홈 화면 앱은 문서가 화면보다 짧으면 뷰포트를 상태바 높이만큼 짧게 잡아 하단 메뉴가 떠 보인다(WebKit 301108).
+/* 예전 설정(black-translucent)으로 추가한 iOS 홈 화면 앱은 문서가 화면보다 짧으면 뷰포트를 상태바 높이만큼 짧게 잡아 하단 메뉴가 떠 보인다(WebKit 301108).
    문서를 화면 높이까지 늘리면 전체 높이를 쓴다. 100lvh로 막아 화면보다 길어져 스크롤되지 않게 한다. */
 @media (display-mode: standalone) {
   html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }
@@ -16,8 +16,8 @@ body {
   font-size: var(--text-body);
   line-height: var(--line-height-body);
 }
-/* 홈 화면 앱(iOS standalone)은 상태바 뒤까지 그린다(black-translucent). 스크롤한 내용이 상태바 뒤로 비치지 않게
-   맨 위에 헤더와 같은 색의 띠를 고정한다. 상태바가 없는 환경에서는 높이가 0이다. */
+/* 예전 설정(black-translucent)으로 추가한 iOS 홈 화면 앱은 상태바 뒤까지 그린다. 스크롤한 내용이 상태바 뒤로
+   비치지 않게 맨 위에 헤더와 같은 색의 띠를 고정한다. 새로 추가한 앱처럼 위쪽 안전 영역이 0이면 높이도 0이다. */
 body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; z-index: 40; height: env(safe-area-inset-top, 0px); background: var(--status-bar); pointer-events: none; }
 h1 { margin: 0; font-size: var(--text-page-title); line-height: 26px; font-weight: 700; }
 h2 { margin: 0; font-size: var(--text-title); line-height: 20px; font-weight: 700; }
@@ -43,7 +43,8 @@ h1[tabindex="-1"]:focus { outline: none; }
 .pwa-status-bar-surface { display: none; }
 @media (display-mode: standalone) {
   @supports (-webkit-touch-callout: none) and ((background-clip: text) or (-webkit-background-clip: text)) {
-    /* shortcut: iOS PWA 상단 흐림의 비공식 우회, WebKit 변경 시 실기기로 재검증한다. 11px는 배경 판정의 10px 기준을 넘긴다. */
+    /* shortcut: iOS PWA 상단 흐림의 비공식 우회, WebKit 변경 시 실기기로 재검증한다. 11px는 배경 판정의 10px 기준을 넘긴다.
+       iOS는 맨 위 가운데의 고정 요소를 보므로 다른 고정 요소보다 위(z-index)에 있어야 한다. 예전 설정으로 추가한 앱에서는 무시된다. */
     .pwa-status-bar-surface {
       display: block;
       position: fixed;
