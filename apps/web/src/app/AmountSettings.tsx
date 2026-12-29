@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button, DialogTrigger } from 'react-aria-components'
 import { useAmountMask } from '../common/AmountMask'
 import BottomSheet from '../common/BottomSheet'
@@ -13,10 +13,14 @@ import { refreshApp } from './refreshApp'
 
 function AppRefresh() {
   const [status, setStatus] = useState<'idle' | 'pending' | 'failed'>('idle')
+  const request = useRef<AbortController>(undefined)
+  // 창을 닫은 뒤 늦게 새로고침되어 작성 중인 입력을 잃지 않게 한다.
+  useEffect(() => () => request.current?.abort(), [])
   const refresh = () => {
     setStatus('pending')
+    request.current = new AbortController()
     // 성공하면 화면이 새로 열리므로 '받는 중'을 되돌리지 않는다.
-    refreshApp().catch(() => setStatus('failed'))
+    refreshApp(request.current.signal).catch(() => setStatus('failed'))
   }
   return <>
     <div className={`${styles.settingsRow} ${styles.appRefresh}`}>
@@ -24,7 +28,7 @@ function AppRefresh() {
         <div>앱 새로고침</div>
         <p className={ui.muted}>화면이 이상하면 최신 버전을 다시 받아요</p>
       </div>
-      <Button className={ui.button} isDisabled={status === 'pending'} onPress={refresh}><Icon name="refresh-cw" size={18} />{status === 'pending' ? '받는 중' : '새로고침'}</Button>
+      <Button className={ui.button} isPending={status === 'pending'} onPress={refresh}><Icon name="refresh-cw" size={18} />{status === 'pending' ? '받는 중' : '새로고침'}</Button>
     </div>
     {status === 'failed' && <p role="alert" className={ui.alert}>서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.</p>}
   </>

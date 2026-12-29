@@ -59,7 +59,10 @@ it('checks the server, drops the saved app files, then reloads once and keeps lo
   stubStorage()
   const { user, dialog } = await openSettings()
   await user.click(dialog.getByRole('button', { name: '새로고침' }))
-  expect(dialog.getByRole('button', { name: '받는 중' })).toBeDisabled()
+  const pending = dialog.getByRole('button', { name: '받는 중' })
+  expect(pending).toHaveAttribute('aria-disabled', 'true')
+  expect(pending).toHaveFocus()
+  await user.click(pending)
   await waitFor(() => expect(steps).toContain('reload'))
   expect(steps).toEqual(['check', 'unregister a', 'unregister b', 'delete old', 'delete new', 'reload'])
   expect(localStorage.getItem('theme')).toBe('dark')
@@ -92,6 +95,38 @@ it('reloads without service worker and cache support', async () => {
   await user.click(dialog.getByRole('button', { name: '새로고침' }))
   await waitFor(() => expect(steps).toEqual(['check', 'reload']))
 })
+
+it('asks the server directly instead of a stored copy', async () => {
+  const request = vi.spyOn(globalThis, 'fetch')
+  serveSw(script)
+  const { user, dialog } = await openSettings()
+  await user.click(dialog.getByRole('button', { name: '새로고침' }))
+  await waitFor(() => expect(steps).toEqual(['check', 'reload']))
+  expect(request).toHaveBeenCalledWith(expect.stringMatching(/^\/sw\.js\?check=\d+$/), expect.objectContaining({ cache: 'no-store', signal: expect.any(AbortSignal) }))
+})
+
+it('does nothing when settings is closed before the server answers', async () => {
+  let answer = () => {}
+  serveSw(() => new Promise((resolve) => { answer = () => resolve(script()) }))
+  stubStorage()
+  const { user, dialog } = await openSettings()
+  await user.click(dialog.getByRole('button', { name: '새로고침' }))
+  await waitFor(() => expect(steps).toEqual(['check']))
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  answer()
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  expect(steps).toEqual(['check'])
+})
+
+it('reloads even when the browser never finishes cleaning up', async () => {
+  serveSw(script)
+  stubStorage({ unregister: () => new Promise<boolean>(() => {}) })
+  const { user, dialog } = await openSettings()
+  await user.click(dialog.getByRole('button', { name: '새로고침' }))
+  await waitFor(() => expect(steps).toContain('reload'), { timeout: 7_000 })
+  expect(steps).toEqual(['check', 'unregister a', 'unregister b', 'reload'])
+}, 10_000)
 
 it('still reloads when cleaning up fails partway', async () => {
   serveSw(script)
