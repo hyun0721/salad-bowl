@@ -17,7 +17,7 @@
   --amount-income: light-dark(#b42318, #fda4af);
   --amount-expense: light-dark(#1d4ed8, #93c5fd);
   --overlay: rgb(20 24 21 / 0.45);
-  --status-bar: var(--brand);
+  --status-bar: var(--surface-header);
 
   /* 차트 범주색(dataviz 기본 8색, 카드 배경 대비 검증됨). 의미가 다른 --brand와 섞지 않는다. */
   --chart-1: #2a78d6;
@@ -83,7 +83,6 @@
     --danger: #f08c78;
     --on-danger: #0f1a13;
     --overlay: rgb(0 0 0 / 0.6);
-    --status-bar: var(--surface-header);
     --chart-1: #3987e5;
     --chart-2: #d95926;
     --chart-3: #199e70;
@@ -110,7 +109,6 @@
   --danger: #f08c78;
   --on-danger: #0f1a13;
   --overlay: rgb(0 0 0 / 0.6);
-  --status-bar: var(--surface-header);
   --chart-1: #3987e5;
   --chart-2: #d95926;
   --chart-3: #199e70;

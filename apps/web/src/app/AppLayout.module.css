@@ -12,7 +12,7 @@
 /* 달을 옮길 때 본문이 옆에서 들어와도 가로 스크롤이 생기지 않게 한다. */
 .content { overflow-x: clip; padding: var(--space-5) max(var(--space-5), env(safe-area-inset-right, 0px)) var(--space-6) max(var(--space-5), env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: var(--space-3); }
 @media (max-width: 820px) {
-  .header { border: 0; flex-wrap: nowrap; padding-top: calc(var(--space-3) + env(safe-area-inset-top, 0px)); padding-bottom: var(--space-3); }
+  .header { border: 0; flex-wrap: nowrap; padding-top: var(--space-3); padding-bottom: var(--space-3); }
   .header, .content { padding-left: max(var(--space-4), env(safe-area-inset-left, 0px)); padding-right: max(var(--space-4), env(safe-area-inset-right, 0px)); }
 }
 .groupState { display: flex; align-items: center; gap: var(--space-3); color: var(--ink-muted); }
@@ -29,12 +29,13 @@
 /* 넓은 화면은 창 높이에 맞추고 본문 안에서 스크롤한다. 거래 목록처럼 표가 긴 화면이 남은 높이를 채울 수 있다. */
 @media (min-width: 821px) {
   /* 줄바꿈하면 줄 높이가 내용만큼 늘어나 본문이 창 높이를 넘는다. */
-  .shell { height: 100vh; height: 100dvh; flex-wrap: nowrap; }
+  /* 위쪽 안전 영역은 body가 이미 비웠으므로 그만큼 뺀다. */
+  .shell { height: calc(100vh - env(safe-area-inset-top, 0px)); height: calc(100dvh - env(safe-area-inset-top, 0px)); flex-wrap: nowrap; }
   .content { flex: 1; min-height: 0; overflow-y: auto; }
 }
 /* 페이지가 data-fit-viewport를 달면 좁은 화면에서도 창 높이에 맞추고 페이지 안에서 스크롤한다. 본문 아래는 탭 바 높이만 비운다. */
 @media (max-width: 820px) {
-  .shell:has([data-fit-viewport]) { height: 100vh; height: 100dvh; flex-wrap: nowrap; }
+  .shell:has([data-fit-viewport]) { height: calc(100vh - env(safe-area-inset-top, 0px)); height: calc(100dvh - env(safe-area-inset-top, 0px)); flex-wrap: nowrap; }
   .shell:has([data-fit-viewport]) .main { min-height: 0; }
   .content:has(> [data-fit-viewport]) { flex: 1; min-height: 0; overflow: hidden; padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }
 }

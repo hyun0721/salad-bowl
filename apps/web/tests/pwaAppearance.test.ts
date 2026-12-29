@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { globSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, it } from 'vitest'
 
@@ -23,4 +23,27 @@ it('starts at a fixed touch scale without removing safe-area support', () => {
   for (const setting of ['width=device-width', 'initial-scale=1.0', 'minimum-scale=1.0', 'maximum-scale=1.0', 'user-scalable=no', 'viewport-fit=cover']) {
     expect(viewport).toContain(setting)
   }
+})
+
+it('adds the top safe area to the document flow only once, on body', () => {
+  const owners = globSync('src/**/*.css').flatMap((path) => {
+    const css = readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    return [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)]
+      .filter(([, , body]) => /(?:padding|margin)[\w-]*:[^;]*safe-area-inset-top/.test(body))
+      .map(([, selector]) => selector.trim())
+  })
+  // .fullSheet는 화면에 고정된 창 안이라 body 여백을 받지 않는다.
+  expect(owners.sort()).toEqual(['.fullSheet', 'body'])
+})
+
+it('subtracts the body safe-area padding from viewport-height shells', () => {
+  const css = readFileSync('src/app/AppLayout.module.css', 'utf8')
+  const heights = css.match(/height: [^;]*100d?vh[^;]*;/g) ?? []
+  expect(heights).toHaveLength(4)
+  for (const height of heights) expect(height).toContain('- env(safe-area-inset-top, 0px)')
+})
+
+it('fills the screen and matches the header behind the iOS status bar', () => {
+  expect(readFileSync('src/styles/base.css', 'utf8')).toMatch(/@media \(display-mode: standalone\) \{\s*html \{ min-height: min\(100lvh, calc\(100% \+ env\(safe-area-inset-top, 0px\)\)\); \}/)
+  expect(readFileSync('src/styles/tokens.css', 'utf8').match(/--status-bar:[^;]*;/g)).toEqual(['--status-bar: var(--surface-header);'])
 })

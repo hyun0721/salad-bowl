@@ -15,7 +15,7 @@ Salad Bowl 앱 전체의 화면 정책이며, 새 화면과 수정하는 화면�
 | [초기 웹 화면 설계](superpowers/specs/2026-10-19-web-screen-design.md) | 초기 PC 설계와 아이콘·CSS Modules 선택의 이력 |
 | [React Aria 도입 설계](superpowers/specs/2026-10-22-react-aria-rollout-design.md) | 공용 입력·오버레이·접근성의 설계 이력 |
 | [화면 일관성 설계](superpowers/specs/2026-10-30-design-consistency-design.md) | 제목·추가 버튼·금액 표기의 설계 이력 |
-| [iOS PWA 외형](ios-pwa-appearance.md) | 상태 바 배경과 실기기 검증의 한계 |
+| [iOS PWA 외형](ios-pwa-appearance.md) | 상태 바 배경, 위아래 여백과 실기기 검증의 한계 |
 
 과거 설계의 당시 화면·수치가 현재 구현을 뜻하지는 않는다. 공통 UI 방향은 이 문서,
 색·크기 등의 실제 값은 `apps/web/src/styles/tokens.css`, 동작은 현재 공용 부품과
