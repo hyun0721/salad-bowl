@@ -15,12 +15,18 @@ final class TaxLawValidator {
 
     static List<FieldError> validate(TaxLawVersion v) {
         List<FieldError> errors = new ArrayList<>();
+        // 2027년 계산 규칙이 생기기 전에 만든 2027년 귀속 초안은 버전 1로 남아 있다.
+        if (v.getAlgorithmVersion() != TaxLawVersion.algorithmVersionFor(v.getTaxYear())) {
+            errors.add(new FieldError("algorithmVersion", "이 귀속연도의 계산 규칙이 바뀌었어요. 새 초안을 만드세요"));
+        }
         percent(errors, "minSpendRatePct", v.getMinSpendRatePct());
         percent(errors, "rateCreditPct", v.getRateCreditPct());
         percent(errors, "rateDebitCashPct", v.getRateDebitCashPct());
         percent(errors, "rateCulturePct", v.getRateCulturePct());
         percent(errors, "rateMarketPct", v.getRateMarketPct());
-        percent(errors, "rateTransitPct", v.getRateTransitPct());
+        if (v.getAlgorithmVersion() == 1) {
+            percent(errors, "rateTransitPct", v.getRateTransitPct());
+        }
         amount(errors, "bracketBoundary", v.getBracketBoundary());
         amount(errors, "basicLimitLow[0]", v.getBasicLimitLow0());
         amount(errors, "basicLimitLow[1]", v.getBasicLimitLow1());

@@ -17,7 +17,7 @@ class CurrentGuideTest {
     private static final long SALARY = 50_000_000L;
 
     private static TaxLawValues law(int creditPct, int debitCashPct) {
-        return new TaxLawValues(25, 70_000_000L, creditPct, debitCashPct, 30, 40, 40,
+        return new TaxLawValues(1, 25, 70_000_000L, creditPct, debitCashPct, 30, 40, 40,
                 List.of(3_000_000L, 3_500_000L, 4_000_000L), List.of(2_500_000L, 2_750_000L, 3_000_000L),
                 3_000_000L, 2_000_000L);
     }

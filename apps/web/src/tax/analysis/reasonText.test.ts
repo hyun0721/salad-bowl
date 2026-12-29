@@ -5,7 +5,7 @@ import { reasonText } from './reasonText'
 
 const { deduction, lawRates } = analysisView()
 const context = { deduction: deduction!, rates: lawRates!, won: formatWon }
-const high = { ...context, deduction: { ...deduction!, highBracket: true } }
+const high = { ...context, deduction: { ...deduction!, highBracket: true, cultureByMethod: true } }
 
 describe('reasonText', () => {
   it('writes each reason only from the response codes and numbers', () => {

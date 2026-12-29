@@ -65,8 +65,13 @@ export const LAW_FIELDS: LawField[] = [
   { field: 'memo', label: '메모', kind: 'text', get: (v) => v.memo },
 ]
 
+/** 그 버전의 계산 규칙이 쓰는 설정값인가. 규칙 2(2027년 귀속부터)에는 대중교통 구분이 없다. */
+export const usesField = (v: LawVersion, field: string) => field !== 'rateTransitPct' || v.algorithmVersion === 1
+
 /** 검증 오류의 필드 이름 → 화면 이름. */
-export const LAW_LABEL: Record<string, string> = Object.fromEntries(LAW_FIELDS.map((f) => [f.field, f.label]))
+export const LAW_LABEL: Record<string, string> = {
+  ...Object.fromEntries(LAW_FIELDS.map((f) => [f.field, f.label])), algorithmVersion: '계산 알고리즘 버전',
+}
 
 const seoulTime = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',

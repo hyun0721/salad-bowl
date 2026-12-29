@@ -3,7 +3,7 @@ import HelpButton from '../../common/HelpButton'
 import ui from '../../common/ui.module.css'
 import inputs from '../inputs/inputs.module.css'
 import type { CurrentGuide, Deduction, LawRates } from '../taxApi'
-import { extraCategories } from './format'
+import { extraCategories, generalCategories } from './format'
 import styles from './analysis.module.css'
 
 type Props = { guide: CurrentGuide; d: Deduction; rates: LawRates; onPlan?: () => void }
@@ -18,7 +18,7 @@ const ANY = '어느 결제수단이든 같아요'
 export default function CurrentGuideCard({ guide, d, rates, onPlan }: Props) {
   const won = useAmountFormatter('expense')
   const general = generalGuide(guide, d, rates, won)
-  const generalName = d.highBracket ? '일반·문화체육' : '일반'
+  const generalName = generalCategories(d)
   return (
     <section aria-labelledby="tax-guide-title" className={ui.card}>
       <div className={inputs.titleWithHelp}>
@@ -35,7 +35,7 @@ export default function CurrentGuideCard({ guide, d, rates, onPlan }: Props) {
           <HelpButton title={`${generalName} 추천`}>{general.detail}</HelpButton>
         </div>
       </div>
-      <p className={ui.muted}>{extraCategories(d.highBracket)}은 {ANY}.</p>
+      <p className={ui.muted}>{extraCategories(d)}은 {ANY}.</p>
       {!d.thresholdReached && <p className={ui.muted}>최저사용금액까지 <AmountText>{won(d.remainingToThreshold)}</AmountText> 남았어요.</p>}
       {!onPlan && <p className={ui.muted}>저장한 지출계획은 반영하지 않은 결과예요.</p>}
       {onPlan && (
@@ -72,6 +72,6 @@ function generalGuide({ code, creditRoom }: CurrentGuide, d: Deduction, rates: L
     case 'SAME_RATE':
       return { method: ANY, note: `공제율 ${rates.rateCreditPct}%`, detail: '적용 세법의 신용카드와 체크카드·현금영수증 공제율이 같아요.' }
     case 'LIMIT_REACHED':
-      return { method: ANY, note: '이 지출로는 공제액이 더 늘지 않아요', detail: `이 지출로 받을 수 있는 공제액을 이미 다 채웠어요. 추가한도는 ${extraCategories(d.highBracket)}에서 나온 공제액만큼만 인정돼요.` }
+      return { method: ANY, note: '이 지출로는 공제액이 더 늘지 않아요', detail: `이 지출로 받을 수 있는 공제액을 이미 다 채웠어요. 추가한도는 ${extraCategories(d)}에서 나온 공제액만큼만 인정돼요.` }
   }
 }

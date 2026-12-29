@@ -24,7 +24,7 @@ function Status({ analysis: a, d, rates }: { analysis: TaxAnalysisView; d: Deduc
   const won = useAmountText('expense')
   const [open, setOpen] = useState(false)
   const reached = percent(d.total, d.threshold)
-  const extraNames = extraCategories(d.highBracket)
+  const extraNames = extraCategories(d)
   return (
     <>
       <section aria-label="현재 요약" className={ui.card}>
@@ -149,9 +149,9 @@ function CalcSteps({ analysis: a, d, rates }: { analysis: TaxAnalysisView; d: De
   const parts: [string, number, number][] = [
     ['신용카드', d.credit, rates.rateCreditPct],
     ['체크카드·현금영수증', d.debitCash, rates.rateDebitCashPct],
-    ...(d.highBracket ? [] : [['문화체육', d.culture, rates.rateCulturePct] as [string, number, number]]),
+    ...(d.cultureByMethod ? [] : [['문화체육', d.culture, rates.rateCulturePct] as [string, number, number]]),
     ['전통시장', d.market, rates.rateMarketPct],
-    ['대중교통', d.transit, rates.rateTransitPct],
+    ...(rates.rateTransitPct === null ? [] : [['대중교통', d.transit, rates.rateTransitPct] as [string, number, number]]),
   ]
   return (
     <div className={styles.calc}>
@@ -165,7 +165,7 @@ function CalcSteps({ analysis: a, d, rates }: { analysis: TaxAnalysisView; d: De
               <dt className={styles.withHelp}>
                 차감액
                 <HelpButton title="차감액">
-                  {`최저사용금액만큼은 공제하지 않아요. ${['신용카드', '체크카드·현금영수증', ...(d.highBracket ? [] : ['문화체육']), '전통시장', '대중교통'].join(' → ')} 순서로 최저사용금액을 채우고, 채운 금액에 각 공제율을 곱해 빼요.`}
+                  {`최저사용금액만큼은 공제하지 않아요. ${parts.map(([label]) => label).join(' → ')} 순서로 최저사용금액을 채우고, 채운 금액에 각 공제율을 곱해 빼요.`}
                 </HelpButton>
               </dt>
               <dd>− {won(d.thresholdCut)}</dd>
@@ -177,7 +177,8 @@ function CalcSteps({ analysis: a, d, rates }: { analysis: TaxAnalysisView; d: De
           <li>
             <div className={styles.withHelp}>
               <h3>2. 공제율 적용</h3>
-              {d.highBracket && <HelpButton title="문화체육 공제율">{`총급여가 ${formatWon(rates.bracketBoundary)}를 넘어 문화체육은 원래 결제수단의 일반으로 계산해요.`}</HelpButton>}
+              {d.cultureByMethod && <HelpButton title="문화체육 공제율">{`총급여가 ${formatWon(rates.bracketBoundary)}를 넘어 문화체육은 원래 결제수단의 일반으로 계산해요.`}</HelpButton>}
+              {d.transitByMethod && <HelpButton title="대중교통 공제율">{`${a.taxYear}년 귀속은 대중교통 공제율이 따로 없어 원래 결제수단의 일반으로 계산해요.`}</HelpButton>}
             </div>
             <ul>{parts.map(([label, amount, rate]) => <li key={label}>{label} {won(amount)} × {rate}%</li>)}</ul>
             <dl>
@@ -193,7 +194,7 @@ function CalcSteps({ analysis: a, d, rates }: { analysis: TaxAnalysisView; d: De
               <dt className={styles.withHelp}>
                 추가 인정액
                 <HelpButton title="추가 인정액">
-                  {`기본한도를 넘은 공제액 가운데 ${extraCategories(d.highBracket)} 공제액 ${formatWonText(d.extraEligible)}까지, 상한 ${formatWonText(d.extraCap)} 안에서 더 인정해요.`}
+                  {`기본한도를 넘은 공제액 가운데 ${extraCategories(d)} 공제액 ${formatWonText(d.extraEligible)}까지, 상한 ${formatWonText(d.extraCap)} 안에서 더 인정해요.`}
                 </HelpButton>
               </dt><dd>{won(d.extraUsed)}</dd>
             </dl>

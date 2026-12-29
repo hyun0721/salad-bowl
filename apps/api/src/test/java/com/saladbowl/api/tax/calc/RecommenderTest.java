@@ -15,6 +15,7 @@ import java.util.List;
 
 import static com.saladbowl.api.tax.calc.DeductionCalculatorTest.LAW_2025;
 import static com.saladbowl.api.tax.calc.DeductionCalculatorTest.LAW_2026;
+import static com.saladbowl.api.tax.calc.DeductionCalculatorTest.LAW_2027;
 import static com.saladbowl.api.tax.calc.DeductionCalculatorTest.totals;
 import static com.saladbowl.api.tax.calc.PlanAllocatorTest.plan;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -66,7 +67,7 @@ class RecommenderTest {
 
     @Test
     void higherCreditRateCanMoveGeneralSpendingToCredit() {
-        TaxLawValues law = new TaxLawValues(25, 70_000_000L, 30, 15, 30, 40, 40,
+        TaxLawValues law = new TaxLawValues(1, 25, 70_000_000L, 30, 15, 30, 40, 40,
                 List.of(3_000_000L, 3_500_000L, 4_000_000L), List.of(2_500_000L, 2_750_000L, 3_000_000L),
                 3_000_000L, 2_000_000L);
         // 최저사용금액 1,000만은 신용에서 차감. 현황 250만×30% + 1,250만×15% = 2,625,000원.
@@ -217,6 +218,26 @@ class RecommenderTest {
         SpendingTotals high = totals(25_000_000, 500_000, 0, 300_000, 3_000_000, 0, 700_000, 0,
                 1_000_000, 0, 0, 200_000);
         assertBestOfSixteen(90_000_000L, 2, high, mixedPlan, LAW_2026, 3_630_000L);
+        // 2027: 신용 1,480만 / 체크·현금 430만 / 문화 30만 / 시장 80만 → 2,220,000 + 1,290,000 + 90,000 + 320,000 − 1,875,000
+        assertBestOfSixteen(50_000_000L, 0, WIREFRAME_TOTALS, WIREFRAME_PLAN, LAW_2027, 2_045_000L);
+    }
+
+    @Test
+    void from2027TransitDependsOnThePaymentMethodAndCultureNeverDoes() {
+        SpendingTotals credit = totals(30_000_000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        PlanView transit = plan(0, 0, 0, 0, 0, 0, 0, 0, 1_000_000, 0, 0, 0);
+        // 총급여 1억 2,000만의 최저사용금액은 3,000만. 신용이면 100만×15%, 체크·현금이면 100만×30%
+        Recommendation moved = Recommender.recommend(120_000_000L, 0, credit, transit, LAW_2027);
+        assertThat(moved.current().yearEndDeduction()).isEqualTo(150_000L);
+        assertThat(moved.recommended().yearEndDeduction()).isEqualTo(300_000L);
+        assertThat(moved.reasons()).containsExactly(
+                new Reason(ReasonCode.CREDIT_OVER_THRESHOLD, SpendingCategory.TRANSIT, 1_000_000L));
+        assertThat(Recommender.recommend(120_000_000L, 0, credit, transit, LAW_2026).reasons())
+                .containsExactly(new Reason(ReasonCode.METHOD_NEUTRAL, null, null));
+
+        PlanView culture = plan(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1_000_000);
+        assertThat(Recommender.recommend(120_000_000L, 0, credit, culture, LAW_2027).reasons())
+                .containsExactly(new Reason(ReasonCode.METHOD_NEUTRAL, null, null));
     }
 
     private static void assertBestOfSixteen(long salary, int childCount, SpendingTotals t, PlanView plan,

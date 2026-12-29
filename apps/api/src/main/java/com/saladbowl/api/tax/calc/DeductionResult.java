@@ -4,10 +4,12 @@ package com.saladbowl.api.tax.calc;
  * 소득공제액과 그 계산 과정(TAX-35, TAX-71). 금액은 모두 원이다.
  * 과정 값은 화면 표시용으로 원 미만을 버리되 remainingToThreshold는 공제 시작까지 필요한 최소 정수 원이고, amount만 계산 결과다.
  *
- * @param highBracket          총급여가 급여구간 경계를 넘는가(문화체육 우대 없음)
- * @param credit               신용카드 일반(높은 구간은 신용카드 문화체육 포함)
- * @param debitCash            체크카드·현금영수증 일반(높은 구간은 문화체육 포함)
- * @param culture              문화체육(높은 구간은 0)
+ * @param highBracket          총급여가 급여구간 경계를 넘는가
+ * @param cultureByMethod      문화체육을 원래 결제수단의 일반으로 계산했는가(culture는 0)
+ * @param transitByMethod      대중교통을 원래 결제수단의 일반으로 계산했는가(transit은 0)
+ * @param credit               신용카드 일반(ByMethod인 소비구분의 신용카드 사용분 포함)
+ * @param debitCash            체크카드·현금영수증 일반(ByMethod인 소비구분 포함)
+ * @param culture              문화체육
  * @param market               전통시장
  * @param transit              대중교통
  * @param total                위 다섯 구분의 합 = 연도 합계표 12칸의 합
@@ -26,6 +28,8 @@ package com.saladbowl.api.tax.calc;
  */
 public record DeductionResult(
         boolean highBracket,
+        boolean cultureByMethod,
+        boolean transitByMethod,
         long credit,
         long debitCash,
         long culture,

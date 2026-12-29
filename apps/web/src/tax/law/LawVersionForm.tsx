@@ -13,7 +13,7 @@ import ui from '../../common/ui.module.css'
 import inputs from '../inputs/inputs.module.css'
 import { actionError, isStale, taxKeys } from '../taxApi'
 import { LawDetailHeading } from './LawVersionFacts'
-import { LAW_LABEL, taxLawApi, taxLawKeys, type LawFieldError, type LawValues, type LawVersion } from './taxLawApi'
+import { LAW_LABEL, taxLawApi, taxLawKeys, usesField, type LawFieldError, type LawValues, type LawVersion } from './taxLawApi'
 import styles from './law.module.css'
 
 type TextKey = 'basisLawName' | 'basisArticle' | 'basisUrl' | 'periodStart' | 'periodEnd' | 'memo'
@@ -114,7 +114,7 @@ export default function LawVersionForm({ version, onReload, onApplied }: Props) 
       <form className={ui.stack} onSubmit={onSubmit}>
         <fieldset className={styles.fields}>
           <legend>비율 (%)</legend>
-          {RATES.map(([key, label]) => <PercentField key={key} label={label} value={values[key]} onChange={(v) => change({ [key]: v })} />)}
+          {RATES.filter(([key]) => usesField(base, key)).map(([key, label]) => <PercentField key={key} label={label} value={values[key]} onChange={(v) => change({ [key]: v })} />)}
         </fieldset>
         <fieldset className={styles.fields}>
           <legend>급여구간 (원)</legend>

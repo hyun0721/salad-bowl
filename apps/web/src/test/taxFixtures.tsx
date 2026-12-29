@@ -90,7 +90,7 @@ export function analysisView(overrides: Partial<TaxAnalysisView> = {}): TaxAnaly
     lawRates: { minSpendRatePct: 25, bracketBoundary: 70_000_000, rateCreditPct: 15, rateDebitCashPct: 30, rateCulturePct: 30, rateMarketPct: 40, rateTransitPct: 40 },
     newerLawVersion: false, planSaved: true, guide: { code: 'DEBIT_CASH', creditRoom: null },
     deduction: {
-      highBracket: false, credit: 14_000_000, debitCash: 2_500_000, culture: 200_000, market: 600_000, transit: 500_000,
+      highBracket: false, cultureByMethod: false, transitByMethod: false, credit: 14_000_000, debitCash: 2_500_000, culture: 200_000, market: 600_000, transit: 500_000,
       total: 17_800_000, threshold: 12_500_000, thresholdReached: true, remainingToThreshold: 0,
       beforeThresholdCut: 3_350_000, thresholdCut: 1_875_000, deductible: 1_475_000,
       basicLimit: 3_000_000, basicUsed: 1_475_000, extraCap: 3_000_000, extraEligible: 500_000, extraUsed: 0, amount: 1_475_000,
