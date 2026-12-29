@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>지출계획 메뉴 시안</title>
+<meta name="claude:search" content="가계부 앱의 소득공제 메뉴 화면 시안. 분석 첫 화면과 빈 상태 안내, 지출계획 목록과 추가 창, 지출 완료 처리, 추천을 휴대폰 화면으로 보여주고 직접 눌러 볼 수 있다. UI mockup.">
+<style>
+:root{color-scheme:light dark;--s1:light-dark(#f4f4f0,#151815);--s0:light-dark(#fff,#1e221f);--ink:light-dark(#1e2420,#eceeeb);--mut:light-dark(#555b56,#a9afaa);--line:light-dark(#dcdcd5,#353b36);--brand:light-dark(#2f6b4f,#6fbf94);--tint:light-dark(#e6efe9,#22352a);--on:light-dark(#fff,#0f1a13);--pend:light-dark(#8a5420,#e3a560);--soft:light-dark(#a9c8b8,#3f6b55);--page:light-dark(#fff,#0e100e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.6 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+.wrap{max-width:1240px;margin:auto;padding:32px 20px}
+.wrap>h1{font-size:34px;line-height:1.2;margin:0 0 10px}
+.wrap h2.sec{font-size:24px;line-height:1.3;margin:48px 0 6px}
+.lead{max-width:70ch;margin:0 0 8px}.small{font-size:14px;color:var(--mut)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,343px),1fr));gap:28px 24px;margin-top:20px;align-items:start}
+figure{margin:0;max-width:390px;width:100%}
+figcaption{margin-bottom:10px}figcaption b{display:block;font-size:17px}figcaption span{font-size:14px;color:var(--mut);display:block}
+figcaption i{font-style:normal;font-size:13px;font-weight:700;color:var(--on);background:var(--brand);border-radius:6px;padding:1px 7px;margin-left:6px}
+/* 앱 화면: 앱의 토큰 값을 그대로 쓴다 */
+.ph{border:1px solid var(--line);border-radius:26px;overflow:hidden;background:var(--s1);font-size:13px;line-height:19px;display:flex;flex-direction:column}
+.ph .in{padding:12px 8px 14px;display:flex;flex-direction:column;gap:6px}
+.ph .hd{display:flex;justify-content:space-between;align-items:center;padding:12px 12px 0;font-size:18px;font-weight:700}
+.yr{font-size:16px;font-weight:600;display:flex;align-items:center;gap:12px;min-height:36px;padding-left:8px}
+.tabs{display:flex;gap:20px;border-bottom:1px solid var(--line)}.tabs span{padding:12px 0;color:var(--mut);font-weight:500}.tabs .on{color:var(--ink);font-weight:700;box-shadow:inset 0 -2px var(--brand)}
+.seg{display:flex;gap:2px;padding:2px;background:var(--line);border-radius:8px}
+.seg>*{flex:1;min-height:40px;display:grid;place-items:center;border:0;border-radius:6px;background:none;color:var(--ink);font:inherit;padding:0 4px;cursor:pointer;text-align:center}
+.seg>span{cursor:default}.seg .on,.seg [aria-checked=true]{background:var(--s0);font-weight:700;box-shadow:0 1px 2px #0003}
+.card{background:var(--s0);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.card h3{margin:0;font-size:16px;line-height:24px}
+.ph p{margin:0}.m{color:var(--mut);font-size:12px;line-height:18px}
+.btn{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--s0);color:var(--ink);font:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.pri{border:0;background:var(--brand);color:var(--on);font-weight:700}.cta{min-height:48px;width:100%}
+.btw{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.big{font-size:18px;line-height:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.mon{padding:12px 8px 4px;font-size:12px;color:var(--mut);display:flex;justify-content:space-between}.mon b{color:var(--ink);font-weight:600}
+.li{background:var(--s0);border-radius:14px;overflow:hidden}
+.it{display:grid;grid-template-columns:38px 1fr auto;gap:0 10px;padding:9px 12px;align-items:center;border-top:1px solid var(--line)}.it:first-child{border:0}
+.ic{width:38px;height:38px;border-radius:12px;background:var(--tint);color:var(--brand);display:grid;place-items:center}
+.it b{display:block;font-size:14px}.it .amt{font-size:15px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.it .x{border:0;background:none;color:var(--mut);font:inherit;font-size:12px;min-height:28px;cursor:pointer;padding:0}
+.rec{grid-column:2/-1;margin-top:3px;font-size:12px;color:var(--brand);font-weight:600}.rec.n{color:var(--mut);font-weight:400}
+.past{opacity:.65}
+label.f,.f{display:flex;flex-direction:column;gap:3px}.f>span{font-size:12px;color:var(--mut);font-weight:500}
+.f input,.f select{min-height:44px;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--s0);color:var(--ink);font:16px/1.3 inherit;font-family:inherit;padding:0 8px}
+.f input.won{text-align:right;font-variant-numeric:tabular-nums}
+.sheet{background:var(--s0);padding:4px 16px 16px;display:flex;flex-direction:column;gap:12px}
+.sheet .btw{min-height:44px}.sheet h3{margin:0;font-size:16px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.chips button{min-height:56px;border:1px solid var(--line);border-radius:8px;background:var(--s0);color:var(--ink);font:inherit;cursor:pointer;padding:4px}
+.chips button small{display:block;font-size:11px;color:var(--mut)}
+.chips [aria-pressed=true]{border-color:var(--brand);background:var(--tint);font-weight:700}
+.q{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+:is(button,input,select):focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.st{padding:10px 0;border-top:1px solid var(--line)}.st:first-of-type{border:0}
+.st dt,.st .t{font-weight:700}.r{text-align:right;font-variant-numeric:tabular-nums}
+.bar{position:relative;height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:6px 0 4px}.bar i{position:absolute;inset:0 auto 0 0;background:var(--brand)}.bar i.e{background:var(--soft)}
+.key{display:flex;gap:14px;font-size:12px;color:var(--mut)}.key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;background:var(--brand)}.key .e{background:var(--soft)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:9px 0 9px 6px;border-top:1px solid var(--line);text-align:right;vertical-align:top}th:first-child,td:first-child{text-align:left;font-weight:700;padding-left:0}thead th{border:0;color:var(--mut);font-size:12px;font-weight:500}td small{display:block;color:var(--mut);font-size:12px}
+.con{background:var(--tint);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:3px}.con .big{color:var(--brand)}
+.bot{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);background:var(--s0);margin-top:auto;font-size:11px;color:var(--mut);text-align:center}.bot span{padding:18px 0}.bot .on{color:var(--brand);font-weight:700;box-shadow:inset 0 3px var(--brand)}
+.est{font-size:12px;font-weight:600;color:var(--pend)}
+@media(max-width:480px){.wrap{padding:24px 16px}.wrap>h1{font-size:28px}}
+.ck{width:44px;height:44px;border:0;background:none;color:var(--brand);display:grid;place-items:center;cursor:pointer;padding:0;margin-left:-8px}.ck i{width:22px;height:22px;border:2px solid var(--mut);border-radius:6px}
+.ck:hover i{border-color:var(--brand);background:var(--tint)}
+.it.k{grid-template-columns:36px 1fr auto}.ask{grid-column:1/-1;background:var(--tint);border-radius:8px;padding:8px 10px;margin:4px 0 2px;display:flex;flex-direction:column;gap:6px}.ask div{display:grid;grid-template-columns:1fr 1fr auto;gap:6px}
+.g{border:1px dashed var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}.g .btn{align-self:flex-end}
+.warn{color:var(--pend);font-weight:600}.lnk{border:0;background:none;color:var(--brand);font:inherit;font-weight:600;min-height:44px;cursor:pointer;padding:0 4px}
+.erd{overflow-x:auto;margin-top:20px;border:1px solid var(--line);border-radius:14px;background:var(--s1)}.erd svg{display:block;width:100%;min-width:1000px}
+.erd text{fill:var(--ink);font-size:14px}.erd .k{fill:var(--mut);font-size:12px}.erd .h{font-weight:700;font-size:15px}.erd .bx{fill:var(--s0);stroke:var(--mut)}.erd .new .bx{stroke:var(--brand);stroke-width:2.5}.erd .hb{fill:var(--line)}.erd .new .hb{fill:var(--brand)}.erd .new .h{fill:var(--on)}.erd .old .bx{stroke-dasharray:6 5}.erd .rl{fill:none;stroke:var(--ink);stroke-width:1.5}.erd .o{fill:var(--s1);stroke:var(--ink);stroke-width:1.5}
+.tw{overflow-x:auto;margin-top:20px}.tw table{min-width:680px;font-size:15px}.tw :is(td,th),.tw :is(td,th):first-child{text-align:left;padding:9px 12px 9px 0;font-weight:400}.tw th,.tw th:first-child{font-size:14px}.tw td:first-child{font-weight:700}
+</style></head><body><main class="wrap">
+<h1>지출계획 메뉴 시안 (3차)</h1>
+<p class="lead">고르신 안과 새 요청을 반영했어요. 2번에서 계획을 추가하거나 체크하면 1번과 3번 화면이 함께 다시 계산돼요.</p>
+<p class="small">화면의 금액은 지어낸 예시예요. 2027년 귀속, 총급여 5,000만원, 자녀 없음, 입력자료 기준일 5월 31일, 오늘은 6월 20일로 가정했어요. 2027년 공제율과 한도는 2차 자료로 확인했고, 법령 원문은 아직 대조하지 못했어요.</p>
+<h2 class="sec">1. 분석이 첫 화면이에요</h2>
+<p class="lead">소득공제를 누르면 항상 분석이 열려요. 입력자료가 없으면 입력할 곳으로 안내하고, 지출계획은 없어도 그대로 쓸 수 있어요.</p>
+<div class="row">
+<figure><figcaption><b>아무것도 없을 때</b><span>두 단계로 안내해요.</span></figcaption><div class="ph" id="e0"></div></figure>
+<figure><figcaption><b>지출계획만 없을 때</b><span>현재 달성도를 온전히 보여주고, 선택 항목인 지출계획 안내는 맨 아래에 둬요.</span></figcaption><div class="ph" id="e1"></div></figure>
+<figure><figcaption><b>둘 다 있을 때</b><span>고르신 A안이에요. 막대 하나에 현재와 예상을 겹쳐요.</span></figcaption><div class="ph" id="sa"></div></figure>
+</div>
+<h2 class="sec">2. 지출계획은 이벤트성 지출만 적어요</h2>
+<p class="lead">매월 반복은 없앴어요. 왼쪽 네모를 누르면 지출 완료로 처리되고 목록에서 사라져요.</p>
+<div class="row">
+<figure><figcaption><b>지출계획 목록</b><span>직접 체크해 보세요. 결제수단이 미정이면 무엇으로 냈는지 한 번 물어봐요.</span></figcaption><div class="ph" id="list"></div></figure>
+<figure><figcaption><b>지출계획 추가</b><span>소비처는 거래에서 쓰는 대분류·소분류예요. 공제 구분은 분류에 맞춰 제안하고 바꿀 수 있어요.</span></figcaption><div class="ph"><form class="sheet" id="fb"></form></div></figure>
+</div>
+<h2 class="sec">3. 추천은 추천 화면에서만 보여요</h2>
+<p class="lead">지출계획 목록에는 추천을 붙이지 않아요.</p>
+<div class="row"><figure><figcaption><b>추천</b><span>결론, 신용카드로 써도 되는 금액, 항목별 추천 순이에요.</span></figcaption><div class="ph" id="ra"></div></figure></div>
+<h2 class="sec">4. 논리 ERD</h2>
+<p class="lead">새로 생기는 테이블은 ‘지출계획 항목’ 하나예요. 나머지 테이블은 구조를 바꾸지 않아요.</p>
+<p class="small">초록 테두리는 신규, 점선 테두리는 새 테이블로 옮긴 뒤 없앨 기존 테이블이에요. 연결선 끝의 갈래는 ‘여러 건’, 동그라미는 ‘없을 수도 있음’, 세로줄은 ‘하나’를 뜻해요. 좁은 화면에서는 옆으로 밀어 보세요.</p>
+<div class="erd" tabindex="0" role="region" aria-label="논리 ERD"><svg id="erd" viewBox="0 0 1180 890" role="img" aria-label="회원은 연도 기록을 여러 건 갖는다. 연도 기록은 세법 버전 하나를 참조하고 지출계획 항목과 카드 자료를 여러 건, 현금영수증 자료와 기존 지출계획을 최대 한 건 갖는다."></svg></div>
+<div class="tw"><table><thead><tr><th>지출계획 항목의 속성</th><th>컬럼 이름(안)</th><th>규칙</th></tr></thead><tbody>
+<tr><td>항목 번호</td><td>id</td><td>기본키</td></tr>
+<tr><td>연도 기록 번호</td><td>record_id</td><td>외래키, 필수. 연도 기록을 지우면 함께 삭제</td></tr>
+<tr><td>대분류</td><td>category_major</td><td>필수, 100자. 거래와 연결하지 않고 이름만 저장</td></tr>
+<tr><td>소분류</td><td>category_minor</td><td>선택, 100자</td></tr>
+<tr><td>내용</td><td>description</td><td>선택, 50자</td></tr>
+<tr><td>공제 구분</td><td>deduction_category</td><td>필수. 일반, 전통시장, 대중교통, 문화체육</td></tr>
+<tr><td>결제수단</td><td>payment_method</td><td>필수. 미정, 신용카드, 체크카드·현금영수증</td></tr>
+<tr><td>예상 금액</td><td>amount</td><td>필수. 1원 이상의 정수, 기존 금액 상한 이하</td></tr>
+<tr><td>예정한 달</td><td>planned_month</td><td>필수. 1~12. 연도는 연도 기록을 따름</td></tr>
+<tr><td>완료한 날짜</td><td>completed_on</td><td>선택. 비어 있으면 남은 계획</td></tr>
+<tr><td>수정 버전</td><td>row_version</td><td>필수. 동시 수정 확인용</td></tr>
+</tbody></table></div>
+<p class="small">2027년 계산 규칙은 세법 버전에 이미 있는 ‘계산 규칙 버전’ 값을 2로 써서 구분하므로 컬럼을 추가하지 않아요. 대중교통 구분은 2026년 이전 귀속의 계획에만 쓰여요.</p>
+</main>
+<script>{
+// 앱의 DeductionCalculator(v1)를 옮긴 시안용 계산. v2는 2027 귀속 규칙(대중교통 구분 없음, 문화체육 급여 무관).
+const LAW={v1:{rc:15,rd:30,ru:30,rm:40,rt:40,lim:s=>s>7e7?2.5e6:3e6,ext:s=>s>7e7?2e6:3e6},v2:{rc:15,rd:30,ru:30,rm:40,rt:0,lim:s=>s>7e7?2.5e6:3e6,ext:s=>s>7e7?1e6:2e6}};
+function calc(sal,t,v='v2'){
+  const L=LAW[v],hi=v==='v1'&&sal>7e7;
+  let {c=0,d=0,u=0,uc=0,m=0,tr=0,trc=0}=t; // u=문화체육 체크·현금, uc=문화체육 신용, tr/trc=대중교통
+  if(hi){c+=uc;d+=u;u=0}else u+=uc;
+  if(v==='v2'){c+=trc;d+=tr;tr=0}else tr+=trc;
+  const a=[c,d,u,m,tr],r=[L.rc,L.rd,L.ru,L.rm,L.rt];
+  const th=sal*.25,total=a.reduce((x,y)=>x+y,0);let left=th,ded=0;
+  a.forEach((x,i)=>{const f=Math.min(left,x);left-=f;ded+=(x-f)*r[i]/100});
+  const lim=L.lim(sal),cap=L.ext(sal),elig=u*L.ru/100+m*L.rm/100+tr*L.rt/100;
+  const bu=Math.min(ded,lim),eu=Math.min(ded-bu,elig,cap);
+  return{th,total,lim,cap,bu,eu,amount:Math.floor(bu+eu+1e-6)};
+}
+if(typeof module!=='undefined')module.exports={calc};
+
+const IC={"생활": "<path d=\"M232,88,216.93,201.06A8,8,0,0,1,209,208H47a8,8,0,0,1-7.93-6.94L24,88Z\" opacity=\"0.2\"/><path d=\"M136,120v56a8,8,0,0,1-16,0V120a8,8,0,0,1,16,0Zm36.84-.8-5.6,56A8,8,0,0,0,174.4,184a7.32,7.32,0,0,0,.81,0,8,8,0,0,0,7.95-7.2l5.6-56a8,8,0,0,0-15.92-1.6Zm-89.68,0a8,8,0,0,0-15.92,1.6l5.6,56a8,8,0,0,0,8,7.2,7.32,7.32,0,0,0,.81,0,8,8,0,0,0,7.16-8.76ZM239.93,89.06,224.86,202.12A16.06,16.06,0,0,1,209,216H47a16.06,16.06,0,0,1-15.86-13.88L16.07,89.06A8,8,0,0,1,24,80H68.37L122,18.73a8,8,0,0,1,12,0L187.63,80H232a8,8,0,0,1,7.93,9.06ZM89.63,80h76.74L128,36.15ZM222.86,96H33.14L47,200H209Z\"/>", "식비": "<path d=\"M208,40V168H152S152,64,208,40Z\" opacity=\"0.2\"/><path d=\"M72,88V40a8,8,0,0,1,16,0V88a8,8,0,0,1-16,0ZM216,40V224a8,8,0,0,1-16,0V176H152a8,8,0,0,1-8-8,268.75,268.75,0,0,1,7.22-56.88c9.78-40.49,28.32-67.63,53.63-78.47A8,8,0,0,1,216,40ZM200,53.9c-32.17,24.57-38.47,84.42-39.7,106.1H200ZM119.89,38.69a8,8,0,1,0-15.78,2.63L112,88.63a32,32,0,0,1-64,0l7.88-47.31a8,8,0,1,0-15.78-2.63l-8,48A8.17,8.17,0,0,0,32,88a48.07,48.07,0,0,0,40,47.32V224a8,8,0,0,0,16,0V135.32A48.07,48.07,0,0,0,128,88a8.17,8.17,0,0,0-.11-1.31Z\"/>", "쇼핑": "<path d=\"M224,56V200a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V56a8,8,0,0,1,8-8H216A8,8,0,0,1,224,56Z\" opacity=\"0.2\"/><path d=\"M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm0,160H40V56H216V200ZM176,88a48,48,0,0,1-96,0,8,8,0,0,1,16,0,32,32,0,0,0,64,0,8,8,0,0,1,16,0Z\"/>", "여행/숙박": "<path d=\"M209,81l-33,31,32,88-24,24-48-72-24,24v24L88,224,72,184,32,168l24-24H80l24-24L32,72,56,48l88,32,31-33A24,24,0,0,1,209,81Z\" opacity=\"0.2\"/><path d=\"M185.33,114.21l29.14-27.43.17-.16a32,32,0,0,0-45.26-45.26l-.16.17L141.79,70.67l-83-30.2a8,8,0,0,0-8.39,1.86l-24,24a8,8,0,0,0,1.22,12.31l63.89,42.59L76.69,136H56a8,8,0,0,0-5.65,2.34l-24,24A8,8,0,0,0,29,175.42l36.82,14.73,14.7,36.75.06.16a8,8,0,0,0,13.18,2.47l23.87-23.88A8,8,0,0,0,120,200V179.31l14.76-14.76,42.59,63.89a8,8,0,0,0,12.31,1.22l24-24a8,8,0,0,0,1.86-8.39Zm-.07,97.23-42.59-63.89A8,8,0,0,0,136.8,144a7.09,7.09,0,0,0-.79,0,8,8,0,0,0-5.66,2.34l-24,24A8,8,0,0,0,104,176v20.69L90.93,209.76,79.43,181A8,8,0,0,0,75,176.57l-28.74-11.5L59.32,152H80a8,8,0,0,0,5.66-2.34l24-24a8,8,0,0,0-1.22-12.32L44.56,70.74l13.5-13.49,83.22,30.26a8,8,0,0,0,8.56-2l30.94-32.88A16,16,0,0,1,203.4,75.22l-32.87,30.94a8,8,0,0,0-2,8.56l30.26,83.22Z\"/>", "의료/건강": "<path d=\"M224,72V200a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V72a8,8,0,0,1,8-8H216A8,8,0,0,1,224,72Z\" opacity=\"0.2\"/><path d=\"M216,56H176V48a24,24,0,0,0-24-24H104A24,24,0,0,0,80,48v8H40A16,16,0,0,0,24,72V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V72A16,16,0,0,0,216,56ZM96,48a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8v8H96ZM216,200H40V72H216V200Zm-56-64a8,8,0,0,1-8,8H136v16a8,8,0,0,1-16,0V144H104a8,8,0,0,1,0-16h16V112a8,8,0,0,1,16,0v16h16A8,8,0,0,1,160,136Z\"/>", "교통": "<path d=\"M48,184H88v24a8,8,0,0,1-8,8H56a8,8,0,0,1-8-8Zm120,24a8,8,0,0,0,8,8h24a8,8,0,0,0,8-8V184H168ZM48,72v40H208V72Z\" opacity=\"0.2\"/><path d=\"M184,32H72A32,32,0,0,0,40,64V208a16,16,0,0,0,16,16H80a16,16,0,0,0,16-16V192h64v16a16,16,0,0,0,16,16h24a16,16,0,0,0,16-16V64A32,32,0,0,0,184,32ZM56,176V120H200v56Zm0-96H200v24H56ZM72,48H184a16,16,0,0,1,16,16H56A16,16,0,0,1,72,48Zm8,160H56V192H80Zm96,0V192h24v16Zm-72-60a12,12,0,1,1-12-12A12,12,0,0,1,104,148Zm72,0a12,12,0,1,1-12-12A12,12,0,0,1,176,148Zm72-68v24a8,8,0,0,1-16,0V80a8,8,0,0,1,16,0ZM24,80v24a8,8,0,0,1-16,0V80a8,8,0,0,1,16,0Z\"/>", "온라인쇼핑": "<path d=\"M224,64l-12.16,66.86A16,16,0,0,1,196.1,144H70.55L56,64Z\" opacity=\"0.2\"/><path d=\"M230.14,58.87A8,8,0,0,0,224,56H62.68L56.6,22.57A8,8,0,0,0,48.73,16H24a8,8,0,0,0,0,16h18L67.56,172.29a24,24,0,0,0,5.33,11.27,28,28,0,1,0,44.4,8.44h45.42A27.75,27.75,0,0,0,160,204a28,28,0,1,0,28-28H91.17a8,8,0,0,1-7.87-6.57L80.13,152h116a24,24,0,0,0,23.61-19.71l12.16-66.86A8,8,0,0,0,230.14,58.87ZM104,204a12,12,0,1,1-12-12A12,12,0,0,1,104,204Zm96,0a12,12,0,1,1-12-12A12,12,0,0,1,200,204Zm4-74.57A8,8,0,0,1,196.1,136H77.22L65.59,72H214.41Z\"/>", "문화/여가": "<path d=\"M67.71,64.59l47.79,27.6L40.43,112,32.27,82a7.76,7.76,0,0,1,5.58-9.52ZM199.84,37.76a7.9,7.9,0,0,0-9.66-5.49L126.61,49.05,174.4,76.64,208,67.77Z\" opacity=\"0.2\"/><path d=\"M216,104H102.09L210,75.51a8,8,0,0,0,5.68-9.84l-8.16-30a15.93,15.93,0,0,0-19.42-11.13L35.81,64.74a15.75,15.75,0,0,0-9.7,7.4,15.51,15.51,0,0,0-1.55,12L32,111.56c0,.14,0,.29,0,.44v88a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V112A8,8,0,0,0,216,104ZM192.16,40l6,22.07-22.62,6L147.42,51.83Zm-66.69,17.6,28.12,16.24-36.94,9.75L88.53,67.37Zm-79.4,44.62-6-22.08,26.5-7L94.69,89.4ZM208,200H48V120H208v80Z\"/>", "*": "<path d=\"M237.66,153,153,237.66a8,8,0,0,1-11.31,0L42.34,138.34A8,8,0,0,1,40,132.69V40h92.69a8,8,0,0,1,5.65,2.34l99.32,99.32A8,8,0,0,1,237.66,153Z\" opacity=\"0.2\"/><path d=\"M243.31,136,144,36.69A15.86,15.86,0,0,0,132.69,32H40a8,8,0,0,0-8,8v92.69A15.86,15.86,0,0,0,36.69,144L136,243.31a16,16,0,0,0,22.63,0l84.68-84.68a16,16,0,0,0,0-22.63Zm-96,96L48,132.69V48h84.69L232,147.31ZM96,84A12,12,0,1,1,84,72,12,12,0,0,1,96,84Z\"/>", "plus": "<path d=\"M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z\"/>", "x": "<path d=\"M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z\"/>", "set": "<path d=\"M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm88-29.84q.06-2.16,0-4.32l14.92-18.64a8,8,0,0,0,1.48-7.06,107.21,107.21,0,0,0-10.88-26.25,8,8,0,0,0-6-3.93l-23.72-2.64q-1.48-1.56-3-3L186,40.54a8,8,0,0,0-3.94-6,107.71,107.71,0,0,0-26.25-10.87,8,8,0,0,0-7.06,1.49L130.16,40Q128,40,125.84,40L107.2,25.11a8,8,0,0,0-7.06-1.48A107.6,107.6,0,0,0,73.89,34.51a8,8,0,0,0-3.93,6L67.32,64.27q-1.56,1.49-3,3L40.54,70a8,8,0,0,0-6,3.94,107.71,107.71,0,0,0-10.87,26.25,8,8,0,0,0,1.49,7.06L40,125.84Q40,128,40,130.16L25.11,148.8a8,8,0,0,0-1.48,7.06,107.21,107.21,0,0,0,10.88,26.25,8,8,0,0,0,6,3.93l23.72,2.64q1.49,1.56,3,3L70,215.46a8,8,0,0,0,3.94,6,107.71,107.71,0,0,0,26.25,10.87,8,8,0,0,0,7.06-1.49L125.84,216q2.16.06,4.32,0l18.64,14.92a8,8,0,0,0,7.06,1.48,107.21,107.21,0,0,0,26.25-10.88,8,8,0,0,0,3.93-6l2.64-23.72q1.56-1.48,3-3L215.46,186a8,8,0,0,0,6-3.94,107.71,107.71,0,0,0,10.87-26.25,8,8,0,0,0-1.49-7.06Zm-16.1-6.5a73.93,73.93,0,0,1,0,8.68,8,8,0,0,0,1.74,5.48l14.19,17.73a91.57,91.57,0,0,1-6.23,15L187,173.11a8,8,0,0,0-5.1,2.64,74.11,74.11,0,0,1-6.14,6.14,8,8,0,0,0-2.64,5.1l-2.51,22.58a91.32,91.32,0,0,1-15,6.23l-17.74-14.19a8,8,0,0,0-5-1.75h-.48a73.93,73.93,0,0,1-8.68,0,8,8,0,0,0-5.48,1.74L100.45,215.8a91.57,91.57,0,0,1-15-6.23L82.89,187a8,8,0,0,0-2.64-5.1,74.11,74.11,0,0,1-6.14-6.14,8,8,0,0,0-5.1-2.64L46.43,170.6a91.32,91.32,0,0,1-6.23-15l14.19-17.74a8,8,0,0,0,1.74-5.48,73.93,73.93,0,0,1,0-8.68,8,8,0,0,0-1.74-5.48L40.2,100.45a91.57,91.57,0,0,1,6.23-15L69,82.89a8,8,0,0,0,5.1-2.64,74.11,74.11,0,0,1,6.14-6.14A8,8,0,0,0,82.89,69L85.4,46.43a91.32,91.32,0,0,1,15-6.23l17.74,14.19a8,8,0,0,0,5.48,1.74,73.93,73.93,0,0,1,8.68,0,8,8,0,0,0,5.48-1.74L155.55,40.2a91.57,91.57,0,0,1,15,6.23L173.11,69a8,8,0,0,0,2.64,5.1,74.11,74.11,0,0,1,6.14,6.14,8,8,0,0,0,5.1,2.64l22.58,2.51a91.32,91.32,0,0,1,6.23,15l-14.19,17.74A8,8,0,0,0,199.87,123.66Z\"/>"};
+const $=i=>document.getElementById(i),won=n=>Math.round(n).toLocaleString('ko-KR')+'원';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const svg=(k,s=20)=>`<svg viewBox="0 0 256 256" width="${s}" height="${s}" fill="currentColor" aria-hidden="true">${IC[k]||IC['*']}</svg>`;
+const SAL=5e7,ASOF=5,NOW={c:9.2e6,d:6e5,u:2e5,m:3e5};
+const CAT={g:'일반',u:'문화체육',m:'전통시장'},PAY={x:'미정',c:'신용카드',d:'체크·현금영수증'};
+const MAJ={'생활':['가구/가전','생활용품'],'쇼핑':['옷','전자기기'],'식비':['장보기','외식'],'여행/숙박':['숙박','교통'],'문화/여가':['공연','운동'],'의료/건강':['병원','안경'],'교통':['택시','기차'],'보험':[]};
+const NOPE=['보험'];
+const guess=m=>m==='문화/여가'?'u':'g';
+let S={id:7,ask:0,items:[
+ {id:1,j:'의료/건강',n:'안경',t:'안경 맞추기',c:'g',a:3e5,s:5,p:'d'},
+ {id:2,j:'여행/숙박',n:'숙박',t:'여름휴가',c:'g',a:12e5,s:8,p:'c'},
+ {id:3,j:'식비',n:'장보기',t:'명절 장보기',c:'m',a:3e5,s:9,p:'x'},
+ {id:4,j:'생활',n:'가구/가전',t:'세탁기 교체',c:'g',a:2e6,s:10,p:'x'},
+ {id:5,j:'쇼핑',n:'전자기기',t:'노트북 교체',c:'g',a:15e5,s:11,p:'x'},
+ {id:6,j:'문화/여가',n:'공연',t:'연말 공연',c:'u',a:2e5,s:12,p:'x'}],
+ b:{j:'생활',n:'가구/가전',t:'',am:0,s:7,p:'x',c:'g',edit:0}};
+const open=i=>!i.done&&i.s>ASOF,late=i=>!i.done&&i.s<=ASOF,done=i=>i.done&&!i.covered;
+function model(items=S.items){
+  const fix={c:0,d:0},fl={g:0,u:0,m:0};
+  for(const i of items)if(open(i)||done(i)){if(i.c!=='g')fl[i.c]+=i.a;else if(i.p==='x')fl.g+=i.a;else fix[i.p]+=i.a}
+  const at=x=>calc(SAL,{c:NOW.c+fix.c+x,d:NOW.d+fix.d+fl.g-x,u:NOW.u+fl.u,m:NOW.m+fl.m});
+  const best=at(0),base=at(Math.round(fl.g*NOW.c/(NOW.c+NOW.d)));
+  return{now:calc(SAL,NOW),best,base,flex:fl.g,room:Math.max(0,Math.min(fl.g,best.th-NOW.c-fix.c)),sum:items.filter(open).reduce((n,i)=>n+i.a,0),paid:items.filter(done).reduce((n,i)=>n+i.a,0)};
+}
+const recOf=(i,M)=>i.c!=='g'?['n','결제수단과 상관없이 공제액이 같아요']:i.p!=='x'?['n',PAY[i.p]+'로 정함']:M.room>=M.flex?['n','지금은 어느 쪽이든 같아요']:['','체크카드·현금영수증 추천'];
+const top=on=>`<div class="hd"><span>소득공제</span>${svg('set',20)}</div><div class="in"><div class="yr"><span class="m">‹</span>2027년<span class="m">›</span></div><div class="tabs">${['분석','입력자료','지출계획'].map(t=>`<span class="${t===on?'on':''}">${t}</span>`).join('')}</div>`;
+const end=`</div><div class="bot">${['홈','소득공제','대시보드','거래','그룹'].map((t,i)=>`<span class="${i===1?'on':''}">${t}</span>`).join('')}</div>`;
+const step=on=>`<div class="seg">${['현황','추천'].map(t=>`<span class="${t===on?'on':''}">${t}</span>`).join('')}</div>`;
+const go=(t,d,b)=>`<div class="g"><b>${t}</b><p class="m">${d}</p><span class="btn pri">${b}</span></div>`;
+const pc=(x,y)=>(x/y*100).toFixed(0);
+const ROWS=M=>[['최저사용금액',M.now.total,M.best.total,M.now.th],['기본한도 사용',M.now.bu,M.best.bu,M.now.lim],['추가한도 사용',M.now.eu,M.best.eu,M.now.cap]];
+const facts=`<p class="m">기준일 5월 31일 · 총급여 50,000,000원 · 세법 2027년 귀속</p>`;
+function bars(M,ex){return ROWS(M).map(([t,a,b,z])=>`<div class="st"><div class="btw"><span class="t">${t}</span><span class="big">${ex?`${pc(a,z)}% → ${pc(b,z)}%`:pc(a,z)+'%'}</span></div><div class="bar">${ex?`<i class="e" style="width:${Math.min(100,pc(b,z))}%"></i>`:''}<i style="width:${Math.min(100,pc(a,z))}%"></i></div><div class="m btw"><span>현재 ${won(a)}</span><span>기준 ${won(z)}</span></div>${ex?`<div class="m">예상 ${won(b)}</div>`:''}</div>`).join('')}
+const cur=M=>`<div class="btw"><b>현재 소득공제액</b><span class="big">${won(M.now.amount)}</span></div>`;
+const e0=()=>top('분석')+`<div class="card"><h3>2027년 소득공제를 시작해요</h3>${go('입력자료','총급여와 지금까지 쓴 금액을 넣으면 현재 달성도를 볼 수 있어요.','입력자료 넣기')}${go('지출계획 (선택)','앞으로 크게 쓸 일을 적으면 예상치와 유리한 결제수단을 볼 수 있어요.','지출계획 적기')}<p class="m">연초라 쓴 금액이 없다면 총급여만 넣고 지출계획을 적어도 돼요.</p></div>`+end;
+const e1=M=>top('분석')+step('현황')+facts+`<div class="card">${cur(M)}${bars(M,0)}</div>${go('지출계획 (선택)','앞으로 크게 쓸 일이 있으면 적어 보세요. 예상 소득공제액도 함께 볼 수 있어요.','지출계획 적기')}`+end;
+const stat=M=>top('분석')+step('현황')+facts+`<div class="card">${cur(M)}<div class="btw"><span class="est">계획 반영 예상</span><span class="big" style="color:var(--brand)">${won(M.best.amount)}</span></div><p class="m">현재에 적어 둔 계획만 더한 예상이에요. 평소 생활비는 들어 있지 않고, 환급액이 아니에요.</p><div class="key"><span><i></i>현재</span><span><i class="e"></i>예상 추가분</span></div>${bars(M,1)}${M.paid?`<p class="m">완료한 계획 ${won(M.paid)}은 입력자료에 아직 없어서 예상에 넣어 두었어요.</p>`:''}</div>`+end;
+function row(i){return`<div class="it k"><button class="ck" data-ck="${i.id}" aria-label="${esc(i.t||i.n||i.j)} 지출 완료"><i></i></button><div><b>${esc(i.t||i.n||i.j)}</b><span class="m">${esc(i.j)}${i.n?' › '+esc(i.n):''} · ${PAY[i.p]}</span></div><div class="amt">${won(i.a)}</div>${S.ask===i.id?`<div class="ask"><span>무엇으로 결제했나요?</span><div><button class="btn" data-pay="c">신용카드</button><button class="btn" data-pay="d">체크·현금</button><button class="lnk" data-pay="0">취소</button></div></div>`:''}</div>`}
+function list(M){const L=S.items.filter(open),P=S.items.filter(late),D=S.items.filter(i=>i.done),ms=[...new Set(L.map(i=>i.s))].sort((a,b)=>a-b);
+ return top('지출계획')+`<div class="card"><div class="btw"><span>남은 계획 ${L.length}건</span><span class="btn pri">${svg('plus',18)}추가</span></div><p class="big">${won(M.sum)}</p></div>`
+ +(P.length?`<div class="mon"><b class="warn">확인이 필요해요</b><span>예상에서 뺐어요</span></div><div class="li">${P.map(row).join('')}</div><p class="m" style="padding:0 8px">예정한 달이 지났어요. 썼으면 체크하고, 미뤘으면 달을 바꾸세요.</p>`:'')
+ +ms.map(s=>{const x=L.filter(i=>i.s===s);return`<div class="mon"><b>${s}월</b><span>${won(x.reduce((n,i)=>n+i.a,0))}</span></div><div class="li">${x.map(row).join('')}</div>`}).join('')
+ +(L.length+P.length?'':`<div class="card"><p>남은 계획이 없어요.</p></div>`)
+ +(D.length?`<div class="btw" style="padding:0 8px" role="status"><span class="m">완료 ${D.length}건 · 최근: ${esc(D.at(-1).t||D.at(-1).n)}</span><button class="lnk" data-undo="${D.at(-1).id}">되돌리기</button></div>`:'')+end}
+function reco(M){const L=S.items.filter(open),df=M.best.amount-M.base.amount;
+ return top('분석')+step('추천')+`<div class="card"><h3>남은 계획 추천</h3><div class="con">${M.flex?`<p>아직 안 정한 일반 지출은</p><p class="big">${M.room>=M.flex?'어느 결제수단이든 같아요':'체크카드·현금영수증이 유리해요'}</p>${df>0?`<p class="m">지금 비율대로 쓸 때보다 소득공제액이 ${won(df)} 늘어나요.</p>`:''}`:`<p class="big">비교할 계획이 없어요</p><p class="m">결제수단이 미정인 일반 지출이 있으면 비교해요.</p>`}</div><div class="st btw"><b>계획 반영 예상</b><span class="big">${won(M.best.amount)}</span></div><div class="st btw"><b>신용카드로 써도 되는 금액</b><span class="big">${won(M.room)}</span></div><p class="m">미정 일반 지출 ${won(M.flex)} 가운데 이만큼은 신용카드로 써도 공제액이 줄지 않아요.</p></div>`+(L.length?`<div class="mon"><b>항목별 추천</b><span>남은 계획 ${L.length}건</span></div><div class="li">${L.map(i=>{const R=recOf(i,M);return`<div class="it"><span class="ic">${svg(i.j)}</span><div><b>${esc(i.t||i.n||i.j)}</b><span class="${R[0]?'m':'rec'}">${R[1]}</span></div><div class="amt">${won(i.a)}</div></div>`}).join('')}</div>`:'')+`<p class="m" style="padding:0 8px">카드 포인트·할인·전월실적은 고려하지 않아요. 결과는 예상이에요.</p>`+end}
+const seg=(k,o,v,l)=>`<div class="f"><span>${l}</span><div class="seg" role="radiogroup" aria-label="${l}">${o.map(([a,t])=>`<button type="button" role="radio" aria-checked="${v===a}" data-k="${k}" data-v="${a}">${t}</button>`).join('')}</div></div>`;
+const sel=(id,l,o,v)=>`<label class="f"><span>${l}</span><select id="${id}">${o.map(([a,t])=>`<option value="${a}" ${String(a)===String(v)?'selected':''}>${t}</option>`).join('')}</select></label>`;
+function form(){const b=S.b;$('fb').innerHTML=`<div class="btw"><h3>지출계획 추가</h3><span class="m">${svg('x',20)}</span></div><div class="two">${sel('bj','대분류',Object.keys(MAJ).map(x=>[x,x]),b.j)}${sel('bn','소분류',[['','소분류 없음'],...MAJ[b.j].map(x=>[x,x])],b.n)}</div>${NOPE.includes(b.j)?`<p class="warn">보험료는 공제 대상이 아니에요. 적어도 공제액은 늘지 않아 추가하지 않아요.</p>`:b.edit?seg('c',Object.entries(CAT),b.c,'공제 구분'):`<div class="btw"><span>공제 구분: ${CAT[b.c]} <span class="m">(분류에 맞춘 제안)</span></span><button type="button" class="btn" data-edit>바꾸기</button></div>`}<label class="f"><span>대략 얼마나 쓸까요? (원)</span><input class="won" id="bam" inputmode="numeric" placeholder="0" value="${b.am?b.am.toLocaleString():''}"></label><div class="q">${[1e4,1e5,5e5,1e6].map(x=>`<button type="button" class="btn" data-add="${x}">+${x/1e4}만</button>`).join('')}</div>${sel('bs','예정한 달',[6,7,8,9,10,11,12].map(x=>[x,`2027년 ${x}월`]),b.s)}<label class="f"><span>내용 (선택)</span><input id="bt" maxlength="50" value="${esc(b.t)}"></label>${seg('p',Object.entries(PAY),b.p,'결제수단')}<button class="btn pri cta" ${NOPE.includes(b.j)?'disabled style="opacity:.5"':''}>추가</button>`}
+function draw(){const M=model();$('e0').innerHTML=e0();$('e1').innerHTML=e1(model([]));$('sa').innerHTML=stat(M);$('list').innerHTML=list(M);$('ra').innerHTML=reco(M)}
+const finish=(i,p)=>{if(p)i.p=p;S.items=[...S.items.filter(x=>x!==i),i];i.done=1;if(i.s<=ASOF)i.covered=1;S.ask=0};
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+ if(d.ck){const i=S.items.find(x=>x.id==d.ck);if(i.p==='x'&&i.c==='g')S.ask=i.id;else finish(i);draw()}
+ else if(d.pay){const i=S.items.find(x=>x.id===S.ask);if(d.pay==='0')S.ask=0;else finish(i,d.pay);draw()}
+ else if(d.undo){const i=S.items.find(x=>x.id==d.undo);i.done=0;i.covered=0;draw()}
+ else if(d.k){S.b[d.k]=d.v;form();document.querySelector(`[data-k="${d.k}"][data-v="${d.v}"]`).focus()}
+ else if('edit' in d){S.b.edit=1;form()}
+ else if(d.add){S.b.am=Math.min(1e9,S.b.am+ +d.add);$('bam').value=S.b.am.toLocaleString()}});
+document.addEventListener('input',e=>{const i=e.target.id,v=e.target.value,b=S.b;if(i==='bam'){b.am=Math.min(1e9,+v.replace(/\D/g,'')||0);e.target.value=b.am?b.am.toLocaleString():''}else if(i==='bt')b.t=v;else if(i==='bs')b.s=+v;else if(i==='bn')b.n=v;else if(i==='bj'){b.j=v;b.n='';b.c=guess(v);b.edit=0;form();$('bj').focus()}});
+$('fb').addEventListener('submit',e=>{e.preventDefault();const b=S.b;if(NOPE.includes(b.j))return;if(!b.am){$('bam').focus();return}S.items.push({id:S.id++,j:b.j,n:b.n,t:b.t.trim(),c:b.c,a:b.am,s:b.s,p:b.p});b.am=0;b.t='';form();draw()});
+{const T=[ // x,y,폭,이름,구분,[키,속성]
+ [20,40,250,'회원','',[['PK','회원 번호']]],
+ [20,430,250,'세법 버전','',[['PK','세법 버전 번호'],['','귀속연도'],['','버전 순번'],['','상태(초안·적용)'],['','계산 규칙 버전'],['','공제율·한도 값']]],
+ [420,40,290,'연도 기록','',[['PK','연도 기록 번호'],['FK','회원 번호'],['','귀속연도'],['','총급여'],['','근로 시작월·종료월'],['','자녀 수'],['FK','세법 버전 번호 (선택)'],['','수정 버전']]],
+ [850,40,310,'지출계획 항목 (신규)','new',[['PK','항목 번호'],['FK','연도 기록 번호'],['','대분류'],['','소분류 (선택)'],['','내용 (선택)'],['','공제 구분'],['','결제수단'],['','예상 금액'],['','예정한 달'],['','완료한 날짜 (선택)'],['','수정 버전']]],
+ [850,385,310,'카드 자료','',[['PK','카드 자료 번호'],['FK','연도 기록 번호'],['','카드사 이름·기준일'],['','신용·체크 금액 8칸']]],
+ [850,560,310,'현금영수증 자료','',[['PK·FK','연도 기록 번호'],['','기준일'],['','현금영수증 금액 4칸']]],
+ [850,715,310,'기존 지출계획 (이전 후 제거)','old',[['PK·FK','연도 기록 번호'],['','계획 금액 12칸'],['','수정 버전']]]];
+ const box=([x,y,w,n,c,a])=>`<g class="${c}"><rect class="bx" x="${x}" y="${y}" width="${w}" height="${40+a.length*25}" rx="6"/><rect class="hb" x="${x+1}" y="${y+1}" width="${w-2}" height="31" rx="5"/><text class="h" x="${x+12}" y="${y+22}">${n}</text>${a.map(([k,t],i)=>`<text class="k" x="${x+12}" y="${y+54+i*25}">${k}</text><text x="${x+60}" y="${y+54+i*25}">${t}</text>`).join('')}</g>`;
+ const one=(x,y,d)=>`<path class="rl" d="M${x+d*10} ${y-7}v14M${x+d*15} ${y-7}v14"/>`,zo=(x,y,d)=>`<path class="rl" d="M${x+d*10} ${y-7}v14"/><circle class="o" cx="${x+d*21}" cy="${y}" r="5"/>`,many=(x,y,d)=>`<path class="rl" d="M${x+d*14} ${y}L${x} ${y-8}M${x+d*14} ${y}L${x} ${y+8}"/><circle class="o" cx="${x+d*20}" cy="${y}" r="5"/>`;
+ const ln=(x1,y1,m,x2,y2,a,b)=>`<path class="rl" d="M${x1} ${y1}H${m}V${y2}H${x2}"/>`+a(x1,y1,1)+b(x2,y2,-1);
+ $('erd').innerHTML=ln(270,75,345,420,75,one,many)+ln(270,500,345,420,245,zo,many)+ln(710,75,780,850,75,one,many)+ln(710,130,800,850,430,one,many)+ln(710,175,780,850,600,one,zo)+ln(710,220,760,850,755,one,zo)+T.map(box).join('');}
+const boot=d=>{if(d?.b?.j)S=d;form();draw();window.claude?.hot?.snapshot?.(()=>S)};
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
+}</script></body></html>
