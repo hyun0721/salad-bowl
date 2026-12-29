@@ -35,23 +35,25 @@ import java.util.stream.Stream;
 public class TaxRecordService {
 
     // "올해"는 한국 시각 기준이다. 서버 시계는 UTC라 그대로 쓰면 1월 1일 0~9시에 전년도가 올해가 된다.
-    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+    static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
     private final TaxYearRecordRepository records;
     private final TaxCardStatementRepository cards;
     private final TaxCashReceiptRepository cashReceipts;
     private final TaxSpendingPlanRepository plans;
+    private final TaxPlanItemRepository planItems;
     private final TaxLawService laws;
     private final TaxLawVersionRepository lawVersions;
     private final Clock clock;
 
     public TaxRecordService(TaxYearRecordRepository records, TaxCardStatementRepository cards,
                             TaxCashReceiptRepository cashReceipts, TaxSpendingPlanRepository plans,
-                            TaxLawService laws, TaxLawVersionRepository lawVersions, Clock clock) {
+                            TaxPlanItemRepository planItems, TaxLawService laws, TaxLawVersionRepository lawVersions, Clock clock) {
         this.records = records;
         this.cards = cards;
         this.cashReceipts = cashReceipts;
         this.plans = plans;
+        this.planItems = planItems;
         this.laws = laws;
         this.lawVersions = lawVersions;
         this.clock = clock;
@@ -88,7 +90,7 @@ public class TaxRecordService {
         return new SavedYear(false, view(records.saveAndFlush(record)));
     }
 
-    /** 연도 기록과 딸린 카드 자료·현금영수증 자료·지출계획을 지운다(딸린 행은 DB의 ON DELETE CASCADE). */
+    /** 연도 기록과 딸린 카드 자료·현금영수증 자료·지출계획·계획 항목을 지운다(딸린 행은 DB의 ON DELETE CASCADE). */
     @Transactional
     public void deleteYear(long userId, int year, long rowVersion) {
         TaxYearRecord record = lockOwned(userId, year);
@@ -248,7 +250,9 @@ public class TaxRecordService {
         return new TaxYearView(record.getTaxYear(), record.getRowVersion(), record.getTotalSalary(),
                 record.getWorkStartMonth(), record.getWorkEndMonth(), record.getChildCount(), lawVersion,
                 !Objects.equals(record.getLawVersionId(), currentLawVersionId),
-                cardViews, cashView, plan, SpendingTotals.of(cardRows, cash), blankCount,
+                cardViews, cashView, plan,
+                planItems.findByRecordIdOrderByPlannedMonthAscIdAsc(record.getId()).stream()
+                        .map(TaxPlanItem::toView).toList(), SpendingTotals.of(cardRows, cash), blankCount,
                 !cardRows.isEmpty() || cash != null, asOfDates > 1);
     }
 

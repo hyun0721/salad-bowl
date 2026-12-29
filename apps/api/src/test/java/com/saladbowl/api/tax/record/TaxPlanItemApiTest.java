@@ -1,0 +1,369 @@
+package com.saladbowl.api.tax.record;
+
+import com.jayway.jsonpath.JsonPath;
+import com.saladbowl.api.common.ApiException;
+import com.saladbowl.api.support.IntegrationTest;
+import com.saladbowl.api.support.TestAuth;
+import com.saladbowl.api.support.TestAuth.AuthedUser;
+import com.saladbowl.api.support.TestClock;
+import com.saladbowl.api.tax.record.TaxPlanItemDtos.DeductionCategory;
+import com.saladbowl.api.tax.record.TaxPlanItemDtos.PaymentMethod;
+import com.saladbowl.api.tax.record.TaxPlanItemDtos.PlanItemRequest;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+import static com.saladbowl.api.support.TestTaxRecords.URL;
+import static com.saladbowl.api.support.TestTaxRecords.createYear;
+import static com.saladbowl.api.support.TestTaxRecords.planBody;
+import static com.saladbowl.api.support.TestTaxRecords.putPlan;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/** 지출계획 항목의 저장·완료·되돌리기와 소유자 확인. 금액과 내용은 모두 합성값이고 테스트의 오늘은 한국 시각 2026-06-15다. */
+@Import(TestClock.Config.class)
+class TaxPlanItemApiTest extends IntegrationTest {
+
+    private static final long MAX = 9_999_999_999_999L;
+
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    JdbcTemplate jdbc;
+    @Autowired
+    TestClock clock;
+    @Autowired
+    TaxPlanItemService service;
+
+    AuthedUser owner;
+    long yearVersion;
+
+    @BeforeEach
+    void createOwnerYear() throws Exception {
+        owner = TestAuth.signupAndLogin(mvc, "owner@example.test", "소유자");
+        yearVersion = createYear(mvc, owner, 2026);
+    }
+
+    @AfterEach
+    void resetClock() {
+        clock.reset();
+    }
+
+    private static String body(String category, String method, Object amount, Object month, Long rowVersion) {
+        return """
+                {"categoryMajor": "생활", "categoryMinor": "가구/가전", "description": "세탁기 교체",
+                 "deductionCategory": "%s", "paymentMethod": "%s", "amount": %s, "plannedMonth": %s, "rowVersion": %s}
+                """.formatted(category, method, amount, month, rowVersion);
+    }
+
+    private static final String WASHER = body("GENERAL", "UNDECIDED", 2_000_000, 10, null);
+
+    private ResultActions send(MockHttpServletRequestBuilder request, AuthedUser user, String json) throws Exception {
+        return mvc.perform(request.header("Authorization", user.bearer())
+                .contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    private ResultActions add(AuthedUser user, int year, String json) throws Exception {
+        return send(post(URL + "/" + year + "/plan-items"), user, json);
+    }
+
+    private long addId(AuthedUser user, int year, String json) throws Exception {
+        String response = add(user, year, json).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        List<Number> ids = JsonPath.read(response, "$.planItems[*].id");
+        return ids.stream().mapToLong(Number::longValue).max().orElseThrow();
+    }
+
+    private static String item(int year, long id) {
+        return URL + "/" + year + "/plan-items/" + id;
+    }
+
+    private ResultActions complete(long id, String json) throws Exception {
+        return send(post(item(2026, id) + "/complete"), owner, json);
+    }
+
+    private ResultActions read(int year) throws Exception {
+        return mvc.perform(get(URL + "/" + year).header("Authorization", owner.bearer())).andExpect(status().isOk());
+    }
+
+    private int count() {
+        return jdbc.queryForObject("SELECT count(*) FROM tax_plan_items", Integer.class);
+    }
+
+    @Test
+    void savesEditsAndDeletesItems() throws Exception {
+        read(2026).andExpect(jsonPath("$.planItems", hasSize(0)));
+        long washer = addId(owner, 2026, WASHER);
+        add(owner, 2026, """
+                {"categoryMajor": "  문화/여가 ", "categoryMinor": " ", "deductionCategory": "CULTURE",
+                 "paymentMethod": "CREDIT", "amount": 200000, "plannedMonth": 7}
+                """)
+                .andExpect(status().isCreated())
+                // 예정한 달 순서다.
+                .andExpect(jsonPath("$.planItems[*].plannedMonth", contains(7, 10)))
+                .andExpect(jsonPath("$.planItems[0].categoryMajor").value("문화/여가"))
+                .andExpect(jsonPath("$.planItems[0].categoryMinor").value(nullValue()))
+                .andExpect(jsonPath("$.planItems[0].description").value(nullValue()))
+                .andExpect(jsonPath("$.planItems[1].description").value("세탁기 교체"))
+                .andExpect(jsonPath("$.planItems[1].paymentMethod").value("UNDECIDED"))
+                .andExpect(jsonPath("$.planItems[1].amount").value(2_000_000))
+                .andExpect(jsonPath("$.planItems[1].completedOn").value(nullValue()))
+                .andExpect(jsonPath("$.rowVersion").value(yearVersion))
+                .andExpect(jsonPath("$.totals.creditCulture").value(0));
+
+        send(put(item(2026, washer)), owner, body("MARKET", "DEBIT_CASH", 1, 1, 0L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.planItems[0].id").value(washer))
+                .andExpect(jsonPath("$.planItems[0].rowVersion").value(1))
+                .andExpect(jsonPath("$.planItems[0].deductionCategory").value("MARKET"))
+                .andExpect(jsonPath("$.planItems[0].amount").value(1));
+
+        mvc.perform(delete(item(2026, washer)).param("rowVersion", "1").header("Authorization", owner.bearer()))
+                .andExpect(status().isNoContent());
+        read(2026).andExpect(jsonPath("$.planItems", hasSize(1)));
+    }
+
+    @Test
+    void staleVersionIsConflictForEveryWrite() throws Exception {
+        long id = addId(owner, 2026, WASHER);
+        send(put(item(2026, id)), owner, body("GENERAL", "CREDIT", 500_000, 9, 0L)).andExpect(status().isOk());
+
+        for (Long stale : new Long[]{0L, null}) {
+            send(put(item(2026, id)), owner, body("GENERAL", "CREDIT", 1, 1, stale)).andExpect(status().isConflict());
+        }
+        complete(id, "{\"rowVersion\": 0}").andExpect(status().isConflict());
+        send(post(item(2026, id) + "/reopen"), owner, "{\"rowVersion\": 0}").andExpect(status().isConflict());
+        mvc.perform(delete(item(2026, id)).param("rowVersion", "0").header("Authorization", owner.bearer()))
+                .andExpect(status().isConflict());
+        read(2026).andExpect(jsonPath("$.planItems[0].amount").value(500_000))
+                .andExpect(jsonPath("$.planItems[0].completedOn").value(nullValue()));
+    }
+
+    @Test
+    void completingSetsTheKoreanDateAndCanBeUndone() throws Exception {
+        long id = addId(owner, 2026, WASHER);
+        // UTC로는 6월 30일, 한국 시각으로는 7월 1일이다.
+        clock.set(Instant.parse("2026-06-30T15:30:00Z"));
+
+        // 미정이던 일반 지출은 결제수단을 정해야 완료된다.
+        complete(id, "{\"rowVersion\": 0}").andExpect(status().isBadRequest());
+        complete(id, "{\"rowVersion\": 0, \"paymentMethod\": \"UNDECIDED\"}").andExpect(status().isBadRequest());
+        // 요청에 날짜를 넣어도 쓰지 않는다.
+        complete(id, "{\"rowVersion\": 0, \"paymentMethod\": \"CREDIT\", \"completedOn\": \"2026-01-01\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.planItems[0].completedOn").value("2026-07-01"))
+                .andExpect(jsonPath("$.planItems[0].paymentMethod").value("CREDIT"))
+                .andExpect(jsonPath("$.planItems[0].rowVersion").value(1));
+
+        // 완료한 계획은 다시 완료하거나 고칠 수 없다.
+        complete(id, "{\"rowVersion\": 1}").andExpect(status().isBadRequest());
+        send(put(item(2026, id)), owner, body("GENERAL", "CREDIT", 1, 1, 1L)).andExpect(status().isBadRequest());
+
+        send(post(item(2026, id) + "/reopen"), owner, "{\"rowVersion\": 1}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.planItems[0].completedOn").value(nullValue()))
+                .andExpect(jsonPath("$.planItems[0].paymentMethod").value("CREDIT"));
+    }
+
+    @Test
+    void methodNeutralItemsCompleteWithoutAMethod() throws Exception {
+        long id = addId(owner, 2026, body("MARKET", "UNDECIDED", 300_000, 9, null));
+        complete(id, "{\"rowVersion\": 0}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.planItems[0].completedOn").value("2026-06-15"))
+                .andExpect(jsonPath("$.planItems[0].paymentMethod").value("UNDECIDED"));
+    }
+
+    @Test
+    void completionDateStaysInsideTheTaxYear() throws Exception {
+        createYear(mvc, owner, 2027);
+        long next = addId(owner, 2027, WASHER);
+        send(post(item(2027, next) + "/complete"), owner, "{\"rowVersion\": 0, \"paymentMethod\": \"CREDIT\"}")
+                .andExpect(status().isBadRequest());
+
+        long id = addId(owner, 2026, WASHER);
+        // 한국 시각 2027-01-01 00:30
+        clock.set(Instant.parse("2026-12-31T15:30:00Z"));
+        complete(id, "{\"rowVersion\": 0, \"paymentMethod\": \"CREDIT\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.planItems[0].completedOn").value("2026-12-31"));
+        send(post(item(2027, next) + "/complete"), owner, "{\"rowVersion\": 0, \"paymentMethod\": \"CREDIT\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.planItems[0].completedOn").value("2027-01-01"));
+    }
+
+    @Test
+    void transitIsOnlyForYearsThatHaveIt() throws Exception {
+        createYear(mvc, owner, 2027);
+        String transit = body("TRANSIT", "CREDIT", 50_000, 8, null);
+        add(owner, 2026, transit).andExpect(status().isCreated());
+        add(owner, 2027, transit).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsInvalidItems() throws Exception {
+        List<String> invalid = List.of(
+                body("GENERAL", "CREDIT", 0, 7, null),
+                body("GENERAL", "CREDIT", -1, 7, null),
+                body("GENERAL", "CREDIT", MAX + 1, 7, null),
+                body("GENERAL", "CREDIT", 1000.5, 7, null),
+                body("GENERAL", "CREDIT", null, 7, null),
+                body("GENERAL", "CREDIT", 1000, 0, null),
+                body("GENERAL", "CREDIT", 1000, 13, null),
+                body("GENERAL", "CREDIT", 1000, 7.5, null),
+                body("INSURANCE", "CREDIT", 1000, 7, null),
+                body("GENERAL", "CASH", 1000, 7, null),
+                WASHER.replace("\"생활\"", "\"  \""),
+                WASHER.replace("\"생활\"", "null"),
+                WASHER.replace("생활", "가".repeat(101)),
+                WASHER.replace("가구/가전", "가".repeat(101)),
+                WASHER.replace("세탁기 교체", "가".repeat(51)),
+                WASHER.replace("세탁기 교체", "세탁기\\u0000"),
+                "{}");
+        for (String json : invalid) {
+            add(owner, 2026, json)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        }
+        assertThat(count()).isZero();
+
+        add(owner, 2026, WASHER.replace("세탁기 교체", "가".repeat(50))).andExpect(status().isCreated());
+    }
+
+    @Test
+    void totalOfTheYearIsCapped() throws Exception {
+        long big = addId(owner, 2026, body("GENERAL", "CREDIT", MAX - 1, 7, null));
+        long small = addId(owner, 2026, body("GENERAL", "CREDIT", 1, 8, null));
+        add(owner, 2026, body("GENERAL", "CREDIT", 1, 8, null)).andExpect(status().isBadRequest());
+        send(put(item(2026, small)), owner, body("GENERAL", "CREDIT", 2, 8, 0L)).andExpect(status().isBadRequest());
+
+        // 완료한 계획도 합계에 들어간다.
+        complete(big, "{\"rowVersion\": 0}").andExpect(status().isOk());
+        add(owner, 2026, body("GENERAL", "CREDIT", 1, 8, null)).andExpect(status().isBadRequest());
+        read(2026).andExpect(jsonPath("$.planItems", hasSize(2)))
+                .andExpect(jsonPath("$.planItems[1].amount").value(1));
+    }
+
+    @Test
+    void concurrentAddsNeverExceedTheItemLimit() throws Exception {
+        long ownerId = jdbc.queryForObject("SELECT owner_id FROM tax_year_records", Long.class);
+        jdbc.update("""
+                INSERT INTO tax_plan_items (record_id, category_major, deduction_category, payment_method, amount, planned_month)
+                SELECT r.id, '생활', 'GENERAL', 'CREDIT', 1000, 7 FROM tax_year_records r, generate_series(1, 97)
+                """);
+        PlanItemRequest request = new PlanItemRequest("생활", null, null, DeductionCategory.GENERAL,
+                PaymentMethod.CREDIT, 1000L, 7, null);
+        int threads = 8;
+        CountDownLatch start = new CountDownLatch(1);
+        List<String> results = new ArrayList<>();
+        try (var pool = Executors.newFixedThreadPool(threads)) {
+            Callable<String> call = () -> {
+                start.await();
+                try {
+                    service.add(ownerId, 2026, request);
+                    return "OK";
+                } catch (ApiException e) {
+                    return e.code().name();
+                }
+            };
+            List<Future<String>> futures = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                futures.add(pool.submit(call));
+            }
+            start.countDown();
+            for (Future<String> future : futures) {
+                results.add(future.get());
+            }
+        }
+
+        assertThat(results).filteredOn("OK"::equals).hasSize(3);
+        assertThat(results).filteredOn("VALIDATION_FAILED"::equals).hasSize(threads - 3);
+        assertThat(count()).isEqualTo(TaxPlanItemDtos.MAX_ITEMS);
+    }
+
+    @Test
+    void anotherMembersItemAndAnotherYearsItemAreNotFound() throws Exception {
+        long mine = addId(owner, 2026, WASHER);
+        AuthedUser stranger = TestAuth.signupAndLogin(mvc, "stranger@example.test", "남");
+        // 연도 기록이 없는 회원도, 자기 연도 기록이 있는 회원도 같은 404다. 없는 번호와 응답이 같다.
+        assertAllNotFound(stranger, 2026, mine);
+        createYear(mvc, stranger, 2026);
+        String othersItem = assertAllNotFound(stranger, 2026, mine);
+        assertThat(assertAllNotFound(stranger, 2026, 999_999_999L)).isEqualTo(othersItem);
+        // 내 항목이라도 다른 연도의 경로로는 닿지 않는다.
+        createYear(mvc, owner, 2025);
+        assertAllNotFound(owner, 2025, mine);
+
+        read(2026).andExpect(jsonPath("$.planItems", hasSize(1)))
+                .andExpect(jsonPath("$.planItems[0].rowVersion").value(0))
+                .andExpect(jsonPath("$.planItems[0].completedOn").value(nullValue()));
+        mvc.perform(get(URL + "/2026").header("Authorization", stranger.bearer()))
+                .andExpect(jsonPath("$.planItems", hasSize(0)));
+    }
+
+    private String assertAllNotFound(AuthedUser user, int year, long id) throws Exception {
+        String response = send(put(item(year, id)), user, body("GENERAL", "CREDIT", 1, 1, 0L))
+                .andExpect(status().isNotFound()).andReturn().getResponse().getContentAsString();
+        send(post(item(year, id) + "/complete"), user, "{\"rowVersion\": 0, \"paymentMethod\": \"CREDIT\"}")
+                .andExpect(status().isNotFound());
+        send(post(item(year, id) + "/reopen"), user, "{\"rowVersion\": 0}").andExpect(status().isNotFound());
+        mvc.perform(delete(item(year, id)).param("rowVersion", "0").header("Authorization", user.bearer()))
+                .andExpect(status().isNotFound());
+        return response;
+    }
+
+    @Test
+    void deletingTheYearDeletesItsItemsOnly() throws Exception {
+        createYear(mvc, owner, 2025);
+        addId(owner, 2025, WASHER);
+        addId(owner, 2026, WASHER);
+
+        mvc.perform(delete(URL + "/2026").param("rowVersion", Long.toString(yearVersion))
+                .header("Authorization", owner.bearer())).andExpect(status().isNoContent());
+
+        assertThat(count()).isEqualTo(1);
+        read(2025).andExpect(jsonPath("$.planItems", hasSize(1)));
+    }
+
+    @Test
+    void oldPlanKeepsWorkingNextToItems() throws Exception {
+        addId(owner, 2026, WASHER);
+        putPlan(mvc, owner, 2026, planBody(null, 0L, 0L, 900_000L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.plan.general.flexible").value(900_000))
+                .andExpect(jsonPath("$.planItems", hasSize(1)));
+    }
+
+    @Test
+    void requiresLogin() throws Exception {
+        for (MockHttpServletRequestBuilder request : List.of(post(URL + "/2026/plan-items"), put(item(2026, 1)),
+                post(item(2026, 1) + "/complete"), post(item(2026, 1) + "/reopen"))) {
+            mvc.perform(request.contentType(MediaType.APPLICATION_JSON).content(WASHER))
+                    .andExpect(status().isUnauthorized());
+        }
+        mvc.perform(delete(item(2026, 1)).param("rowVersion", "0")).andExpect(status().isUnauthorized());
+    }
+}
