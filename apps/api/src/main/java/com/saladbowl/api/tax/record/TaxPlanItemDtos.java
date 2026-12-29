@@ -33,7 +33,7 @@ public final class TaxPlanItemDtos {
             @WholeNumber Long rowVersion) {
     }
 
-    /** paymentMethod는 미정이던 결제수단을 완료하면서 정할 때 보낸다. 완료한 날짜는 서버가 정하므로 받지 않는다. */
+    /** paymentMethod는 미정이던 결제수단을 완료하면서 정할 때만 쓴다. 완료한 날짜는 서버가 정하므로 받지 않는다. */
     public record CompleteRequest(PaymentMethod paymentMethod, @NotNull @WholeNumber Long rowVersion) {
     }
 

@@ -62,7 +62,9 @@ public class TaxPlanItemService {
         TaxPlanItem item = requireItem(records.lockOwned(userId, year), itemId);
         requireRowVersion(item.getRowVersion(), request.rowVersion());
         requireRemaining(item);
-        PaymentMethod method = request.paymentMethod() == null ? item.getPaymentMethod() : request.paymentMethod();
+        // 이미 정한 결제수단은 요청 값으로 바꾸지 않는다.
+        PaymentMethod method = item.getPaymentMethod() == PaymentMethod.UNDECIDED && request.paymentMethod() != null
+                ? request.paymentMethod() : item.getPaymentMethod();
         if (method == PaymentMethod.UNDECIDED && item.getDeductionCategory() == DeductionCategory.GENERAL) {
             throw invalid("paymentMethod: 무엇으로 결제했는지 골라 주세요");
         }

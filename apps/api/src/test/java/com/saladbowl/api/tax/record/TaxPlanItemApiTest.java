@@ -198,6 +198,17 @@ class TaxPlanItemApiTest extends IntegrationTest {
     }
 
     @Test
+    void completingKeepsADecidedMethodAndCompletedItemsCanBeDeleted() throws Exception {
+        long id = addId(owner, 2026, body("GENERAL", "CREDIT", 300_000, 9, null));
+        complete(id, "{\"rowVersion\": 0, \"paymentMethod\": \"DEBIT_CASH\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.planItems[0].paymentMethod").value("CREDIT"));
+        mvc.perform(delete(item(2026, id)).param("rowVersion", "1").header("Authorization", owner.bearer()))
+                .andExpect(status().isNoContent());
+        assertThat(count()).isZero();
+    }
+
+    @Test
     void completionDateStaysInsideTheTaxYear() throws Exception {
         createYear(mvc, owner, 2027);
         long next = addId(owner, 2027, WASHER);
@@ -221,6 +232,8 @@ class TaxPlanItemApiTest extends IntegrationTest {
         String transit = body("TRANSIT", "CREDIT", 50_000, 8, null);
         add(owner, 2026, transit).andExpect(status().isCreated());
         add(owner, 2027, transit).andExpect(status().isBadRequest());
+        long id = addId(owner, 2027, WASHER);
+        send(put(item(2027, id)), owner, body("TRANSIT", "CREDIT", 50_000, 8, 0L)).andExpect(status().isBadRequest());
     }
 
     @Test
@@ -346,6 +359,13 @@ class TaxPlanItemApiTest extends IntegrationTest {
 
         assertThat(count()).isEqualTo(1);
         read(2025).andExpect(jsonPath("$.planItems", hasSize(1)));
+    }
+
+    @Test
+    void deletingTheMemberDeletesTheirItems() throws Exception {
+        addId(owner, 2026, WASHER);
+        jdbc.update("DELETE FROM users");
+        assertThat(count()).isZero();
     }
 
     @Test
