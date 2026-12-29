@@ -98,8 +98,9 @@ class PlanForecastTest {
         assertThat(counted(asOf, 8, LocalDate.of(YEAR, 6, 19))).isFalse();
         assertThat(counted(asOf, 8, asOf)).isFalse();
         assertThat(counted(asOf, 8, LocalDate.of(YEAR, 6, 21))).isTrue();
-        // 예정한 5월이 자료에 다 들어온 뒤 완료하면 5월에 쓴 것으로 보아 두 번 세지 않는다.
-        assertThat(counted(MAY_31, 5, asOf)).isFalse();
+        // 5월 계획을 6월에 썼으면 5월 자료를 넣은 뒤에도 6월 지출로 남는다.
+        assertThat(counted(MAY_31, 5, LocalDate.of(YEAR, 6, 10))).isTrue();
+        assertThat(counted(LocalDate.of(YEAR, 12, 31), 12, LocalDate.of(YEAR, 12, 31))).isFalse();
     }
 
     @Test
@@ -125,12 +126,12 @@ class PlanForecastTest {
         PlanForecast below = forecast(NONE, null, item(1, GENERAL, UNDECIDED, 1_000_000, 7, null));
         assertThat(below.advice()).containsExactly(new ItemAdvice(1, Advice.SAME_NOW));
         assertThat(below.creditRoom()).isEqualTo(1_000_000L);
-        // 이미 기본한도를 채워 어느 쪽으로 써도 늘지 않는다. 신용카드 누계가 최저사용금액을 넘어 creditRoom은 0원이다.
+        // 이미 기본한도를 채워 어느 쪽으로 써도 늘지 않는다. 신용카드로 다 써도 줄지 않으므로 creditRoom은 전액이다.
         PlanForecast full = forecast(totals(13_000_000, 0, 0, 0, 20_000_000, 0, 0, 0, 0, 0, 0, 0), MAY_31,
                 item(1, GENERAL, UNDECIDED, 1_000_000, 7, null));
         assertThat(full.advice()).containsExactly(new ItemAdvice(1, Advice.SAME_NOW));
         assertThat(full.difference()).isZero();
-        assertThat(full.creditRoom()).isZero();
+        assertThat(full.creditRoom()).isEqualTo(1_000_000L);
     }
 
     @Test
@@ -141,6 +142,26 @@ class PlanForecastTest {
                 .containsExactly(new ItemAdvice(1, Advice.DEBIT_CASH));
         assertThat(PlanForecast.of(2027, 80_000_000L, 0, credit, culture, null, LAW_2027).advice())
                 .containsExactly(new ItemAdvice(1, Advice.METHOD_NEUTRAL));
+    }
+
+    @Test
+    void decidedItemsAreNeutralOnlyWhenTheMethodDoesNotMatter() {
+        PlanForecast f = forecast(MOCKUP, MAY_31, item(1, MARKET, CREDIT, 1_000, 7, null),
+                item(2, GENERAL, CREDIT, 1_000, 7, null));
+        assertThat(f.advice()).containsExactly(new ItemAdvice(1, Advice.METHOD_NEUTRAL),
+                new ItemAdvice(2, Advice.DECIDED));
+    }
+
+    /** 2026년 고소득은 문화체육도 결제수단에 따라 달라진다. 일반을 신용카드로 써도 되는 금액과 항목 추천은 따로 정한다. */
+    @Test
+    void generalAndCultureUndecidedAboveTheBoundaryIn2026() {
+        PlanForecast f = PlanForecast.of(2026, 80_000_000L, 0, totals(15_000_000, 0, 0, 0, 5_000_000, 0, 0, 0, 0, 0, 0, 0),
+                List.of(item(1, GENERAL, UNDECIDED, 3_000_000, 7, null), item(2, CULTURE, UNDECIDED, 4_000_000, 7, null)),
+                null, LAW_2026);
+        // 신용 1,500만 + 체크 1,200만에서 최저사용금액 2,000만을 뺀 700만 × 30%
+        assertThat(f.deduction().amount()).isEqualTo(2_100_000L);
+        assertThat(f.creditRoom()).isEqualTo(3_000_000L);
+        assertThat(f.advice()).containsExactly(new ItemAdvice(1, Advice.DEBIT_CASH), new ItemAdvice(2, Advice.DEBIT_CASH));
     }
 
     /** 임의의 누계와 계획에서 예상은 미정 금액의 어떤 배분보다 작지 않고, creditRoom만큼 신용카드로 써도 줄지 않는다. */

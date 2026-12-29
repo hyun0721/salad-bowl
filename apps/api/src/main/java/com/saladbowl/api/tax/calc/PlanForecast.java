@@ -16,10 +16,11 @@ import java.util.List;
  * 평소 생활비는 들어 있지 않다. 근로기간 밖의 달도 다른 자료처럼 입력한 그대로 더한다(D03).
  *
  * @param deduction       예상 사용액으로 계산한 결과
- * @param difference      미정인 금액을 지금까지의 결제수단 비율대로 쓸 때보다 늘어나는 소득공제액
+ * @param difference      미정인 금액을 지금까지의 결제수단 비율대로 쓸 때보다 늘어나는 소득공제액. 사용액이 없으면 비율도 없어 전부 신용카드로 쓸 때와 비교한다
  * @param completedAmount 완료했지만 입력자료에 아직 없어 예상에 넣은 금액
  * @param undecidedGeneral 결제수단이 미정인 일반 지출의 합
- * @param creditRoom      undecidedGeneral 가운데 신용카드로 써도 공제액이 줄지 않는 금액
+ * @param creditRoom      undecidedGeneral 가운데 신용카드로 써도 공제액이 줄지 않는 금액.
+ *                        한도를 이미 채웠을 때처럼 어느 쪽으로 써도 같으면 전액이다
  * @param advice          남은 계획의 항목별 추천. 예정한 달 순서다
  */
 public record PlanForecast(DeductionResult deduction, long difference, long completedAmount,
@@ -63,22 +64,22 @@ public record PlanForecast(DeductionResult deduction, long difference, long comp
         long undecidedGeneral = plan.general().flexible();
         long room = Math.max(0, fixedOnly.threshold() - fixedOnly.credit());
         List<ItemAdvice> advice = counted.stream().filter(i -> i.completedOn() == null)
-                .map(i -> new ItemAdvice(i.id(), i.paymentMethod() != PaymentMethod.UNDECIDED ? Advice.DECIDED
-                        : dependsOnMethod(i.deductionCategory(), totalSalary, law) ? undecided
-                        : Advice.METHOD_NEUTRAL)).toList();
+                .map(i -> new ItemAdvice(i.id(), !dependsOnMethod(i.deductionCategory(), totalSalary, law) ? Advice.METHOD_NEUTRAL
+                        : i.paymentMethod() != PaymentMethod.UNDECIDED ? Advice.DECIDED : undecided)).toList();
         return new PlanForecast(creditWins ? allCredit : allDebit,
                 Recommender.recommend(totalSalary, childCount, totals, plan, law).difference(),
                 counted.stream().filter(i -> i.completedOn() != null).mapToLong(PlanItemView::amount).sum(),
-                undecidedGeneral, Math.min(undecidedGeneral, room), advice);
+                undecidedGeneral, undecided == Advice.DEBIT_CASH ? Math.min(undecidedGeneral, room) : undecidedGeneral,
+                advice);
     }
 
     /**
-     * 남은 계획은 예정한 달이 기준일 안에 다 지나기 전까지 센다. 완료한 계획은 완료한 날의 지출로 보되,
-     * 예정한 달이 이미 자료에 다 들어온 뒤에 완료한 것은 그 달에 쓴 것으로 보아 두 번 세지 않는다.
+     * 남은 계획은 예정한 달이 기준일 안에 다 지나기 전까지, 완료한 계획은 기준일이 완료한 날에 이르기 전까지 센다.
+     * 예정한 달이 자료에 다 들어온 뒤에 완료한 계획은 저장할 때 완료한 날을 그 달 말일로 두어 여기서 빠진다.
      */
     private static boolean counted(PlanItemView item, int year, LocalDate asOf) {
-        return !monthCovered(item, year, asOf)
-                && (item.completedOn() == null || asOf == null || item.completedOn().isAfter(asOf));
+        return item.completedOn() == null ? !monthCovered(item, year, asOf)
+                : asOf == null || item.completedOn().isAfter(asOf);
     }
 
     private static boolean monthCovered(PlanItemView item, int year, LocalDate asOf) {
