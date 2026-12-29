@@ -189,7 +189,7 @@ Pages는 Deployments에서 이전 배포로 Rollback한다. Render는 이전 커
 |---|---|
 | keepalive가 멈춤 | Cloudflare Workers의 `salad-bowl-keepalive` → Cron Events 실패 여부와 `API_HEALTH_URL`의 UP 응답을 확인한다. 보조 GitHub 예약 실행은 공개 저장소에서 60일 활동이 없으면 꺼질 수 있으므로 Actions → keepalive → Enable workflow 후 수동 실행한다. |
 | sleep 뒤 API가 429 challenge(`cf-mitigated: challenge`)를 반환 | 브라우저로 `https://<render-host>/actuator/health`를 열어 깨우고 3~4분 기다린다. Worker Cron Events 실패 여부를 확인한다. [이슈 #92](https://github.com/hyun0721/salad-bowl/issues/92). |
-| 배포 뒤 화면의 CSS가 대부분 빠지고 새로고침해도 그대로임 | 서비스 워커가 설치 중 CSS 대신 받은 HTML을 저장한 상태다. `scripts/smoke.sh`로 서버의 js·css가 정상인지 먼저 확인한다. 정상이면 앱을 다시 열어 “새 버전이 있어요” → 새로고침을 누른다. 알림이 없으면 브라우저에서 이 사이트의 데이터를 지우고, iPhone 홈 화면 앱은 삭제한 뒤 다시 추가한다(다시 로그인해야 한다). |
+| 배포 뒤 화면의 CSS가 대부분 빠지고 새로고침해도 그대로임 | 서비스 워커가 설치 중 CSS 대신 받은 HTML을 저장한 상태다. `scripts/smoke.sh`로 서버의 js·css가 정상인지 먼저 확인한다. 정상이면 설정 → 앱 새로고침의 새로고침을 누른다. 저장된 앱 파일을 버리고 다시 받으며, 로그인과 화면 설정은 유지된다. CSS가 빠진 화면에서는 설정 창의 내용이 화면 맨 아래에 나올 수 있다. 버튼이 없는 이전 버전이면 앱을 다시 열어 “새 버전이 있어요” → 새로고침을 누른다. 그래도 고쳐지지 않으면 브라우저에서 이 사이트의 데이터를 지우고, iPhone 홈 화면 앱은 삭제한 뒤 다시 추가한다(다시 로그인해야 한다). |
 | 새 버전을 배포했는데 “새 버전이 있어요”가 나오지 않음 | 받은 파일이 빌드 결과와 다르면 설치를 멈추고 이전 버전을 유지한다. 다음 확인(1시간마다, 화면에 돌아올 때) 때 다시 시도한다. 계속되면 6장의 `checkPrecache.mjs`로 배포된 파일을 확인한다. |
 | `/api/*`가 HTML을 반환함 | Function 경로, `_routes.json`, `API_ORIGIN`과 Pages 재배포 여부를 확인한다. 화면에는 “요청을 처리하지 못했습니다.”로 표시될 수 있으므로 응답 형식도 확인한다. |
 | health가 계속 실패함 | 약 3~4분의 기동 시간을 기다린 뒤 Render 로그에서 DB 연결, `sslmode=require`, 세션 풀러 사용자 이름을 확인한다. Spring이 빠진 환경변수를 `${DB_USERNAME}` 같은 문자열로 처리할 수 있어 “값 없음” 대신 DB 인증 오류 또는 “app.jwt.secret must be at least 32 bytes”로 나타날 수 있으므로 GitHub Environment 값과 sync-config 실행 여부를 확인한다. |

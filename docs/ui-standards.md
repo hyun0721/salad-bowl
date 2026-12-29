@@ -84,6 +84,7 @@ Salad Bowl 앱 전체의 화면 정책이며, 새 화면과 수정하는 화면�
 | 이동 조각을 쓰는 모음의 선택 배경·그림자 | `--segment-selected-background: transparent`·`--segment-selected-shadow: none` |
 
 - 즉시 반영되는 설정은 Switch, 저장 시 반영되는 선택은 Checkbox라는 기존 구분은 그대로다.
+- 설정 창은 항목마다 왼쪽에 이름, 오른쪽에 컨트롤을 한 줄로 둔다. 화면 모드처럼 짧은 값 전환은 아이콘 없는 `SegmentedControl`을 쓰고, 앱 새로고침 같은 동작은 `1px solid var(--line)` 구분선 아래에 둔다.
 
 ## 문구와 정보의 우선순위
 
@@ -277,7 +278,7 @@ Salad Bowl 앱 전체의 화면 정책이며, 새 화면과 수정하는 화면�
 | 부품 | 쓰는 상황 | 쓰지 않는 상황 → 대신 | 확인한 상태 |
 |---|---|---|---|
 | `Select` | 목록을 펼쳐 하나를 고름(그룹, 멤버, 분류, 월) | 늘 펼쳐 둘 짧은 선택 → `SegmentedControl`, 여러 개 → `Checkbox` | 비활성, 자리 문구, 항목 아이콘, 필수(`requiredMessage`: 고르지 않고 제출하면 칸 아래 문구). 로딩과 그 밖의 오류는 사용처가 처리한다 |
-| `SegmentedControl` | 늘 하나가 선택된 짧은 값 전환(거래 범위, 추이 기간) | 아래 패널이 바뀜 → `Tabs`, 항목이 많음 → `Select` | 항목별 비활성. 선택 해제는 되지 않는다 |
+| `SegmentedControl` | 늘 하나가 선택된 짧은 값 전환(거래 범위, 추이 기간, 화면 모드) | 아래 패널이 바뀜 → `Tabs`, 항목이 많음 → `Select` | 항목별 비활성. 선택 해제는 되지 않는다 |
 | `Tabs` | 고른 탭의 패널만 보이는 전환(로그인·가입, 분석 단계) | 패널 없이 값만 바꿈 → `SegmentedControl` | 선택, 방향키·Home·End 이동. 비활성은 없다 |
 | `Switch` | 누르는 즉시 반영되는 설정 | 저장·적용을 눌러야 반영 → `Checkbox` | 비활성. 라벨 옆 도움말·설명이 필요하면 [토큰과 공용 부품](#토큰과-공용-부품)의 조합 방식 |
 | `Checkbox` | 저장·적용 시 반영되는 선택, 목록 행 선택(`slot="selection"`) | 즉시 반영 → `Switch`, 하나만 고름 → `Select`·`SegmentedControl` | 비활성, 일부 선택 |

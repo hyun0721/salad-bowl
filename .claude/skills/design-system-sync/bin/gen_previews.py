@@ -183,8 +183,10 @@ card_def('BottomSheet', '창', 440, '좁은 화면에서 아이콘 버튼으로 
          panel('트리거(머리글)', bs_triggers, narrow=True)
          + panel('열림 · 그룹 선택', stage(bs_sheet, 375, 320), narrow=True))
 
-settings = (f'<div class="App-settingsContent">{select("화면 모드", "시스템", "field", item_icon="monitor")}<h3>금액 숨기기</h3>'
-            f'{switch("수입 금액 숨기기")}{switch("지출 금액 숨기기", True)}{switch("이체 금액 숨기기")}</div>')
+settings = (f'<div class="App-settingsContent"><div class="App-settingsRow"><span>화면 모드</span><div class="Seg-track" role="radiogroup" aria-label="화면 모드">{seg(["시스템", "라이트", "다크"], "시스템")}</div></div><h3>금액 숨기기</h3>'
+            f'{switch("수입 금액 숨기기")}{switch("지출 금액 숨기기", True)}{switch("이체 금액 숨기기")}'
+            f'<div class="App-settingsRow App-appRefresh"><div><div>앱 새로고침</div><p class="Ui-muted">화면이 이상하면 최신 버전을 다시 받아요</p></div>'
+            f'<button type="button" class="Ui-button">{icon("refresh-cw", 18)}새로고침</button></div></div>')
 ro_wide = (f'<div class="anchor" style="height:300px;width:300px"><button type="button" class="Ui-button">{icon("settings", 18)}설정</button>'
            f'<div class="Ov-popover float" style="width:280px"><section role="dialog" aria-label="설정" class="Ov-dialog Ov-typography">{settings}</section></div></div>')
 types = ''.join(f'<button type="button" class="Seg-segment" style="flex:1" aria-pressed="{p}">{t}</button>' for t, p in (('지출', 'true'), ('수입', 'true'), ('이체', 'false')))
