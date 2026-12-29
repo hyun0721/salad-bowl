@@ -34,5 +34,6 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 - [Transactions](./transactions.md): my or group transaction list, search, detail, manual add.
 - [Groups](./groups.md): create, rename, invite link, members, bans.
 - [Tax deduction inputs](./tax-inputs.md): 소득공제 › 입력자료 — basic info, card and cash-receipt statements, year totals, delete year.
-- [Tax deduction analysis](./tax-analysis.md): 소득공제 › 분석·지출계획 — the 소득공제 entry rule, steps 현황 · 지출계획 · 추천, saving the plan with 계산하기, incomplete and law-pending notices.
+- [Tax deduction analysis](./tax-analysis.md): 소득공제 › 분석 — the 소득공제 entry, views 현황 · 추천, the forecast with the plans, start, incomplete and law-pending notices.
+- [Tax spending plan](./tax-plan.md): 소득공제 › 지출계획 — add, edit, delete, check off and undo planned spending, overdue plans.
 - [Tax law admin](./tax-law.md): 소득공제 › 연도별 세법 관리 — service admins only; versions per tax year, drafts, validate, apply, delete drafts, and the no-permission screen for members.

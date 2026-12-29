@@ -221,10 +221,10 @@ card_def('SegmentedControl', '선택', 200, '늘 하나가 선택된 짧은 값 
 tabs = (f'<div style="width:340px"><div class="Seg-track Tabs-list" role="tablist" aria-label="로그인 또는 회원가입">'
         f'{seg(["로그인", "회원가입"], "로그인", extra=" Tabs-tab")}</div>'
         f'<div class="Tabs-panel" role="tabpanel" style="padding-top:12px">{field("이메일", text_input("me@example.com"))}</div></div>')
-steps = (f'<div style="width:340px"><div class="Seg-track Tabs-list" role="tablist" aria-label="분석 단계">'
-         f'{seg(["① 현황", "② 지출계획", "③ 추천"], "② 지출계획", extra=" Tabs-tab")}</div></div>')
+steps = (f'<div style="width:340px"><div class="Seg-track Tabs-list" role="tablist" aria-label="분석 보기">'
+         f'{seg(["현황", "추천"], "현황", extra=" Tabs-tab")}</div></div>')
 card_def('Tabs', '선택', 220, '고른 탭의 패널만 보이는 전환',
-         panel('로그인·회원가입', tabs) + panel('소득공제 분석 단계', steps))
+         panel('로그인·회원가입', tabs) + panel('소득공제 분석 보기', steps))
 
 card_def('Switch', '선택', 200, '누르는 즉시 반영되는 설정',
          panel('넓은 화면', '<div class="Ui-stack">' + switch('수입 금액 숨기기') + switch('지출 금액 숨기기', True) + switch('이체 금액 숨기기', disabled=True) + '</div>')
