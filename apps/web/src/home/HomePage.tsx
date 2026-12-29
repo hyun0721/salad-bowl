@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { menuLabel } from '../app/menu'
 import Icon from '../common/Icon'
@@ -36,6 +36,7 @@ export default function HomePage({ today: todayProp }: Props) {
   const today = todayProp ?? mountedAt
   const month = defaultYearMonth(today)
   const [params, setParams] = useSearchParams()
+  const summaryRef = useRef<HTMLHeadingElement>(null)
 
   const mine = useQuery({ queryKey: ['transactions', 'mine', month], queryFn: () => transactionsApi.mine(month) })
   const previousMonth = shiftMonth(month, -1)
@@ -52,7 +53,7 @@ export default function HomePage({ today: todayProp }: Props) {
       {/* 문서 순서는 좁은 화면 순서(요약 → 랭킹 → 등록 현황)다. 넓은 화면에서는 CSS 격자가 등록 현황을 왼쪽에 둔다. */}
       <div className={styles.twoColumns}>
         <section aria-labelledby="summary-title" className={`${ui.card} ${styles.summary}`}>
-          <h2 id="summary-title">지난달 내 요약 ({formatMonthLabel(month)})</h2>
+          <h2 id="summary-title" ref={summaryRef} tabIndex={-1}>지난달 내 요약 ({formatMonthLabel(month)})</h2>
           {mine.isPending && <SkeletonRegion><TotalsCardsSkeleton embedded /></SkeletonRegion>}
           {mine.isError && (
             <div className={ui.row}>
@@ -73,7 +74,7 @@ export default function HomePage({ today: todayProp }: Props) {
         </section>
 
         {(mine.isPending || totals) && <div className={styles.ranking}>
-          {mine.data ? <RankingCard month={month} transactions={mine.data} previous={previous} /> : <RankingCardSkeleton />}
+          {mine.data ? <RankingCard month={month} transactions={mine.data} previous={previous} fallbackFocus={summaryRef} /> : <RankingCardSkeleton />}
         </div>}
 
         <div className={styles.coverage}>

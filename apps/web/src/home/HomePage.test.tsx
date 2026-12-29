@@ -104,6 +104,42 @@ describe('HomePage', () => {
     await waitFor(() => expect(screen.getByRole('status', { name: '주소 검색어', hidden: true })).toBeEmptyDOMElement())
   })
 
+  it('drops the unopened month when the user moves to another year', async () => {
+    server.use(
+      http.get('*/api/me/transactions', () => HttpResponse.json([])),
+      http.get('*/api/me/coverage', () => new HttpResponse(null, { status: 500 })),
+    )
+    const { user } = renderPage(<><HomePage today={today} /><Search /></>)
+    const coverage = await screen.findByRole('region', { name: '월별 등록 현황' })
+    const address = screen.getByRole('status', { name: '주소 검색어' })
+    await within(coverage).findByRole('alert')
+    await user.click(await screen.findByRole('button', { name: '9월 거래 올리기' }))
+    expect(address).toHaveTextContent('?month=2026-09')
+    await user.click(within(coverage).getByRole('button', { name: '이전 연도' }))
+    expect(address).toBeEmptyDOMElement()
+
+    server.use(http.get('*/api/me/coverage', () => HttpResponse.json([])))
+    await user.click(screen.getByRole('button', { name: '9월 거래 올리기' }))
+    expect(await screen.findByRole('dialog', { name: '2026년 9월 데이터 업로드' })).toBeInTheDocument()
+  })
+
+  it('clears the marks of another year when the upload button moves the calendar', async () => {
+    const year = (y: number) => [{ month: `${y}-01`, importedCount: 1, manualCount: 0 }]
+    handlers({ coverage: { '2025': year(2025), '2026': year(2026) } })
+    server.use(http.post('*/api/imports', () => HttpResponse.json({ batchId: 1, totalRows: 1, createdRows: 1, updatedRows: 0, unchangedRows: 0 })))
+    const { user } = renderPage(<HomePage today={today} />)
+    await user.click(await screen.findByRole('button', { name: '이전 연도' }))
+    await user.click(await screen.findByRole('button', { name: '2025년 2월 미등록, 올리기' }))
+    const dialog = await screen.findByRole('dialog', { name: '2025년 2월 데이터 업로드' })
+    await user.upload(dialog.querySelector<HTMLInputElement>('input[type="file"]')!, new File(['x'], 'a.xlsx'))
+    await user.click(within(dialog).getByRole('button', { name: '업로드' }))
+    await within(dialog).findByText('업로드가 끝났어요.')
+    await user.click(within(dialog).getByRole('button', { name: '닫기' }))
+    await user.click(await screen.findByRole('button', { name: '9월 거래 올리기' }))
+    await screen.findByRole('dialog', { name: '2026년 9월 데이터 업로드' })
+    expect(document.querySelectorAll('li [class*="filled"], li[class*="filled"]')).toHaveLength(0)
+  })
+
   it('opens the month data dialog for a registered month from the address', async () => {
     handlers({ coverage: { '2026': [{ month: '2026-09', importedCount: 168, manualCount: 0 }] } })
 
@@ -278,8 +314,49 @@ describe('HomePage', () => {
     expect(await within(dialog).findByText('0건 · 합계 ₩ 0')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: '닫기' }))
     await waitFor(() => expect(names(card)).toEqual(['식비 ₩ 300']))
-    // 연 행이 사라졌으면 카드 제목이 포커스를 받는다.
-    await waitFor(() => expect(within(card).getByRole('heading', { name: '지난달 지출 랭킹' })).toHaveFocus())
+    // 연 행이 사라졌으면 항상 남아 있는 요약 제목이 포커스를 받는다.
+    await waitFor(() => expect(screen.getByRole('heading', { name: '지난달 내 요약 (2026년 9월)' })).toHaveFocus())
+  })
+
+  it('moves focus to the summary after deleting the only transaction of last month', async () => {
+    const months = { '2026-09': [tx('식비', -300, { description: '점심', source: 'MANUAL' })] }
+    handlers({ months })
+    server.use(
+      http.get('*/api/me/categories', () => HttpResponse.json([])),
+      http.get('*/api/transactions/:id/audits', () => HttpResponse.json([])),
+      http.delete('*/api/transactions/:id', () => { months['2026-09'] = []; return new HttpResponse(null, { status: 204 }) }),
+    )
+    const { user } = renderPage(<HomePage today={today} />)
+    const card = await ranking()
+    await user.click(within(card).getByRole('radio', { name: '거래' }))
+    await user.click(within(card).getByRole('button', { name: /^점심/ }))
+    await user.click(within(await screen.findByRole('dialog', { name: '점심' })).getByRole('button', { name: /삭제/ }))
+    await user.click(await screen.findByRole('button', { name: '삭제 확인' }))
+    await screen.findByRole('button', { name: '9월 거래 올리기' })
+    await waitFor(() => expect(screen.getByRole('heading', { name: '지난달 내 요약 (2026년 9월)' })).toHaveFocus())
+  })
+
+  it('shows the received category list without asking the server again', async () => {
+    handlers({ months: { '2026-09': [tx('식비', -300)] } })
+    const { user } = renderPage(<HomePage today={today} />)
+    const card = await ranking()
+    let calls = 0
+    server.use(http.get('*/api/me/transactions', () => { calls += 1; return new HttpResponse(null, { status: 500 }) }))
+    await user.click(within(card).getByRole('button', { name: /^식비/ }))
+    const dialog = await screen.findByRole('dialog', { name: '식비' })
+    expect(within(dialog).getByText('1건 · 합계 ₩ 300')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: '닫기' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(calls).toBe(0)
+  })
+
+  it('says refunds cancelled the expense when no category has any left', async () => {
+    handlers({ months: { '2026-09': [tx('쇼핑', -500), tx('쇼핑', 800)] } })
+    const { user } = renderPage(<HomePage today={today} />)
+    const card = await ranking()
+    expect(within(card).getByText('환불을 빼면 남는 지출이 없어요.')).toBeInTheDocument()
+    await user.click(within(card).getByRole('radio', { name: '거래' }))
+    expect(names(card)).toEqual(['쇼핑 거래 ₩ 500, 9월 14일 · 쇼핑'])
   })
 
   it.each([

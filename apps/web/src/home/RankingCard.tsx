@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode, type RefObject } from 'react'
 import { AmountText, spokenAmount, useAmountFormatter } from '../common/AmountMask'
 import CategoryIcon from '../common/CategoryIcon'
 import SegmentedControl from '../common/SegmentedControl'
@@ -35,14 +35,15 @@ type Props = {
   transactions: TransactionView[]
   /** 전월 거래. 불러오는 중이면 undefined, 없거나 조회에 실패했으면 빈 배열이다. */
   previous: TransactionView[] | undefined
+  /** 창을 연 줄이 사라졌을 때 초점을 받을 곳. 마지막 거래를 지우면 이 카드도 사라지므로 카드 밖에 둔다. */
+  fallbackFocus: RefObject<HTMLElement | null>
 }
 
-export default function RankingCard({ month, transactions, previous }: Props) {
+export default function RankingCard({ month, transactions, previous, fallbackFocus }: Props) {
   const formatWon = useAmountFormatter('EXPENSE')
   const [mode, setMode] = useState('category')
   const [category, setCategory] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<number | null>(null)
-  const titleRef = useRef<HTMLHeadingElement>(null)
   const categories = useMemo(() => topCategories(transactions), [transactions])
   const expenses = useMemo(() => topTransactions(transactions), [transactions])
   const before = useMemo(() => previous?.length ? categoryTotals(previous) : null, [previous])
@@ -74,13 +75,13 @@ export default function RankingCard({ month, transactions, previous }: Props) {
   return (
     <section aria-labelledby="ranking-title" className={`${ui.card} ${styles.card}`}>
       <div className={ui.pageHeader}>
-        <h2 id="ranking-title" ref={titleRef} tabIndex={-1}>{TITLE}</h2>
+        <h2 id="ranking-title">{TITLE}</h2>
         {expenses.length > 0 && <SegmentedControl label="랭킹 기준" items={MODES} selectedKey={mode} onSelectionChange={setMode} />}
       </div>
-      {rows.length > 0 ? <ol className={styles.list}>{rows}</ol> : <p className={ui.status}>지난달 지출이 없어요.</p>}
+      {rows.length > 0 ? <ol className={styles.list}>{rows}</ol> : <p className={ui.status}>{expenses.length > 0 ? '환불을 빼면 남는 지출이 없어요.' : '지난달 지출이 없어요.'}</p>}
       {byCategory && rows.length > 0 && before && <p className={ui.muted}>금액 아래는 전월과의 차이예요.</p>}
-      <MyCategoryDialog month={month} category={category} fallbackFocus={titleRef} onClose={() => setCategory(null)} />
-      <TransactionDetailDialog tx={transactions.find((tx) => tx.id === selectedId) ?? null} fallbackFocus={titleRef} onClose={() => setSelectedId(null)} />
+      <MyCategoryDialog month={month} category={category} fallbackFocus={fallbackFocus} onClose={() => setCategory(null)} />
+      <TransactionDetailDialog tx={transactions.find((tx) => tx.id === selectedId) ?? null} fallbackFocus={fallbackFocus} onClose={() => setSelectedId(null)} />
     </section>
   )
 }
