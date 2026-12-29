@@ -1,0 +1,130 @@
+package com.saladbowl.api.tax.calc;
+
+import com.saladbowl.api.tax.record.SpendingTotals;
+import com.saladbowl.api.tax.record.TaxPlanItemDtos.DeductionCategory;
+import com.saladbowl.api.tax.record.TaxPlanItemDtos.PaymentMethod;
+import com.saladbowl.api.tax.record.TaxPlanItemDtos.PlanItemView;
+import com.saladbowl.api.tax.record.TaxRecordDtos.PlanRow;
+import com.saladbowl.api.tax.record.TaxRecordDtos.PlanView;
+
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.List;
+
+/**
+ * 계획 반영 예상과 항목별 추천. 예상 = 누계 + 남은 계획 + 아직 입력자료에 없는 완료한 계획이고, 미정인 금액은 추천대로 낸다고 본다.
+ * 평소 생활비는 들어 있지 않다. 근로기간 밖의 달도 다른 자료처럼 입력한 그대로 더한다(D03).
+ *
+ * @param deduction       예상 사용액으로 계산한 결과
+ * @param difference      미정인 금액을 지금까지의 결제수단 비율대로 쓸 때보다 늘어나는 소득공제액
+ * @param completedAmount 완료했지만 입력자료에 아직 없어 예상에 넣은 금액
+ * @param undecidedGeneral 결제수단이 미정인 일반 지출의 합
+ * @param creditRoom      undecidedGeneral 가운데 신용카드로 써도 공제액이 줄지 않는 금액
+ * @param advice          남은 계획의 항목별 추천. 예정한 달 순서다
+ */
+public record PlanForecast(DeductionResult deduction, long difference, long completedAmount,
+                           long undecidedGeneral, long creditRoom, List<ItemAdvice> advice) {
+
+    public record ItemAdvice(long itemId, Advice code) {
+    }
+
+    public enum Advice {
+        /** 결제수단을 이미 정했다. */
+        DECIDED,
+        /** 결제수단과 상관없이 공제율이 같은 구분이다. */
+        METHOD_NEUTRAL,
+        /** 구분은 결제수단에 따라 달라지지만 지금 계획에서는 전부 어느 쪽으로 써도 예상 공제액이 같다. */
+        SAME_NOW,
+        DEBIT_CASH,
+        /** 신용카드 공제율이 더 높게 설정된 세법에서만 나온다. */
+        CREDIT
+    }
+
+    /** 예정한 달이 지났는데 완료하지 않은 계획. 기준일까지의 지출은 입력자료에 있다고 보므로 예상에서 빼고 확인을 요청한다. */
+    static boolean overdue(PlanItemView item, int year, LocalDate asOf) {
+        return item.completedOn() == null && monthCovered(item, year, asOf);
+    }
+
+    /** 예상에 넣을 계획이 하나도 없으면 null이다. asOf는 가장 늦은 자료 기준일이고 자료가 없으면 null이다. */
+    static PlanForecast of(int year, long totalSalary, int childCount, SpendingTotals totals,
+                           List<PlanItemView> items, LocalDate asOf, TaxLawValues law) {
+        List<PlanItemView> counted = items.stream().filter(i -> counted(i, year, asOf)).toList();
+        if (counted.isEmpty()) {
+            return null;
+        }
+        PlanView plan = toPlan(counted);
+        DeductionResult allDebit = yearEnd(totalSalary, childCount, totals, plan, 0, 1, law);
+        DeductionResult allCredit = yearEnd(totalSalary, childCount, totals, plan, 1, 0, law);
+        DeductionResult fixedOnly = yearEnd(totalSalary, childCount, totals, plan, 0, 0, law);
+        boolean creditWins = allCredit.amount() > allDebit.amount();
+        Advice undecided = allCredit.amount() == allDebit.amount() ? Advice.SAME_NOW
+                : creditWins ? Advice.CREDIT : Advice.DEBIT_CASH;
+
+        long undecidedGeneral = plan.general().flexible();
+        long room = Math.max(0, fixedOnly.threshold() - fixedOnly.credit());
+        List<ItemAdvice> advice = counted.stream().filter(i -> i.completedOn() == null)
+                .map(i -> new ItemAdvice(i.id(), i.paymentMethod() != PaymentMethod.UNDECIDED ? Advice.DECIDED
+                        : dependsOnMethod(i.deductionCategory(), totalSalary, law) ? undecided
+                        : Advice.METHOD_NEUTRAL)).toList();
+        return new PlanForecast(creditWins ? allCredit : allDebit,
+                Recommender.recommend(totalSalary, childCount, totals, plan, law).difference(),
+                counted.stream().filter(i -> i.completedOn() != null).mapToLong(PlanItemView::amount).sum(),
+                undecidedGeneral, Math.min(undecidedGeneral, room), advice);
+    }
+
+    /**
+     * 남은 계획은 예정한 달이 기준일 안에 다 지나기 전까지 센다. 완료한 계획은 완료한 날의 지출로 보되,
+     * 예정한 달이 이미 자료에 다 들어온 뒤에 완료한 것은 그 달에 쓴 것으로 보아 두 번 세지 않는다.
+     */
+    private static boolean counted(PlanItemView item, int year, LocalDate asOf) {
+        return !monthCovered(item, year, asOf)
+                && (item.completedOn() == null || asOf == null || item.completedOn().isAfter(asOf));
+    }
+
+    private static boolean monthCovered(PlanItemView item, int year, LocalDate asOf) {
+        return asOf != null && !YearMonth.of(year, item.plannedMonth()).atEndOfMonth().isAfter(asOf);
+    }
+
+    private static boolean dependsOnMethod(DeductionCategory category, long totalSalary, TaxLawValues law) {
+        return switch (category) {
+            case GENERAL -> true;
+            case CULTURE -> law.cultureByMethod(totalSalary);
+            case TRANSIT -> law.transitByMethod();
+            case MARKET -> false;
+        };
+    }
+
+    private static PlanView toPlan(List<PlanItemView> items) {
+        return new PlanView(0, row(items, DeductionCategory.GENERAL), row(items, DeductionCategory.MARKET),
+                row(items, DeductionCategory.TRANSIT), row(items, DeductionCategory.CULTURE));
+    }
+
+    private static PlanRow row(List<PlanItemView> items, DeductionCategory category) {
+        return new PlanRow(sum(items, category, PaymentMethod.CREDIT), sum(items, category, PaymentMethod.DEBIT_CASH),
+                sum(items, category, PaymentMethod.UNDECIDED));
+    }
+
+    private static long sum(List<PlanItemView> items, DeductionCategory category, PaymentMethod method) {
+        return items.stream().filter(i -> i.deductionCategory() == category && i.paymentMethod() == method)
+                .mapToLong(PlanItemView::amount).sum();
+    }
+
+    /** 미정인 금액을 신용카드·체크카드에 각각 credit배·debit배(0 또는 1) 더한 연말 결과. */
+    private static DeductionResult yearEnd(long totalSalary, int childCount, SpendingTotals t, PlanView plan,
+                                           int credit, int debit, TaxLawValues law) {
+        PlanRow g = plan.general();
+        PlanRow m = plan.market();
+        PlanRow tr = plan.transit();
+        PlanRow c = plan.culture();
+        return DeductionCalculator.calculate(totalSalary, childCount, new SpendingTotals(
+                t.creditGeneral() + g.creditFixed() + credit * g.flexible(),
+                t.creditMarket() + m.creditFixed() + credit * m.flexible(),
+                t.creditTransit() + tr.creditFixed() + credit * tr.flexible(),
+                t.creditCulture() + c.creditFixed() + credit * c.flexible(),
+                t.debitGeneral() + g.debitFixed() + debit * g.flexible(),
+                t.debitMarket() + m.debitFixed() + debit * m.flexible(),
+                t.debitTransit() + tr.debitFixed() + debit * tr.flexible(),
+                t.debitCulture() + c.debitFixed() + debit * c.flexible(),
+                t.cashGeneral(), t.cashMarket(), t.cashTransit(), t.cashCulture()), law);
+    }
+}
