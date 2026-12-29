@@ -75,11 +75,11 @@ function PlanList({ view, analysis }: { view: TaxYearView; analysis: TaxAnalysis
   }
   // 체크한 행은 사라지므로 포커스를 목록 제목으로 옮긴다.
   const toTitle = () => titleRef.current?.focus()
-  // 삭제는 창 안에서 끝난다. 창이 닫힌 뒤에 옮겨야 창의 포커스 가둠에 막히지 않는다.
-  const deleted = useRef(false)
+  // 창에서 지우거나 달을 바꾸면 창을 연 행이 사라진다. 창이 닫힌 뒤에 옮겨야 창의 포커스 가둠에 막히지 않는다.
+  const rowGone = useRef(false)
   useEffect(() => {
-    if (editing || !deleted.current) return
-    deleted.current = false
+    if (editing || !rowGone.current) return
+    rowGone.current = false
     titleRef.current?.focus()
   }, [editing])
   const complete = useTaxSave(({ item, paymentMethod }: Completion) =>
@@ -152,7 +152,7 @@ function PlanList({ view, analysis }: { view: TaxYearView; analysis: TaxAnalysis
         )}
       </div>
       {editing && (
-        <PlanItemDialog view={view} item={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onDeleted={() => { deleted.current = true }} />
+        <PlanItemDialog view={view} item={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onRowGone={() => { rowGone.current = true }} />
       )}
     </>
   )

@@ -93,6 +93,44 @@ describe('TaxPlanPage', () => {
     expect(screen.getByRole('group', { name: '세탁기 교체 결제수단' })).toBeInTheDocument()
   })
 
+  it('asks for culture spending while nothing can be calculated yet', async () => {
+    serveAnalysis(analysisView({ status: 'INCOMPLETE', deduction: null, lawRates: null, guide: null, forecast: null }), view([planItem({ deductionCategory: 'CULTURE' })]))
+    const { user } = renderTaxPlan()
+
+    await user.click(await screen.findByRole('button', { name: '세탁기 교체 지출 완료' }))
+    expect(screen.getByRole('group', { name: '세탁기 교체 결제수단' })).toBeInTheDocument()
+  })
+
+  it('moves focus to the title when a plan moves to another month', async () => {
+    serveAnalysis(analysisView(), view([planItem()]))
+    onWrite('put', '/1', [planItem({ rowVersion: 1, plannedMonth: 12 })])
+    const { user } = renderTaxPlan()
+
+    await user.click(await screen.findByRole('button', { name: /^세탁기 교체.*수정$/ }))
+    await screen.findByRole('dialog', { name: '지출계획 수정' })
+    await pick(user, '예정한 달', '2026년 12월')
+    await user.click(screen.getByRole('button', { name: '저장' }))
+
+    expect(await screen.findByRole('region', { name: '12월' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: '남은 계획 1건' })).toHaveFocus())
+  })
+
+  it('reloads both the list and the overdue marks after a save conflict', async () => {
+    serveAnalysis(analysisView({ overduePlanItemIds: [1] }), view([planItem()]))
+    server.use(http.put('*/api/tax/years/2026/plan-items/1', () => HttpResponse.json({ code: 'CONFLICT', message: 'x' }, { status: 409 })))
+    const { user } = renderTaxPlan()
+
+    await user.click(await screen.findByRole('button', { name: /^세탁기 교체.*수정$/ }))
+    await screen.findByRole('dialog', { name: '지출계획 수정' })
+    await user.click(screen.getByRole('button', { name: '저장' }))
+    const reload = await screen.findByRole('button', { name: '다시 불러오기' })
+    serveAnalysis(analysisView(), view([planItem({ rowVersion: 1, plannedMonth: 12 })]))
+    await user.click(reload)
+
+    expect(await screen.findByRole('region', { name: '12월' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '확인이 필요해요' })).not.toBeInTheDocument()
+  })
+
   it('reloads and explains when the plan was changed elsewhere', async () => {
     const calls = serveAnalysis(analysisView())
     server.use(http.post('*/api/tax/years/2026/plan-items/2/complete', () => HttpResponse.json({ code: 'CONFLICT', message: 'x' }, { status: 409 })))
@@ -145,7 +183,7 @@ describe('TaxPlanPage', () => {
     await pick(user, '대분류', '주거/통신')
     expect(dialog.getByRole('button', { name: '추가' })).toBeEnabled()
     await pick(user, '소분류', '관리비')
-    expect(dialog.getByRole('alert')).toHaveTextContent('공과금·관리비·통신비는 공제 대상이 아니에요.')
+    expect(dialog.getByRole('alert')).toHaveTextContent('공과금·관리비·인터넷 요금은 공제 대상이 아니에요.')
   })
 
   it('edits a plan keeping its past month and a category that is not in the list', async () => {

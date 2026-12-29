@@ -35,10 +35,10 @@ function monthChoices(year: number, thisYear: number, now: Date) {
   }
 }
 
-type Props = { view: TaxYearView; item: PlanItem | null; onClose: () => void; onDeleted: () => void }
+type Props = { view: TaxYearView; item: PlanItem | null; onClose: () => void; onRowGone: () => void }
 
-/** 지출계획 항목 추가(item이 null)·수정·삭제. 분류는 거래에서 쓰는 지출 분류만 고른다. */
-export default function PlanItemDialog({ view, item, onClose, onDeleted }: Props) {
+/** 지출계획 항목 추가(item이 null)·수정·삭제. 분류는 거래에서 쓰는 지출 분류만 고른다. onRowGone은 이 창을 연 행이 사라질 때(삭제, 달 변경) 창을 닫기 전에 부른다. */
+export default function PlanItemDialog({ view, item, onClose, onRowGone }: Props) {
   const formId = useId()
   const year = view.taxYear
   const { choices } = useTaxYear()
@@ -70,7 +70,7 @@ export default function PlanItemDialog({ view, item, onClose, onDeleted }: Props
     save.mutate({
       categoryMajor: major, categoryMinor: minor || null, description: description.trim() || null,
       deductionCategory: category, paymentMethod: method, amount, plannedMonth: month,
-    }, { onSuccess: onClose })
+    }, { onSuccess: () => { if (item && item.plannedMonth !== month) onRowGone(); onClose() } })
   }
 
   const submit = (
@@ -79,7 +79,7 @@ export default function PlanItemDialog({ view, item, onClose, onDeleted }: Props
   )
   return (
     <Dialog title={item ? '지출계획 수정' : '지출계획 추가'} onClose={onClose} closeDisabled={save.isPending} centered
-      footer={item ? <div className={ui.confirmActions}><DeleteItem year={year} item={item} onDeleted={() => { onDeleted(); onClose() }} />{submit}</div> : submit}>
+      footer={item ? <div className={ui.confirmActions}><DeleteItem year={year} item={item} onDeleted={() => { onRowGone(); onClose() }} />{submit}</div> : submit}>
       <form id={formId} className={ui.stack} onSubmit={onSubmit}>
         <SaveError error={save.error} year={year} onReload={onClose} />
         <div className={listStyles.categoryFields}>
