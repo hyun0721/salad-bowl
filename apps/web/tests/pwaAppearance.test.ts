@@ -22,6 +22,11 @@ it('does not set the iOS status bar style, which would keep the top blur', () =>
   expect(readFileSync(resolve(process.cwd(), 'index.html'), 'utf8')).not.toContain('apple-mobile-web-app-status-bar-style')
 })
 
+it('keeps the strip that iOS samples fixed, taller than 10px and above every other layer', () => {
+  const strip = readFileSync('src/styles/base.css', 'utf8').match(/\.pwa-status-bar-surface \{\s*display: block;[^}]*\}/)?.[0] ?? ''
+  for (const rule of ['position: fixed;', 'inset: 0 0 auto;', 'height: 11px;', 'z-index: 41;', 'background: var(--status-bar);']) expect(strip).toContain(rule)
+})
+
 it('starts at a fixed touch scale without removing safe-area support', () => {
   const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8')
   const document = new DOMParser().parseFromString(html, 'text/html')
