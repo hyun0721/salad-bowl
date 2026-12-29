@@ -1,0 +1,28 @@
+.card { container: ranking / inline-size; }
+.list { list-style: none; margin: 0; padding: 0; }
+.list > * + * { border-top: 1px solid var(--line); }
+.row { composes: press from '../common/Press.module.css'; width: 100%; min-height: 52px; padding: var(--space-3) 0; border: 0; background: transparent; font: inherit; color: var(--ink); text-align: left; cursor: pointer; display: grid; grid-template-columns: 1em 36px minmax(0, 1fr) auto; column-gap: var(--space-4); align-items: center; align-content: center; }
+.row:hover { background: var(--surface-100); }
+.row:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.rank, .icon { grid-row: 1 / span 2; }
+.rank { font-weight: 700; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.icon { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-md); background: var(--brand-tint); color: var(--brand); }
+.name { grid-column: 3; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+.amount { grid-column: 4; justify-self: end; text-align: right; font-size: var(--text-emphasis); font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.bar { grid-area: 2 / 3; height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.bar > span { display: block; height: 100%; border-radius: 3px; background: var(--brand); }
+.detail { grid-area: 2 / 3 / auto / span 2; font-size: var(--text-sub); color: var(--ink-muted); overflow-wrap: anywhere; }
+.change { grid-area: 2 / 4; justify-self: end; text-align: right; font-size: var(--text-sub); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.increase { color: var(--danger); }
+.decrease { color: var(--amount-expense); }
+.placeholder { cursor: default; }
+.placeholder:hover { background: transparent; }
+
+/* 넓은 화면의 좁은 오른쪽 열과 글자 확대에서는 금액을 이름 아래로 내려 이름 자리를 지킨다. */
+@container ranking (max-width: 17em) {
+  .row { grid-template-columns: 1em 36px minmax(0, 1fr); }
+  .rank, .icon { grid-row: 1 / span 4; }
+  .amount, .change { grid-area: auto / 3; justify-self: start; text-align: left; }
+  .detail { grid-area: auto / 3; }
+  .bar { grid-area: auto / 3; }
+}
