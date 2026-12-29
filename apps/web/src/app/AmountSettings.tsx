@@ -4,21 +4,46 @@ import { useAmountMask } from '../common/AmountMask'
 import BottomSheet from '../common/BottomSheet'
 import Icon from '../common/Icon'
 import { ResponsiveOverlay } from '../common/ResponsiveOverlay'
-import Select from '../common/Select'
+import SegmentedControl from '../common/SegmentedControl'
 import Switch from '../common/Switch'
 import { applyTheme, readTheme, type ThemeChoice } from '../common/theme'
+import ui from '../common/ui.module.css'
 import styles from './AppLayout.module.css'
+import { refreshApp } from './refreshApp'
+
+function AppRefresh() {
+  const [status, setStatus] = useState<'idle' | 'pending' | 'failed'>('idle')
+  const refresh = () => {
+    setStatus('pending')
+    // 성공하면 화면이 새로 열리므로 '받는 중'을 되돌리지 않는다.
+    refreshApp().catch(() => setStatus('failed'))
+  }
+  return <>
+    <div className={`${styles.settingsRow} ${styles.appRefresh}`}>
+      <div>
+        <div>앱 새로고침</div>
+        <p className={ui.muted}>화면이 이상하면 최신 버전을 다시 받아요</p>
+      </div>
+      <Button className={ui.button} isDisabled={status === 'pending'} onPress={refresh}><Icon name="refresh-cw" size={18} />{status === 'pending' ? '받는 중' : '새로고침'}</Button>
+    </div>
+    {status === 'failed' && <p role="alert" className={ui.alert}>서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.</p>}
+  </>
+}
 
 function SettingsContent() {
   const { hidden, setHidden } = useAmountMask()
   const [theme, setTheme] = useState(readTheme)
   return <div className={styles.settingsContent}>
-    <Select label="화면 모드" variant="field" selectedKey={theme} onSelectionChange={(key) => { setTheme(key as ThemeChoice); applyTheme(key as ThemeChoice) }}
-      items={[{ id: 'system', label: '시스템', icon: 'monitor' }, { id: 'light', label: '라이트', icon: 'sun' }, { id: 'dark', label: '다크', icon: 'moon' }]} />
+    <div className={styles.settingsRow}>
+      <span aria-hidden="true">화면 모드</span>
+      <SegmentedControl label="화면 모드" selectedKey={theme} onSelectionChange={(key) => { setTheme(key as ThemeChoice); applyTheme(key as ThemeChoice) }}
+        items={[{ id: 'system', label: '시스템' }, { id: 'light', label: '라이트' }, { id: 'dark', label: '다크' }]} />
+    </div>
     <h3>금액 숨기기</h3>
     <Switch isSelected={hidden.INCOME} onChange={(value) => setHidden('INCOME', value)}>수입 금액 숨기기</Switch>
     <Switch isSelected={hidden.EXPENSE} onChange={(value) => setHidden('EXPENSE', value)}>지출 금액 숨기기</Switch>
     <Switch isSelected={hidden.TRANSFER} onChange={(value) => setHidden('TRANSFER', value)}>이체 금액 숨기기</Switch>
+    <AppRefresh />
   </div>
 }
 
