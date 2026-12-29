@@ -12,9 +12,15 @@ it('keeps the PWA sampling surface empty and outside the React application', () 
   expect(surface.childNodes).toHaveLength(0)
   expect(surface.getAttribute('aria-hidden')).toBe('true')
   expect(surface.hasAttribute('tabindex')).toBe(false)
+  // 창이 열릴 때 React Aria가 띠를 inert로 만들지 않게 한다.
+  expect(surface.hasAttribute('data-react-aria-top-layer')).toBe(true)
   expect(document.querySelector('#root')?.contains(surface)).toBe(false)
 })
 
+// 이 meta가 있으면 iOS가 화면을 상태바 뒤까지 그리고 위 띠를 무시해 상단 흐림이 남는다(docs/ios-pwa-appearance.md).
+it('does not set the iOS status bar style, which would keep the top blur', () => {
+  expect(readFileSync(resolve(process.cwd(), 'index.html'), 'utf8')).not.toContain('apple-mobile-web-app-status-bar-style')
+})
 
 it('starts at a fixed touch scale without removing safe-area support', () => {
   const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8')

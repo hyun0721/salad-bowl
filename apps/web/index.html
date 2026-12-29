@@ -6,7 +6,6 @@
     <meta name="description" content="뱅크샐러드 가계부를 가족·친구와 함께 봐요." />
     <meta name="theme-color" content="#2f6b4f" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#151815" media="(prefers-color-scheme: dark)" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/logo.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
@@ -15,7 +14,9 @@
     <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
   </head>
   <body>
-    <div class="pwa-status-bar-surface" aria-hidden="true"></div>
+    <!-- iOS 홈 화면 앱의 상단 흐림을 끄는 띠(base.css). iOS 상태바 스타일 meta를 다시 넣지 않는다(docs/ios-pwa-appearance.md).
+         data-react-aria-top-layer: 창이 열려도 띠가 inert가 되지 않게 한다. -->
+    <div class="pwa-status-bar-surface" aria-hidden="true" data-react-aria-top-layer></div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
