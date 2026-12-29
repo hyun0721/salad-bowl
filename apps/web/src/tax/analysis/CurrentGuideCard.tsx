@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { AmountText, useAmountFormatter } from '../../common/AmountMask'
 import HelpButton from '../../common/HelpButton'
 import ui from '../../common/ui.module.css'
@@ -6,16 +7,15 @@ import type { CurrentGuide, Deduction, LawRates } from '../taxApi'
 import { extraCategories, generalCategories } from './format'
 import styles from './analysis.module.css'
 
-type Props = { guide: CurrentGuide; d: Deduction; rates: LawRates; onPlan?: () => void }
+type Props = { guide: CurrentGuide; d: Deduction; rates: LawRates }
 
 const ANY = '어느 결제수단이든 같아요'
 
 /**
  * 지출계획 없이 현재 누계와 세법만으로 정한 추천 결제수단. 결제수단에 따라 달라지는 일반 지출의 결론을 크게 쓰고
- * 나머지 소비구분은 덧붙인다. 소비를 늘리라는 문구는 쓰지 않는다(TAX-55). onPlan이 있으면 지출계획으로 가는 버튼을,
- * 없으면(저장한 계획이 있을 때) 그 계획을 반영하지 않았다는 안내를 둔다.
+ * 나머지 소비구분은 덧붙인다. 소비를 늘리라는 문구는 쓰지 않는다(TAX-55).
  */
-export default function CurrentGuideCard({ guide, d, rates, onPlan }: Props) {
+export default function CurrentGuideCard({ guide, d, rates }: Props) {
   const won = useAmountFormatter('expense')
   const general = generalGuide(guide, d, rates, won)
   const generalName = generalCategories(d)
@@ -37,15 +37,10 @@ export default function CurrentGuideCard({ guide, d, rates, onPlan }: Props) {
       </div>
       <p className={ui.muted}>{extraCategories(d)}은 {ANY}.</p>
       {!d.thresholdReached && <p className={ui.muted}>최저사용금액까지 <AmountText>{won(d.remainingToThreshold)}</AmountText> 남았어요.</p>}
-      {!onPlan && <p className={ui.muted}>저장한 지출계획은 반영하지 않은 결과예요.</p>}
-      {onPlan && (
-        <div className={inputs.split}>
-          <p>지출계획을 저장하면 연말 예상 소득공제액도 비교해요.</p>
-          <div className={inputs.actions}>
-            <button type="button" className={`${ui.button} ${ui.primary}`} onClick={onPlan}>지출계획으로 가기</button>
-          </div>
-        </div>
-      )}
+      <div className={inputs.split}>
+        <p>남은 지출계획을 적으면 예상 소득공제액도 비교해요.</p>
+        <Link to="/tax/plan" className={`${ui.button} ${ui.primary} ${ui.linkButton}`}>지출계획으로 가기</Link>
+      </div>
     </section>
   )
 }

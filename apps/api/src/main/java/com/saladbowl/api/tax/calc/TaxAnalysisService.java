@@ -43,7 +43,6 @@ public class TaxAnalysisService {
 
         DeductionResult deduction = null;
         CurrentGuide guide = null;
-        Recommendation recommendation = null;
         PlanForecast forecast = null;
         TaxAnalysisView.LawRates lawRates = null;
         // 입력자료가 하나도 없으면 누계를 0원으로 두고 계획만으로 예상을 계산한다.
@@ -52,14 +51,10 @@ public class TaxAnalysisService {
             TaxLawValues law = TaxLawValues.from(lawVersions.findById(view.lawVersion().id()).orElseThrow());
             forecast = PlanForecast.of(year, view.totalSalary(), view.childCount(), view.totals(), view.planItems(),
                     asOfDateMax, law);
+            lawRates = TaxAnalysisView.LawRates.from(law);
+            deduction = DeductionCalculator.calculate(view.totalSalary(), view.childCount(), view.totals(), law);
             if (status == Status.READY) {
-                lawRates = TaxAnalysisView.LawRates.from(law);
-                deduction = DeductionCalculator.calculate(view.totalSalary(), view.childCount(), view.totals(), law);
                 guide = CurrentGuide.of(deduction, law);
-                if (view.plan() != null) {
-                    recommendation = Recommender.recommend(view.totalSalary(), view.childCount(), view.totals(),
-                            view.plan(), law);
-                }
             }
         }
         List<Long> overdue = view.planItems().stream()
@@ -69,7 +64,7 @@ public class TaxAnalysisService {
                 asOfDates.isEmpty() ? null : asOfDates.getFirst(),
                 asOfDateMax,
                 view.workStartMonth() != 1 || view.workEndMonth() != 12,
-                view.lawVersion(), lawRates, view.newerLawVersion(), view.plan() != null, deduction, guide,
-                recommendation, overdue, forecast);
+                view.lawVersion(), lawRates, view.newerLawVersion(), deduction, guide,
+                overdue, forecast);
     }
 }

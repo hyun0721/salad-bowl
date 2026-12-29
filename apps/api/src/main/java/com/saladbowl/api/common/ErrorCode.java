@@ -27,6 +27,8 @@ public enum ErrorCode {
     IMPORT_PERIOD_TOO_LONG(HttpStatus.BAD_REQUEST),
     IMPORT_BUSY(HttpStatus.SERVICE_UNAVAILABLE),
     CONFLICT(HttpStatus.CONFLICT),
+    /** 없앤 저장 경로를 옛 화면이 불렀다. 이미 배포된 화면이 "페이지를 새로고침해 주세요"로 보여 주는 프록시의 코드를 같이 쓴다. */
+    FORBIDDEN_ORIGIN(HttpStatus.GONE),
     /** 개별 코드가 없는 4xx용. enum의 status는 대표값이고, 실제 응답 status는 원래 예외의 것을 쓴다. */
     REQUEST_FAILED(HttpStatus.BAD_REQUEST),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR);

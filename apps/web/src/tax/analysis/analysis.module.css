@@ -1,5 +1,5 @@
 /*
- * 소득공제 분석·지출계획. 화면 뿌리 글자 토큰(15px·13px)과 .split·.actions·.empty는 입력자료의 inputs.module.css를 같이 쓴다.
+ * 소득공제 분석과 지출계획. 화면 뿌리 글자 토큰(15px·13px)과 .split·.actions·.empty는 입력자료의 inputs.module.css를 같이 쓴다.
  * 모든 폭에서 1단(TAX-73)이고, 넓은 화면은 가운데에 두고 최대 폭을 720px로 제한한다.
  */
 .page { width: 100%; max-width: 720px; margin-inline: auto; }
@@ -27,22 +27,31 @@
   .steps [role='tab'] { --segment-min-height: var(--control-height); }
 }
 .panel { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-3); }
-.stepNav { display: flex; gap: var(--space-2); }
-.stepNav button { min-height: var(--control-height); font-size: var(--text-button); }
-.next { margin-left: auto; }
 
-/* ① 현황 */
+/* 현황 */
 .inlineBadge { margin: 0 0 0 var(--space-1); }
+.headline { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; }
+.headline > div { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.headline dt { display: flex; align-items: center; min-width: 0; font-weight: 700; }
+.headline dt > button { margin-block: -12px; }
+.headline dd { margin: 0; min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.headline .expected { color: var(--pending); }
+.brand { color: var(--brand); }
+.legend { display: flex; gap: var(--space-4); font-size: var(--text-sub); }
+.legend span { display: inline-flex; align-items: center; gap: var(--space-1); }
+.legend i { width: 12px; height: 12px; border-radius: 3px; background: var(--brand); }
 /* 구분명은 왼쪽, 수치는 오른쪽. 막대는 그 아래 전체 폭, 보조 설명은 막대 아래 오른쪽에 둔다. */
 .summary { margin: 0; }
-.summary > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; gap: 2px var(--space-3); padding: var(--space-4) 0; }
-.summary > div + div { border-top: 1px solid var(--line); }
+.summary > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px var(--space-3); padding: var(--space-4) 0; }
+.summary > div { border-top: 1px solid var(--line); }
 .summary dt { display: flex; align-items: center; min-width: 0; font-weight: 700; }
 .summary dd { grid-column: 2; margin: 0; min-width: 0; text-align: right; overflow-wrap: anywhere; }
 .summary .sub { grid-column: 1 / -1; }
-.summary .meter { grid-column: 1 / -1; width: 100%; height: 5px; margin: 5px 0 3px; border-radius: 3px; background: var(--line); overflow: hidden; }
-.meter > span { display: block; max-width: 100%; height: 100%; background: var(--brand); }
-.amount { white-space: nowrap; }
+.summary .meter { grid-column: 1 / -1; position: relative; width: 100%; height: 8px; margin: 5px 0 3px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.meter > span { position: absolute; inset: 0 auto 0 0; max-width: 100%; background: var(--brand); }
+.meter > .more, .legend .more { opacity: .4; }
+.summary .ends { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-3); }
+.summary .start { text-align: left; }
 .big { font-size: var(--text-title); font-weight: 700; font-variant-numeric: tabular-nums; }
 .sub { color: var(--ink-muted); font-size: var(--text-sub); font-variant-numeric: tabular-nums; }
 .shares { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
@@ -62,28 +71,12 @@
 .calc dd { margin: 0; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .calc .calcTotal { padding-top: var(--space-2); border-top: 1px solid var(--line); font-weight: 700; }
 
-/* ② 지출계획. 칸이 10rem보다 좁으면(375px) 소비구분마다 라벨 + 입력 3줄 + 합계로 쌓고, 넓으면 한 줄에 3칸이다. */
-.planGroup { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: var(--space-2) var(--space-3); margin: 0; padding: 0; border: 0 solid var(--line); min-width: 0; }
-.planGroup:not(:last-of-type) { padding-bottom: var(--space-5); border-bottom: 1px solid var(--line); }
-.planGroup legend { padding: 0; margin-bottom: var(--space-1); font-size: var(--text-emphasis); font-weight: 700; }
-.planSum { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: var(--space-3); font-weight: 700; font-variant-numeric: tabular-nums; }
-
-/* ③ 추천. 결제수단마다 한 줄씩 쓴다. 넘치는 표만 내부에서 스크롤한다. */
-.allocation { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.allocation caption { caption-side: top; padding-bottom: var(--space-2); text-align: left; font-weight: 700; }
-.allocation th, .allocation td { padding: var(--space-2) var(--space-1); border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
-.allocation thead th { color: var(--ink-muted); font-size: var(--text-sub); font-weight: 500; }
-.allocation tbody th { font-weight: 700; }
-.allocation tfoot th, .allocation tfoot td { font-weight: 700; border-bottom: 0; }
+/* 추천 */
 .conclusion { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-5); border-radius: var(--radius-sm); background: var(--brand-tint); }
 .conclusion .big { color: var(--brand); }
-.line { display: block; }
-.line + .line { margin-top: var(--space-1); }
-.lineLabel { display: block; color: var(--ink-muted); font-size: var(--text-sub); }
-.lineAmount { display: inline-block; font-weight: 500; white-space: nowrap; }
-.subsection { display: flex; flex-direction: column; gap: var(--space-1); }
-.subsection h3 { margin: 0; font-size: var(--text-body); }
-.subsection ul { margin: 0; padding-left: var(--space-4); }
-/* 도움말이 줄마다 이어져 누르는 영역이 겹치지 않게 줄 높이를 버튼에 맞춘다. */
-.subsection li button { margin-block: 0; }
-.assumptions { color: var(--ink-muted); font-size: var(--text-sub); }
+
+/* 시작 안내와 선택 항목 안내 */
+.entry { display: flex; flex-direction: column; gap: var(--space-2); }
+.entry + .entry { padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.entry h3 { margin: 0; font-size: var(--text-body); }
+.entry > a { align-self: flex-end; }

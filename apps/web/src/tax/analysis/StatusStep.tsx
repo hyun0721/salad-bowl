@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
+import { Link } from 'react-router'
 import { useAmountFormatter, useAmountText } from '../../common/AmountMask'
 import { formatWon } from '../../common/format'
 import HelpButton from '../../common/HelpButton'
@@ -6,94 +7,146 @@ import ui from '../../common/ui.module.css'
 import { CATEGORIES } from '../inputs/amounts'
 import inputs from '../inputs/inputs.module.css'
 import type { Deduction, LawRates, SpendingTotals, TaxAnalysisView } from '../taxApi'
-import { extraCategories, percent } from './format'
+import { achieved, asOfText, extraCategories, percent, seoulDate } from './format'
 import PendingNotice from './PendingNotice'
+import { Entry } from './StartCard'
 import styles from './analysis.module.css'
 
 /**
- * ① 현황(TAX-32~35, 43, 55, 71). 숫자는 서버 계산 결과이고, 비율·남은 여유만 화면이 그 값으로 나눈다·뺀다(표시용).
+ * 현황(TAX-32~35, 43, 55, 71). 숫자는 서버 계산 결과이고, 비율만 화면이 그 값으로 나눈다(표시용).
  * 자료가 미완료이거나 세법이 없으면 숫자 대신 안내를 보인다(TAX-38).
  */
-export default function StatusStep({ analysis }: { analysis: TaxAnalysisView }) {
-  const { deduction, lawRates } = analysis
-  if (analysis.status !== 'READY' || !deduction || !lawRates) return <PendingNotice analysis={analysis} />
-  return <Status analysis={analysis} d={deduction} rates={lawRates} />
-}
-
-function Status({ analysis: a, d, rates }: { analysis: TaxAnalysisView; d: Deduction; rates: LawRates }) {
-  const won = useAmountText('expense')
-  const [open, setOpen] = useState(false)
-  const reached = percent(d.total, d.threshold)
-  const extraNames = extraCategories(d)
+export default function StatusStep({ analysis: a }: { analysis: TaxAnalysisView }) {
+  const { deduction: d, lawRates: rates, forecast } = a
+  if (!d || !rates) return <PendingNotice analysis={a} />
   return (
     <>
-      <section aria-label="현재 요약" className={ui.card}>
-        <dl className={styles.summary}>
-          <div>
-            <dt>
-              소득공제액{a.estimated && <span className={`${styles.badge} ${styles.inlineBadge}`}>추정</span>}
-              <HelpButton title="소득공제액">세금을 매기는 기준 금액(과세표준)에서 빼는 금액이에요. 돌려받는 세금인 환급액과는 달라요.</HelpButton>
-            </dt>
-            <dd className={styles.big}>{won(d.amount)}</dd>
-            <dd className={styles.sub}>환급액 아님</dd>
-          </div>
-          <div>
-            <dt>
-              최저사용금액
-              <HelpButton title="최저사용금액">{`총급여의 ${rates.minSpendRatePct}%예요. 전체 사용액이 이 금액을 넘어야 공제가 시작돼요. 비율은 최저사용금액에 견준 전체 사용액이에요.`}</HelpButton>
-            </dt>
-            <dd className={styles.big}>{d.thresholdReached ? '달성' : '미달'}{reached && ` · ${reached}`}</dd>
-            <Meter ratio={percent(d.total, d.threshold)} />
-            <Ratio used={won(d.total)} base={won(d.threshold)} />
-          </div>
-          <div>
-            <dt>
-              기본한도 사용
-              <HelpButton title="기본한도 사용">쓴 금액이 아니라 공제액 기준이에요. 기본한도 가운데 지금까지 인정된 공제액의 비율이에요.</HelpButton>
-            </dt>
-            <dd className={styles.big}>{percent(d.basicUsed, d.basicLimit) ?? '—'}</dd>
-            <Meter ratio={percent(d.basicUsed, d.basicLimit)} />
-            <Ratio used={won(d.basicUsed)} base={won(d.basicLimit)} />
-          </div>
-          <div>
-            <dt>
-              추가한도 사용
-              <HelpButton title="추가한도 사용">{`기본한도를 넘은 공제액 가운데 ${extraNames}에서 나온 금액을 더 인정하는 한도예요.`}</HelpButton>
-            </dt>
-            <dd className={styles.big}>{percent(d.extraUsed, d.extraCap) ?? '—'}</dd>
-            <Meter ratio={percent(d.extraUsed, d.extraCap)} />
-            <Ratio used={won(d.extraUsed)} base={won(d.extraCap)} />
-          </div>
-        </dl>
-        {!d.thresholdReached && (
-          <p className={ui.status}>최저사용금액까지 {won(d.remainingToThreshold)} 남았어요.</p>
-        )}
-      </section>
-      <Shares year={a.taxYear} totals={a.totals} total={d.total} />
-      <section aria-labelledby="tax-calc-title" className={ui.card}>
+      <Facts analysis={a} />
+      <Achievement analysis={a} d={d} rates={rates} />
+      {a.overduePlanItemIds.length > 0 && (
         <div className={inputs.split}>
-          <h2 id="tax-calc-title">계산 과정</h2>
-          <button type="button" className={ui.button} aria-expanded={open} aria-controls="tax-calc-steps" onClick={() => setOpen(!open)}>
-            계산 과정 보기
-          </button>
+          <p className={styles.notice}>예정한 달이 지난 계획 {a.overduePlanItemIds.length}건은 예상에서 뺐어요.</p>
+          <Link to="/tax/plan" className={`${ui.button} ${ui.linkButton}`}>지출계획 확인</Link>
         </div>
-        <div id="tax-calc-steps" hidden={!open}>
-          <CalcSteps analysis={a} d={d} rates={rates} />
-        </div>
-      </section>
-      <p className={ui.muted}>참고: 기본한도까지 남은 공제 여유 {won(d.basicLimit - d.basicUsed)}</p>
+      )}
+      {a.status === 'READY' ? (
+        <>
+          <Shares year={a.taxYear} totals={a.totals} total={d.total} />
+          <Calculation analysis={a} d={d} rates={rates} />
+          {!forecast && a.overduePlanItemIds.length === 0 && (
+            <section aria-labelledby="tax-plan-guide" className={ui.card}>
+              <Entry id="tax-plan-guide" title="지출계획 (선택)" to="/tax/plan" action="지출계획 적기">
+                앞으로 크게 쓸 일이 있으면 적어 보세요. 예상 소득공제액도 함께 볼 수 있어요.
+              </Entry>
+            </section>
+          )}
+        </>
+      ) : (
+        <section aria-labelledby="tax-inputs-guide" className={ui.card}>
+          <Entry id="tax-inputs-guide" title="입력자료" to="/tax/inputs" action="입력자료 넣기">
+            아직 쓴 금액이 없어 현재를 0원으로 계산했어요. 지금까지 쓴 금액을 넣으면 현재 달성도를 볼 수 있어요.
+          </Entry>
+        </section>
+      )}
     </>
   )
 }
 
-/** 비율 막대. 100%를 넘으면 가득 채우고, 정확한 값은 위 수치가 알린다. */
-function Meter({ ratio }: { ratio: string | null }) {
-  return <dd aria-hidden="true" data-meter="" className={styles.meter}><span style={{ width: ratio ?? 0 }} /></dd>
+/** 자료 기준일·예상 총급여·적용 세법(TAX-36). */
+function Facts({ analysis: a }: { analysis: TaxAnalysisView }) {
+  const income = useAmountText('income')
+  return (
+    <dl className={styles.facts}>
+      <div><dt>기준일</dt><dd>{asOfText(a.asOfDateMin, a.asOfDateMax)}</dd></div>
+      <div><dt>총급여</dt><dd>{income(a.totalSalary)}</dd></div>
+      {a.law && <div><dt>세법</dt><dd>{a.taxYear}년 귀속 v{a.law.versionNo} · 적용일 {seoulDate(a.law.appliedAt)}</dd></div>}
+    </dl>
+  )
 }
 
-/** 사용한 금액 / 기준 금액. 좁은 칸에서는 금액 중간이 아니라 두 금액 사이에서 줄을 바꾼다. */
-function Ratio({ used, base }: { used: ReactNode; base: ReactNode }) {
-  return <dd className={styles.sub}><span className={styles.amount}>{used}</span> / <span className={styles.amount}>{base}</span></dd>
+/** 소득공제액과 한도별 달성도. 계획이 있으면 막대 하나에 현재와 계획 반영 예상을 겹친다. */
+function Achievement({ analysis: a, d, rates }: { analysis: TaxAnalysisView; d: Deduction; rates: LawRates }) {
+  const won = useAmountText('expense')
+  const f = a.forecast?.deduction
+  return (
+    <section aria-label="소득공제 요약" className={ui.card}>
+      <dl className={styles.headline}>
+        <div>
+          <dt>
+            현재 소득공제액{a.estimated && <span className={`${styles.badge} ${styles.inlineBadge}`}>추정</span>}
+            <HelpButton title="소득공제액">세금을 매기는 기준 금액(과세표준)에서 빼는 금액이에요. 돌려받는 세금인 환급액과는 달라요.</HelpButton>
+          </dt>
+          <dd className={styles.big}>{won(d.amount)}</dd>
+        </div>
+        {f && <div><dt className={styles.expected}>계획 반영 예상</dt><dd className={`${styles.big} ${styles.brand}`}>{won(f.amount)}</dd></div>}
+      </dl>
+      {f && (
+        <>
+          <p className={ui.muted}>현재에 적어 둔 계획만 더한 예상이에요. 평소 생활비는 들어 있지 않고, 환급액이 아니에요.</p>
+          <p aria-hidden="true" className={styles.legend}><span><i />현재</span><span><i className={styles.more} />예상 추가분</span></p>
+        </>
+      )}
+      <dl className={styles.summary}>
+        <Progress title="최저사용금액" now={d.total} expected={f?.total} base={d.threshold}
+          help={`총급여의 ${rates.minSpendRatePct}%예요. 전체 사용액이 이 금액을 넘어야 공제가 시작돼요.`} />
+        <Progress title="기본한도 사용" now={d.basicUsed} expected={f?.basicUsed} base={d.basicLimit}
+          help="쓴 금액이 아니라 공제액 기준이에요. 기본한도 가운데 인정된 공제액의 비율이에요." />
+        <Progress title="추가한도 사용" now={d.extraUsed} expected={f?.extraUsed} base={d.extraCap}
+          help={`기본한도를 넘은 공제액 가운데 ${extraCategories(d)}에서 나온 금액을 더 인정하는 한도예요.`} />
+      </dl>
+      {a.forecast && a.forecast.completedAmount > 0 && (
+        <p className={ui.muted}>완료한 계획 {won(a.forecast.completedAmount)}은 입력자료에 아직 없어서 예상에 넣어 두었어요.</p>
+      )}
+      {!f && <p className={ui.muted}>소득공제액은 환급액이 아니에요.</p>}
+    </section>
+  )
+}
+
+type ProgressProps = { title: string; help: string; now: number; expected: number | undefined; base: number }
+
+/** 막대는 장식이다. 100%를 넘으면 가득 채우고, 정확한 값은 수치가 알린다. */
+function Progress({ title, help, now, expected, base }: ProgressProps) {
+  const won = useAmountText('expense')
+  const nowPct = achieved(now, base)
+  const expectedPct = expected === undefined ? undefined : achieved(expected, base)
+  return (
+    <div>
+      <dt>{title}<HelpButton title={title}>{help}</HelpButton></dt>
+      <dd className={styles.big}>
+        {expectedPct === undefined ? nowPct : <><span className={ui.srOnly}>현재 </span>{nowPct}<span aria-hidden="true"> → </span><span className={ui.srOnly}>, 예상 </span>{expectedPct}</>}
+      </dd>
+      <dd aria-hidden="true" data-meter="" className={styles.meter}>
+        {expectedPct !== undefined && <span className={styles.more} style={{ width: expectedPct }} />}
+        <span style={{ width: nowPct }} />
+      </dd>
+      <dd className={`${styles.sub} ${styles.ends}`}><span>현재 {won(now)}</span><span>기준 {won(base)}</span></dd>
+      {expected !== undefined && <dd className={`${styles.sub} ${styles.start}`}>예상 {won(expected)}</dd>}
+    </div>
+  )
+}
+
+/** [계산 과정 보기]로 펼치는 현재 소득공제액의 계산. */
+function Calculation({ analysis, d, rates }: { analysis: TaxAnalysisView; d: Deduction; rates: LawRates }) {
+  const won = useAmountText('expense')
+  const [open, setOpen] = useState(false)
+  return (
+    <section aria-labelledby="tax-calc-title" className={ui.card}>
+      <div className={inputs.split}>
+        <h2 id="tax-calc-title">계산 과정</h2>
+        <button type="button" className={ui.button} aria-expanded={open} aria-controls="tax-calc-steps" onClick={() => setOpen(!open)}>
+          계산 과정 보기
+        </button>
+      </div>
+      <div id="tax-calc-steps" hidden={!open}>
+        <CalcSteps analysis={analysis} d={d} rates={rates} />
+      </div>
+      <p className={ui.muted}>
+        {d.thresholdReached
+          ? <>참고: 기본한도까지 남은 공제 여유 {won(d.basicLimit - d.basicUsed)}</>
+          : <>최저사용금액까지 {won(d.remainingToThreshold)} 남았어요.</>}
+      </p>
+    </section>
+  )
 }
 
 /** 사용 비율(TAX-32~34). 분모는 연도 합계표 12칸의 합이고, 공제율·한도 사용률과 다른 숫자임을 적는다. */

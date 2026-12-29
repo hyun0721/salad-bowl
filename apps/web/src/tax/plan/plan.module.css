@@ -1,0 +1,29 @@
+/* 지출계획 목록과 추천의 항목별 추천이 같이 쓴다. 글자 토큰과 최대 폭은 분석 화면의 뿌리 클래스를 따른다. */
+.group { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.groupHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-3); padding: 0 var(--space-2); }
+.group .groupHead h2 { font-size: var(--text-body); }
+.groupHead > span { color: var(--ink-muted); font-size: var(--text-sub); font-variant-numeric: tabular-nums; }
+.group .groupHead .warn { color: var(--pending); }
+.outside { padding: 0 var(--space-2); }
+.total { font-size: var(--text-title); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.list { margin: 0; padding: 0 var(--space-3); border-radius: var(--radius-lg); background: var(--surface-000); list-style: none; }
+.row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 var(--space-2); padding: var(--space-2) 0; }
+.row + .row { border-top: 1px solid var(--line); }
+.info { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.name { font-weight: 700; }
+.sub { color: var(--ink-muted); font-size: var(--text-sub); }
+.advised { color: var(--brand); font-size: var(--text-sub); font-weight: 500; }
+.amount { font-weight: 700; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.icon { display: inline-flex; align-items: center; justify-content: center; width: var(--control-height); height: var(--control-height); border-radius: var(--radius-sm); background: var(--brand-tint); color: var(--brand); }
+
+/* 누르는 면은 버튼 전체이고 네모는 그 안에 그린다. */
+.check { width: 20px; height: 20px; border: 2px solid var(--ink-muted); border-radius: 4px; }
+.edit { composes: press from '../../common/Press.module.css'; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 var(--space-3); grid-column: 2 / -1; min-height: var(--control-height); padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ask { grid-column: 2 / -1; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) 0; }
+.askButtons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+.suggestion { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
+.quick button { min-width: 0; padding-inline: 0; }
+.single { width: 100%; }

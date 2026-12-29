@@ -12,14 +12,18 @@ export type CardAmounts = {
 export type CashAmounts = { general: number | null; market: number | null; transit: number | null; culture: number | null }
 export type CardView = { id: number; rowVersion: number; issuerName: string; asOfDate: string; memo: string | null; amounts: CardAmounts; blankCount: number }
 export type CashView = { rowVersion: number; asOfDate: string; memo: string | null; amounts: CashAmounts; blankCount: number }
-export type PlanRow = { creditFixed: number; debitFixed: number; flexible: number }
-export type PlanView = { rowVersion: number; general: PlanRow; market: PlanRow; transit: PlanRow; culture: PlanRow }
+export type PaymentMethod = 'UNDECIDED' | 'CREDIT' | 'DEBIT_CASH'
+/** 지출계획 항목. completedOn이 null이면 남은 계획이고, 완료한 날짜는 서버가 정한다. */
+export type PlanItem = {
+  id: number; rowVersion: number; categoryMajor: string; categoryMinor: string | null; description: string | null
+  deductionCategory: Category; paymentMethod: PaymentMethod; amount: number; plannedMonth: number; completedOn: string | null
+}
 export type LawVersionRef = { id: number; versionNo: number; appliedAt: string; childTiersApply: boolean }
 /** 연도 합계표 12칸. 서버가 그 연도 자료를 더한 값이고 웹은 자료에서 다시 더하지 않는다. */
 export type SpendingTotals = Record<keyof CardAmounts | 'cashGeneral' | 'cashMarket' | 'cashTransit' | 'cashCulture', number>
 export type TaxYearView = {
   taxYear: number; rowVersion: number; totalSalary: number; workStartMonth: number; workEndMonth: number; childCount: number
-  lawVersion: LawVersionRef | null; newerLawVersion: boolean; cards: CardView[]; cashReceipt: CashView | null; plan: PlanView | null
+  lawVersion: LawVersionRef | null; newerLawVersion: boolean; cards: CardView[]; cashReceipt: CashView | null; planItems: PlanItem[]
   totals: SpendingTotals; blankCount: number; hasInputs: boolean; asOfDateMismatch: boolean
 }
 /** 회원용 현재 적용 세법(`GET /tax/law-versions/current`) 가운데 화면이 쓰는 칸. */
@@ -28,12 +32,11 @@ export type CurrentLaw = { id: number; taxYear: number; versionNo: number; appli
 export type BasicInfoInput = { totalSalary: number; workStartMonth: number; workEndMonth: number; childCount: number; rowVersion?: number }
 export type CardInput = { issuerName: string; asOfDate: string; memo: string | null; amounts: CardAmounts; rowVersion?: number }
 export type CashInput = { asOfDate: string; memo: string | null; amounts: CashAmounts; rowVersion?: number }
-export type PlanInput = { general: PlanRow; market: PlanRow; transit: PlanRow; culture: PlanRow; rowVersion?: number }
+export type PlanItemInput = Omit<PlanItem, 'id' | 'rowVersion' | 'completedOn'> & { rowVersion?: number }
 
 // PR 4 분석 응답(TaxAnalysisView)과 같은 모양. 계산은 서버가 하고 웹은 그리기만 한다(TAX-44·46).
 export type Category = 'GENERAL' | 'MARKET' | 'TRANSIT' | 'CULTURE'
 export type AnalysisStatus = 'NO_INPUT' | 'INCOMPLETE' | 'LAW_PENDING' | 'READY'
-export type ByCategory<T> = { general: T; market: T; transit: T; culture: T }
 export type LawRates = {
   minSpendRatePct: number; bracketBoundary: number
   rateCreditPct: number; rateDebitCashPct: number; rateCulturePct: number; rateMarketPct: number
@@ -49,15 +52,17 @@ export type Deduction = {
   threshold: number; thresholdReached: boolean; remainingToThreshold: number; beforeThresholdCut: number; thresholdCut: number
   deductible: number; basicLimit: number; basicUsed: number; extraCap: number; extraEligible: number; extraUsed: number; amount: number
 }
-export type ReasonCode = 'CREDIT_OVER_THRESHOLD' | 'CREDIT_RATE_HIGHER' | 'NO_FLEXIBLE_AMOUNT' | 'BELOW_THRESHOLD' | 'LIMIT_REACHED'
-  | 'METHOD_NEUTRAL' | 'ALREADY_BEST'
-export type Reason = { code: ReasonCode; category: Category | null; amount: number | null }
-/** allocation은 지출계획의 "바꿀 수 있는 금액"만 결제수단에 둔 금액이다(고정액 없음). */
-export type Recommendation = {
-  methodShare: { creditPct: number; debitPct: number; cashPct: number } | null
-  current: { allocation: ByCategory<{ credit: number; debit: number; cash: number }>; yearEndDeduction: number }
-  recommended: { allocation: ByCategory<{ credit: number; debitCash: number }>; yearEndDeduction: number }
-  difference: number; reasons: Reason[]
+/** 남은 계획 항목의 결제수단 추천. SAME_NOW는 지금은 어느 쪽이든 공제액이 같다는 뜻이다. */
+export type AdviceCode = 'DECIDED' | 'METHOD_NEUTRAL' | 'SAME_NOW' | 'DEBIT_CASH' | 'CREDIT'
+/** 누계 + 남은 계획 + 아직 입력자료에 없는 완료 계획. 결제수단이 미정인 금액은 추천대로 낸다고 본다. */
+export type Forecast = {
+  deduction: Deduction
+  /** 미정인 금액을 지금까지의 결제수단 비율로 낼 때보다 늘어나는 공제액. */
+  difference: number
+  completedAmount: number; undecidedGeneral: number
+  /** 미정 일반 지출 가운데 신용카드로 써도 공제액이 줄지 않는 금액. */
+  creditRoom: number
+  advice: { itemId: number; code: AdviceCode }[]
 }
 export type GuideCode = 'DEBIT_CASH' | 'CREDIT_ROOM_THEN_DEBIT_CASH' | 'CREDIT' | 'SAME_RATE' | 'LIMIT_REACHED'
 /** 일반(일반으로 계산하는 문화체육·대중교통 포함) 지출의 현재 기준 추천. creditRoom은 신용카드로 더 써도 공제액이 같은 금액이다. */
@@ -65,13 +70,15 @@ export type CurrentGuide = { code: GuideCode; creditRoom: number | null }
 export type TaxAnalysisView = {
   taxYear: number; status: AnalysisStatus; blankCount: number; totals: SpendingTotals; totalSalary: number
   estimated: boolean; asOfDateMin: string | null; asOfDateMax: string | null; partialYear: boolean
-  law: LawVersionRef | null; lawRates: LawRates | null; newerLawVersion: boolean; planSaved: boolean
-  /** READY일 때만 있다. */
+  law: LawVersionRef | null; lawRates: LawRates | null; newerLawVersion: boolean
+  /** 현재 공제액. READY이거나, 입력자료가 하나도 없고 세법이 있을 때(누계 0원) 있다. lawRates도 같다. */
   deduction: Deduction | null
   /** READY일 때만 있다. 지출계획과 무관하게 현재 누계만으로 정한 추천이다. */
   guide: CurrentGuide | null
-  /** READY이고 지출계획이 저장돼 있을 때만 있다. */
-  recommendation: Recommendation | null
+  /** 예정한 달이 자료 기준일 안에 다 지났는데 완료하지 않은 계획. 예상에서 뺐다. */
+  overduePlanItemIds: number[]
+  /** 세법이 있고 예상에 넣을 계획이 있을 때만 있다. */
+  forecast: Forecast | null
 }
 
 const yearPath = (year: number) => `/tax/years/${year}`
@@ -99,8 +106,17 @@ export const taxApi = {
   saveCashReceipt: (year: number, body: CashInput) => apiFetch<TaxYearView>(`${yearPath(year)}/cash-receipt`, { method: 'PUT', json: body }),
   currentLaw: (year: number) => orNull(apiFetch<CurrentLaw>(`/tax/law-versions/current?year=${year}`)),
   analysis: (year: number) => orNull(apiFetch<TaxAnalysisView>(`${yearPath(year)}/analysis`)),
-  /** rowVersion이 없으면 지출계획을 만들고, 있으면 고친다. 자료가 미완료여도 저장된다(TAX-75). */
-  savePlan: (year: number, body: PlanInput) => apiFetch<TaxYearView>(`${yearPath(year)}/plan`, { method: 'PUT', json: body }),
+  /** 지출계획 항목. 자료가 미완료이거나 세법이 없어도 저장된다(TAX-75). */
+  addPlanItem: (year: number, body: PlanItemInput) => apiFetch<TaxYearView>(`${yearPath(year)}/plan-items`, { method: 'POST', json: body }),
+  savePlanItem: (year: number, id: number, body: PlanItemInput) =>
+    apiFetch<TaxYearView>(`${yearPath(year)}/plan-items/${id}`, { method: 'PUT', json: body }),
+  deletePlanItem: (year: number, id: number, rowVersion: number) =>
+    apiFetch<void>(`${yearPath(year)}/plan-items/${id}?rowVersion=${rowVersion}`, { method: 'DELETE' }),
+  /** paymentMethod는 미정이던 결제수단을 완료하면서 정할 때만 보낸다. */
+  completePlanItem: (year: number, id: number, body: { paymentMethod?: PaymentMethod; rowVersion: number }) =>
+    apiFetch<TaxYearView>(`${yearPath(year)}/plan-items/${id}/complete`, { method: 'POST', json: body }),
+  reopenPlanItem: (year: number, id: number, rowVersion: number) =>
+    apiFetch<TaxYearView>(`${yearPath(year)}/plan-items/${id}/reopen`, { method: 'POST', json: { rowVersion } }),
   /** 연도 기록의 세법 버전을 그 연도의 현재 적용 버전으로 바꾼다(TAX-66). */
   refreshLawVersion: (year: number) => apiFetch<TaxYearView>(`${yearPath(year)}/law-version/refresh`, { method: 'POST' }),
 }
