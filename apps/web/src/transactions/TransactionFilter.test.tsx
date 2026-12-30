@@ -130,3 +130,43 @@ it('locks the selection while categories are missing instead of showing everythi
   expect(onApply).not.toHaveBeenCalled()
   expect(onClear).not.toHaveBeenCalled()
 })
+
+it('drops edits when the categories disappear while open', async () => {
+  const onApply = vi.fn(), onClear = vi.fn()
+  const props = { value: DEFAULT_FILTER, onApply, condition: { category: { major: '식비', minor: null }, onClear } }
+  const { rerender } = render(<TransactionFilter {...props} categories={categories} />)
+  await userEvent.click(screen.getByRole('button', { name: '필터, 적용됨' }))
+  await userEvent.click(screen.getByRole('button', { name: '수입' }))
+  await userEvent.click(screen.getByRole('button', { name: '지출 카테고리 식비' }))
+  rerender(<TransactionFilter {...props} categories={[]} missingCategories="loading" />)
+  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '지출 카테고리 식비' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: '수입' })).toHaveAttribute('aria-pressed', 'false')
+  await userEvent.click(screen.getByRole('button', { name: '적용' }))
+  expect(onApply).not.toHaveBeenCalled()
+  expect(onClear).not.toHaveBeenCalled()
+})
+
+it('keeps the condition when edits are undone, ignoring leftovers of a disabled type', async () => {
+  const onApply = vi.fn(), onClear = vi.fn()
+  render(<TransactionFilter categories={[...categories, { type: 'INCOME', major: '상여', count: 1, minors: [{ minor: '', count: 1 }] }]}
+    value={DEFAULT_FILTER} onApply={onApply} condition={{ category: { major: '식비', minor: null }, onClear }} />)
+  await userEvent.click(screen.getByRole('button', { name: '필터, 적용됨' }))
+  await userEvent.click(screen.getByRole('button', { name: '수입' }))
+  await userEvent.click(screen.getByRole('button', { name: '수입 카테고리 전체' }))
+  await userEvent.click(screen.getByRole('checkbox', { name: '상여' }))
+  await userEvent.click(screen.getByRole('button', { name: '확인' }))
+  await userEvent.click(screen.getByRole('button', { name: '수입' }))
+  await userEvent.click(screen.getByRole('button', { name: '적용' }))
+  expect(onClear).not.toHaveBeenCalled()
+  expect(onApply).not.toHaveBeenCalled()
+})
+
+it('reapplies an unchanged filter whose category is not a candidate', async () => {
+  const value = { types: ['EXPENSE' as const], excludes: { EXPENSE: ['식비', '교통', '문화'] } }
+  const onApply = vi.fn()
+  render(<TransactionFilter categories={categories} value={value} onApply={onApply} />)
+  await userEvent.click(screen.getByRole('button', { name: '필터, 적용됨' }))
+  await userEvent.click(screen.getByRole('button', { name: '적용' }))
+  expect(onApply).toHaveBeenCalledWith(value)
+})

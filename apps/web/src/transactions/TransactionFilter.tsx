@@ -72,6 +72,12 @@ function conditionFilter(categories: CategoryOption[], { major, minor }: Spendin
   return { types: ['EXPENSE'], excludes: { EXPENSE: compact(majors, new Set(picked), []) } }
 }
 
+/** 켜진 종류의 제외값만 순서와 관계없이 비교한다. */
+function sameSelection(a: TransactionFilterValue, b: TransactionFilterValue): boolean {
+  const text = ({ types, excludes }: TransactionFilterValue) => JSON.stringify(types.map((t) => [t, [...(excludes[t] ?? [])].sort()]))
+  return text(a) === text(b)
+}
+
 export default function TransactionFilter({ categories: options, value, onApply, member, condition, missingCategories }: Props) {
   const [open, setOpen] = useState(false)
   const [draftMember, setDraftMember] = useState(member?.value ?? null)
@@ -86,7 +92,9 @@ export default function TransactionFilter({ categories: options, value, onApply,
   const categories = condition && !unavailable ? withCondition(options, condition.category) : options
   const initial = condition ? conditionFilter(categories, condition.category) : value
   const draft = edited ?? initial
-  const keepsCondition = condition !== undefined && JSON.stringify(draft) === JSON.stringify(initial)
+  const keepsCondition = condition !== undefined && sameSelection(draft, initial)
+  // 연 채로 목록이 사라지면(그룹이 바뀐 경우) 이전 목록으로 고치던 선택을 버린다.
+  if (unavailable && (edited !== null || step !== null)) { setDraft(null); setStep(null) }
   const applied = isFilterApplied(value) || member?.value != null || condition !== undefined
 
   function toggle(next: boolean) {
@@ -106,7 +114,8 @@ export default function TransactionFilter({ categories: options, value, onApply,
       return setOpen(false)
     }
     if (draft.types.length === 0) return setError('거래 종류를 하나 이상 선택하세요.')
-    if (draft.types.some((t) => {
+    // 고치지 않은 값은 지금 후보에 없는 분류만 골랐더라도 다시 적용할 수 있다.
+    if (edited !== null && draft.types.some((t) => {
       const candidates = categories.filter((c) => c.type === t).flatMap((c) => c.minors.map((m) => isPicked(draft.excludes[t], c.major, m.minor)))
       return candidates.length > 0 && !candidates.some(Boolean)
     })) return setError('카테고리를 하나 이상 선택하세요.')
