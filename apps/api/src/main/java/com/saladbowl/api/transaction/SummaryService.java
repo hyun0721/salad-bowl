@@ -192,7 +192,7 @@ public class SummaryService {
         record Key(String major, String minor, long userId) {}
         Map<Key, BigDecimal> totals = new HashMap<>();
         for (LedgerTransaction tx : summaryTransactions(owners, month)) {
-            if (tx.getType() != TransactionType.EXPENSE) continue;
+            if (tx.displayType() != TransactionType.EXPENSE) continue;
             totals.merge(new Key(majorLabel(tx), minorLabel(tx), tx.getOwnerId()),
                     tx.getAmount().negate(), BigDecimal::add);
         }
