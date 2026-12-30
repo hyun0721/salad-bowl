@@ -15,7 +15,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -31,7 +30,6 @@ public class SummaryService {
 
     static final String SUMMARY_CURRENCY = "KRW";
     static final String UNCATEGORIZED = "미분류";
-    static final int MAX_TREND_MONTHS = 12;
 
     private final LedgerTransactionRepository transactions;
     private final GroupAccess access;
@@ -56,9 +54,8 @@ public class SummaryService {
         if (owners.isEmpty()) {
             return List.of();
         }
-        LocalDateTime start = TransactionService.monthRange(from).from();
-        LocalDateTime end = TransactionService.monthRange(to).to();
-        return transactions.findVisibleBetween(owners, start, end).stream()
+        TransactionService.Range range = TransactionService.monthRange(from, to);
+        return transactions.findVisibleBetween(owners, range.from(), range.to()).stream()
                 .filter(tx -> SUMMARY_CURRENCY.equals(tx.getCurrency()))
                 .filter(tx -> tx.displayType() != TransactionType.TRANSFER)
                 .toList();
@@ -114,7 +111,7 @@ public class SummaryService {
     @Transactional(readOnly = true)
     public CategoryTrend trend(long groupId, long userId, YearMonth from, YearMonth to) {
         access.requireMember(groupId, userId);
-        requireRange(from, to);
+        TransactionService.monthRange(from, to);
         List<YearMonth> months = new ArrayList<>();
         for (YearMonth m = from; !m.isAfter(to); m = m.plusMonths(1)) {
             months.add(m);
@@ -135,16 +132,6 @@ public class SummaryService {
                         .thenComparing(CategoryTrendSeries::category))
                 .toList();
         return new CategoryTrend(months.stream().map(YearMonth::toString).toList(), categories);
-    }
-
-    /** trend와 subcategories가 같은 기간 규칙을 쓴다. 연도 범위를 먼저 보고, 12개월 검사는 넘침 없는 월 차이로 한다. */
-    private static void requireRange(YearMonth from, YearMonth to) {
-        TransactionService.monthRange(from);
-        TransactionService.monthRange(to);
-        if (from.isAfter(to) || from.until(to, java.time.temporal.ChronoUnit.MONTHS) >= MAX_TREND_MONTHS) {
-            throw new ApiException(ErrorCode.VALIDATION_FAILED,
-                    "from must not be after to, and the range is at most " + MAX_TREND_MONTHS + " months");
-        }
     }
 
     private static BigDecimal[] zeros(int n) {
@@ -179,7 +166,7 @@ public class SummaryService {
             TransactionService.monthRange(month);
             from = month.minusMonths(5);
         }
-        requireRange(from, month);
+        TransactionService.monthRange(from, month);
         List<Long> owners = access.sharedOwnerIds(groupId);
         if (owners.isEmpty()) return List.of();
         record Key(String month, String major, String minor) {}

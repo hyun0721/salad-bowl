@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -297,5 +298,92 @@ class TransactionQueryApiTest extends IntegrationTest {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    void rangeIncludesBothEndMonthsForMineAndGroup() throws Exception {
+        save(member, "2025-11-30T23:59:59", "범위 앞", -1);
+        save(member, "2025-12-01T00:00:00", "첫 순간", -2);
+        save(member, "2026-01-15T12:00:00", "가운데", -3);
+        save(member, "2026-02-28T23:59:59", "끝 순간", -4);
+        save(member, "2026-03-01T00:00:00", "범위 뒤", -5);
+
+        for (String path : listPaths()) {
+            mvc.perform(get(path).param("from", "2025-12").param("to", "2026-02")
+                            .header("Authorization", member.bearer()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[*].description").value(contains("끝 순간", "가운데", "첫 순간")));
+            mvc.perform(get(path).param("from", "2026-01").param("to", "2026-01")
+                            .header("Authorization", member.bearer()))
+                    .andExpect(jsonPath("$[*].description").value(contains("가운데")));
+        }
+    }
+
+    @Test
+    void rangeAcceptsTwelveMonthsAndRejectsInvalidRangesForMineAndGroup() throws Exception {
+        String[][] invalid = {
+                {"from", "2026-01"}, {"to", "2026-01"},
+                {"month", "2026-01", "from", "2026-01"}, {"month", "2026-01", "to", "2026-01"},
+                {"month", "2026-01", "from", "2026-01", "to", "2026-01"},
+                {"from", "2026-02", "to", "2026-01"}, {"from", "2025-01", "to", "2026-01"},
+                {"from", "0000-12", "to", "0001-01"}, {"from", "9999-12", "to", "+10000-01"},
+                {"from", "-999999999-01", "to", "+999999999-12"},
+                {"from", "2026-13", "to", "2026-12"}, {"from", "", "to", ""}, {},
+        };
+        for (String path : listPaths()) {
+            mvc.perform(get(path).param("from", "2025-02").param("to", "2026-01")
+                            .header("Authorization", member.bearer()))
+                    .andExpect(status().isOk());
+            for (String[] params : invalid) {
+                var request = get(path).header("Authorization", member.bearer());
+                for (int i = 0; i < params.length; i += 2) {
+                    request.param(params[i], params[i + 1]);
+                }
+                mvc.perform(request).andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+            }
+        }
+    }
+
+    @Test
+    void rangeKeepsGroupVisibilityRules() throws Exception {
+        AuthedUser privateMember = TestAuth.signupAndLogin(mvc, "private@test.com", "비공개");
+        TestGroups.join(mvc, admin, privateMember, groupId);
+        setShare(privateMember, false);
+        AuthedUser outsider = TestAuth.signupAndLogin(mvc, "out@test.com", "외부인");
+        save(member, "2026-08-01T09:00:00", "공개 거래", -1000);
+        LedgerTransaction hidden = save(member, "2026-09-01T09:00:00", "숨긴 거래", -2000);
+        hidden.setHidden(true);
+        transactions.save(hidden);
+        save(privateMember, "2026-09-02T09:00:00", "비공개 멤버 거래", -3000);
+        save(outsider, "2026-09-03T09:00:00", "외부인 거래", -4000);
+        String path = "/groups/" + groupId + "/transactions";
+
+        mvc.perform(get(path).param("from", "2026-08").param("to", "2026-09").header("Authorization", admin.bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].description").value(contains("공개 거래")));
+        for (AuthedUser target : new AuthedUser[] {privateMember, outsider}) {
+            mvc.perform(get(path).param("from", "2026-08").param("to", "2026-09")
+                            .param("memberId", Long.toString(target.id())).header("Authorization", admin.bearer()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$", hasSize(0)));
+        }
+        mvc.perform(get(path).param("from", "2026-08").param("to", "2026-09").header("Authorization", outsider.bearer()))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(path).param("from", "2026-08").param("to", "2026-09"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/me/transactions").param("from", "2026-08").param("to", "2026-09")
+                        .header("Authorization", admin.bearer()))
+                .andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    private String[] listPaths() {
+        return new String[] {"/me/transactions", "/groups/" + groupId + "/transactions"};
+    }
+
+    private void setShare(AuthedUser user, boolean enabled) throws Exception {
+        mvc.perform(put("/groups/" + groupId + "/share").header("Authorization", user.bearer())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":" + enabled + "}"))
+                .andExpect(status().isOk());
     }
 }
