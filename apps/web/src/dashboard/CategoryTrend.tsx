@@ -34,7 +34,7 @@ const compactPresets: { id: RangePreset; label: string }[] = [
 ]
 
 /** 거래 목록으로 갈 때 기록에 남겨 두고, 뒤로 오면 그대로 다시 연다. */
-type SavedTrend = { preset: RangePreset; customRange: MonthRange; view: string }
+type SavedTrend = { groupId: number; preset: RangePreset; customRange: MonthRange; view: string }
 
 type Props = { groupId: number; month: string; /** 소분류 추이가 속한 대분류 */ major?: string; title?: string; queryKey?: readonly unknown[]; load?: (from: string, to: string) => Promise<TrendData>; label?: string; enabled?: boolean; ready?: boolean }
 
@@ -43,7 +43,10 @@ export default function CategoryTrend({ groupId, month, major, title = '대분�
   const { hidden } = useAmountMask()
   const { search, state } = useLocation()
   const navigate = useNavigate()
-  const [saved] = useState(() => (state as { trend?: SavedTrend } | null)?.trend)
+  const [saved] = useState(() => {
+    const trend = (state as { trend?: SavedTrend } | null)?.trend
+    return trend?.groupId === groupId ? trend : undefined
+  })
   const [view, setView] = useState(saved?.view ?? 'chart')
   const titleId = useId()
   const compact = useMediaQuery(NARROW)
@@ -89,7 +92,7 @@ export default function CategoryTrend({ groupId, month, major, title = '대분�
   }
 
   function openTransactions(category: string, from: string, to: string) {
-    const trendState: SavedTrend = { preset, customRange, view }
+    const trendState: SavedTrend = { groupId, preset, customRange, view }
     // 뒤로 오면 추이 카드가 보이도록 지금 기록을 추이 주소로 바꾼 뒤 옮긴다.
     void navigate(`/dashboard/${major === undefined ? 'major' : 'minor'}/trend${search}`, { replace: true, state: { ...state, trend: trendState } })
     void navigate(`/transactions${linkSearch({

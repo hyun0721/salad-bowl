@@ -32,7 +32,8 @@ function FocusHeadingOnRouteChange({ mainRef, headerRef, narrow }: { mainRef: Re
     if (!heading) return // /dashboard → /dashboard/major 같은 리다이렉트 중에는 제목이 없다.
     lastSegment.current = segment
     heading.setAttribute('tabindex', '-1')
-    heading.focus()
+    // /dashboard/major/trend처럼 카드까지 가리키는 주소는 그 카드로 스크롤하므로 제목으로 되돌리지 않는다.
+    heading.focus({ preventScroll: /^\/dashboard\/[^/]+\/[^/]+/.test(location.pathname) })
   }, [location.pathname, mainRef, headerRef, narrow])
   return null
 }

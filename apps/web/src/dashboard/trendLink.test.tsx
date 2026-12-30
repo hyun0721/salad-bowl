@@ -140,3 +140,34 @@ it.each(['from=2026-10', 'from=2025-01&to=2026-10', 'from=2026-13&to=2026-13'])(
   await waitFor(() => expect(mineRequests).toEqual(['month=2026-10&type=INCOME']))
   expect(groupRequests).toEqual([])
 })
+
+it('never writes the stored filter from a linked list', async () => {
+  const { user } = renderApp('/transactions?from=2026-10&to=2026-10&category=주거/공과금')
+  await screen.findByText('2건 합계')
+  await user.click(screen.getByRole('button', { name: '필터, 적용됨' }))
+  await user.click(screen.getByRole('button', { name: '수입' }))
+  await user.click(screen.getByRole('button', { name: '적용' }))
+  await waitFor(() => expect(groupRequests.at(-1)).toContain('type=EXPENSE&type=TRANSFER'))
+  expect(window.localStorage.getItem(FILTER_KEY)).toBe(storedFilter)
+  await user.click(screen.getByRole('button', { name: '필터, 적용됨' }))
+  await user.click(screen.getByRole('button', { name: '초기화' }))
+  await waitFor(() => expect(groupRequests.at(-1)).toBe('month=2026-10'))
+  expect(window.localStorage.getItem(FILTER_KEY)).toBe(storedFilter)
+})
+
+it('keeps the group scope while groups fail and still lets the user switch to my transactions', async () => {
+  const { user } = renderApp('/transactions?from=2026-10&to=2026-10&category=주거/공과금')
+  server.use(http.get('*/api/groups', () => HttpResponse.json({ code: 'INTERNAL_ERROR', message: 'x' }, { status: 500 })))
+  expect(await screen.findByText('그룹을 불러오지 못했어요.')).toBeInTheDocument()
+  expect(mineRequests).toEqual([])
+  await user.click(screen.getByRole('radio', { name: '내 거래' }))
+  await waitFor(() => expect(mineRequests).toEqual(['month=2026-10&category=주거/공과금']))
+})
+
+it('ignores a trend saved for another group', async () => {
+  const saved = { groupId: 99, preset: '12', customRange: { from: '2026-08', to: '2026-10' }, view: 'list' }
+  const { router } = renderApp('/transactions')
+  await screen.findByRole('radio', { name: '내 거래' })
+  act(() => { void router.navigate?.('/dashboard/major', { state: { trend: saved } }) })
+  expect(await screen.findByRole('radio', { name: '3개월' })).toBeChecked()
+})

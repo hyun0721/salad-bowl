@@ -327,7 +327,7 @@ function TransactionsView({ today, link }: Props & { link: TransactionLink | nul
         <div className={styles.primaryRow}>
           <PeriodPicker value={period} onChange={changePeriod} />
           <SegmentedControl label="범위" items={[{ id: 'mine', label: compact ? '나' : '내 거래', ariaLabel: '내 거래' }, { id: 'group', label: compact ? '그룹' : '그룹 거래', ariaLabel: '그룹 거래', isDisabled: selectedGroupId === null }]}
-            selectedKey={inGroup ? 'group' : 'mine'} onSelectionChange={(id) => changeScope(id as Scope)} />
+            selectedKey={scope} onSelectionChange={(id) => changeScope(id as Scope)} />
           {compact && addAction}
         </div>
         {!compact && inGroup && detail.data && (
