@@ -61,7 +61,7 @@ export default function TransactionList({ items, showOwner, selectedId, onSelect
   const dayGrouped = grouped && !byMonth
   const [expanded, setExpanded] = useState(() => new Set(items.slice(0, 1).map(groupKey)))
   // 추가한 거래처럼 접힌 달의 거래를 열면 그 달을 펼쳐, 닫은 뒤 그 행으로 돌아갈 수 있게 한다.
-  const [openedId, setOpenedId] = useState(selectedId)
+  const [openedId, setOpenedId] = useState<number | null>(null)
   if (openedId !== selectedId) {
     const opened = items.find((tx) => tx.id === selectedId)
     if (opened || selectedId === null) setOpenedId(selectedId)

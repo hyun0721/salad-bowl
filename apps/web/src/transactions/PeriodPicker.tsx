@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button, DialogTrigger } from 'react-aria-components'
 import Icon from '../common/Icon'
 import MonthPicker from '../common/MonthPicker'
@@ -35,6 +35,7 @@ export default function PeriodPicker({ value, onChange }: Props) {
   const count = monthCount(value)
   const unit = count === 1 ? '달' : `${count}개월`
   const error = rangeError(draft.from, draft.to)
+  const monthsRef = useRef<HTMLDivElement>(null)
 
   function toggle(next: boolean) {
     if (next) {
@@ -53,6 +54,15 @@ export default function PeriodPicker({ value, onChange }: Props) {
   function selectPreset(id: string) {
     setPreset(id)
     if (id !== 'custom') setDraft({ from: shiftMonth(draft.to, 1 - Number(id)), to: draft.to })
+  }
+
+  function apply() {
+    // 덜 입력한 월은 draft에 반영되지 않는다. 보이는 값과 다른 기간을 조회하지 않게 그 칸으로 돌려보낸다.
+    const incomplete = monthsRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')
+    if (incomplete) return incomplete.focus()
+    setAnnounced('')
+    onChange(draft)
+    setOpen(false)
   }
 
   // 개월 수를 골라 둔 동안에는 한쪽 월만 바꿔도 그 길이를 유지한다.
@@ -75,14 +85,13 @@ export default function PeriodPicker({ value, onChange }: Props) {
         <ResponsiveOverlay mobile={mobile} title="조회 기간" closeButton>
           <div className={optionStyles.panel}>
             <SegmentedControl label="기간" items={PRESETS} selectedKey={preset} onSelectionChange={selectPreset} fullWidth />
-            <div className={styles.months}>
+            <div ref={monthsRef} className={styles.months}>
               <MonthPicker label="시작 월" month={draft.from} onChange={changeFrom} />
               <MonthPicker label="끝 월" month={draft.to} onChange={changeTo} />
             </div>
             {error && <p role="alert" className={ui.alert}>{error}</p>}
             <div className={`${optionStyles.actions} ${optionStyles.ctaActions}`}>
-              <button type="button" className={`${ui.button} ${ui.primary} ${ui.cta}`} disabled={error !== null}
-                onClick={() => { setAnnounced(''); onChange(draft); setOpen(false) }}>적용</button>
+              <button type="button" className={`${ui.button} ${ui.primary} ${ui.cta}`} disabled={error !== null} onClick={apply}>적용</button>
             </div>
           </div>
         </ResponsiveOverlay>

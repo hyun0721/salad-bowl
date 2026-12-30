@@ -53,3 +53,14 @@ it('blocks reversed and longer than twelve month ranges with the trend message',
   await user.click(screen.getByRole('button', { name: '적용' }))
   expect(onChange).toHaveBeenCalledWith({ from: '2025-11', to: '2026-10' })
 })
+
+it('returns to an incomplete month instead of applying the previous one', async () => {
+  const user = userEvent.setup()
+  const onChange = vi.fn()
+  render(<PeriodPicker value={{ from: '2026-09', to: '2026-10' }} onChange={onChange} />)
+  await user.click(screen.getByRole('button', { name: /^조회 기간/ }))
+  fireEvent.change(screen.getByLabelText('시작 월'), { target: { value: '' } })
+  await user.click(screen.getByRole('button', { name: '적용' }))
+  expect(onChange).not.toHaveBeenCalled()
+  expect(screen.getByLabelText('시작 월')).toHaveFocus()
+})

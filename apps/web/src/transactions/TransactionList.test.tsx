@@ -220,3 +220,9 @@ it('opens the first month again when the table header reverses the order', async
   expect(monthButton(9)).toHaveAttribute('aria-expanded', 'true')
   expect(monthButton(10)).toHaveAttribute('aria-expanded', 'false')
 })
+
+it('starts with the month of the opened transaction expanded', () => {
+  render(<TransactionList {...props} byMonth selectedId={401} items={[{ ...base, occurredAt: '2026-10-05T12:30:00' }, ...september]} />)
+  expect(monthButton(10)).toHaveAttribute('aria-expanded', 'true')
+  expect(monthButton(9)).toHaveAttribute('aria-expanded', 'true')
+})
