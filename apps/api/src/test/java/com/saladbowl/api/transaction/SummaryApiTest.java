@@ -583,6 +583,35 @@ class SummaryApiTest extends IntegrationTest {
         }
     }
 
+    /** 종류를 바꾼 거래도 멤버별 합계가 월 요약·소분류 합계와 같아야 한다. */
+    @Test
+    void memberCategoriesFollowOverriddenType() throws Exception {
+        saveMinor(admin, "2026-09-01T12:00:00", "식비", "외식", -1_000);
+        retype(TransactionType.TRANSFER, -200, TransactionType.EXPENSE);
+        retype(TransactionType.INCOME, 30, TransactionType.EXPENSE);
+        retype(TransactionType.EXPENSE, -4_000, TransactionType.TRANSFER);
+        retype(TransactionType.EXPENSE, -50_000, TransactionType.INCOME);
+
+        memberCategories(member, "2026-09").andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].userId").value(admin.id()))
+                .andExpect(jsonPath("$[0].expense").value(1_170));
+        subcategories("2026-09", "2026-09").andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].expense").value(1_170));
+        mvc.perform(get("/groups/" + groupId + "/summary").param("month", "2026-09")
+                        .header("Authorization", member.bearer()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.expense").value(1_170));
+    }
+
+    private void retype(TransactionType original, long amount, TransactionType changed) {
+        LedgerTransaction tx = LedgerTransaction.manual(admin.id(), new TransactionData(
+                java.time.LocalDateTime.parse("2026-09-02T12:00:00"), original,
+                "식비", "외식", "종류 변경", BigDecimal.valueOf(amount), "KRW", "카드", null));
+        tx.setTypeOverride(changed);
+        transactions.save(tx);
+    }
+
     @Test
     void memberCategoriesRespectSharingAndMembership() throws Exception {
         saveMinor(admin, "2026-09-01T12:00:00", "식비", "외식", -1_000);
