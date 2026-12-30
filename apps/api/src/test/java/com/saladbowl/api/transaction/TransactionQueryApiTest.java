@@ -5,12 +5,21 @@ import com.saladbowl.api.support.TestAuth;
 import com.saladbowl.api.support.TestAuth.AuthedUser;
 import com.saladbowl.api.support.TestGroups;
 import com.saladbowl.api.support.TestLedger;
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -375,6 +384,103 @@ class TransactionQueryApiTest extends IntegrationTest {
         mvc.perform(get("/me/transactions").param("from", "2026-08").param("to", "2026-09")
                         .header("Authorization", admin.bearer()))
                 .andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    /** 추이 표의 금액을 눌러 연 목록의 합계가 그 금액과 같아야 한다. 숨김·비공개·외화·이체·재정의·환불을 섞어 모든 칸을 대조한다. */
+    @Test
+    void categoryListsAddUpToEveryTrendCell() throws Exception {
+        AuthedUser privateMember = TestAuth.signupAndLogin(mvc, "private@test.com", "비공개");
+        TestGroups.join(mvc, admin, privateMember, groupId);
+        setShare(privateMember, false);
+        save(member, TransactionType.EXPENSE, "2026-07-31T23:59:59", "식비", "7월 끝", -1000);
+        save(admin, TransactionType.EXPENSE, "2026-08-01T00:00:00", "식비", "8월 처음", -2000);
+        save(member, TransactionType.EXPENSE, "2026-08-02T09:00:00", "식비", "환불", 700);
+        save(member, TransactionType.EXPENSE, "2026-08-03T09:00:00", "식비,외식/간식", "쉼표와 빗금", -300);
+        save(member, TransactionType.EXPENSE, "2026-08-04T09:00:00", "", "빈 분류", -400);
+        save(member, TransactionType.EXPENSE, "2026-08-05T09:00:00", "미분류", "이름이 미분류", -50);
+        save(member, TransactionType.INCOME, "2026-08-06T09:00:00", "식비", "수입", 9000);
+        save(member, TransactionType.TRANSFER, "2026-08-07T09:00:00", "식비", "이체", -9000);
+        save(privateMember, TransactionType.EXPENSE, "2026-08-08T09:00:00", "식비", "비공개 멤버", -9000);
+        transactions.save(LedgerTransaction.manual(member.id(), new TransactionData(
+                LocalDateTime.parse("2026-08-09T09:00:00"), TransactionType.EXPENSE, "식비", "", "외화",
+                new BigDecimal("-90.00"), "USD", "카드", null)));
+        LedgerTransaction hidden = save(member, "2026-08-10T09:00:00", "숨김", -9000);
+        hidden.setHidden(true);
+        transactions.save(hidden);
+        LedgerTransaction toExpense = save(member, TransactionType.TRANSFER, "2026-08-11T09:00:00", "이체", "지출로 바꾼 이체", -600);
+        toExpense.setTypeOverride(TransactionType.EXPENSE);
+        toExpense.setCategoryMajorOverride("식비");
+        toExpense.setCategoryMinorOverride("외식");
+        transactions.save(toExpense);
+        LedgerTransaction toTransfer = save(member, "2026-08-12T09:00:00", "이체로 바꾼 지출", -9000);
+        toTransfer.setTypeOverride(TransactionType.TRANSFER);
+        transactions.save(toTransfer);
+
+        String trend = body(get("/groups/" + groupId + "/summary/trend").param("from", "2026-07").param("to", "2026-08"));
+        List<String> categories = JsonPath.read(trend, "$.categories[*].category");
+        assertThat(categories).containsExactlyInAnyOrder("식비", "식비,외식/간식", "미분류");
+        for (int c = 0; c < categories.size(); c++) {
+            assertThat(listTotal("2026-07", "2026-08", categories.get(c), null)).isEqualByComparingTo(amount(trend, "$.categories[" + c + "].total"));
+            for (int m = 0; m < 2; m++) {
+                String month = m == 0 ? "2026-07" : "2026-08";
+                assertThat(listTotal(month, month, categories.get(c), null)).isEqualByComparingTo(amount(trend, "$.categories[" + c + "].expenses[" + m + "]"));
+            }
+        }
+        assertThat(listTotal("2026-07", "2026-08", "식비", null)).isEqualByComparingTo("2900");
+
+        String subcategories = body(get("/groups/" + groupId + "/summary/subcategories").param("from", "2026-07").param("month", "2026-08"));
+        List<Map<String, Object>> rows = JsonPath.read(subcategories, "$");
+        assertThat(rows).extracting(row -> row.get("minor")).contains("미분류", "외식");
+        for (Map<String, Object> row : rows) {
+            String month = (String) row.get("month");
+            assertThat(listTotal(month, month, (String) row.get("major"), (String) row.get("minor")))
+                    .isEqualByComparingTo(row.get("expense").toString());
+        }
+    }
+
+    @Test
+    void categoryAppliesToMyListAndCombinesWithOtherConditions() throws Exception {
+        save(member, "2026-09-01T09:00:00", "내 식비", -1000);
+        LedgerTransaction hidden = save(member, "2026-09-02T09:00:00", "내 숨긴 식비", -2000);
+        hidden.setHidden(true);
+        transactions.save(hidden);
+        save(admin, "2026-09-03T09:00:00", "관리자 식비", -3000);
+
+        mvc.perform(get("/me/transactions").param("month", "2026-09").param("category", "식비")
+                        .header("Authorization", member.bearer()))
+                .andExpect(jsonPath("$[*].description").value(contains("내 숨긴 식비", "내 식비")));
+        String path = "/groups/" + groupId + "/transactions";
+        mvc.perform(get(path).param("month", "2026-09").param("category", "식비").param("memberId", Long.toString(member.id()))
+                        .header("Authorization", admin.bearer()))
+                .andExpect(jsonPath("$[*].description").value(contains("내 식비")));
+        mvc.perform(get(path).param("month", "2026-09").param("category", "식비").param("type", "INCOME")
+                        .header("Authorization", admin.bearer()))
+                .andExpect(jsonPath("$", hasSize(0)));
+        for (String list : listPaths()) {
+            mvc.perform(get(list).param("month", "2026-09").param("minor", "외식").header("Authorization", member.bearer()))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        }
+        AuthedUser outsider = TestAuth.signupAndLogin(mvc, "out@test.com", "외부인");
+        mvc.perform(get(path).param("month", "2026-09").param("category", "식비").header("Authorization", outsider.bearer()))
+                .andExpect(status().isNotFound());
+    }
+
+    private String body(MockHttpServletRequestBuilder request) throws Exception {
+        return mvc.perform(request.header("Authorization", admin.bearer())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    private static BigDecimal amount(String json, String path) {
+        return new BigDecimal(JsonPath.read(json, path).toString());
+    }
+
+    /** 목록 금액은 부호가 있으므로 뒤집어 지출 합계로 비교한다. */
+    private BigDecimal listTotal(String from, String to, String category, String minor) throws Exception {
+        MockHttpServletRequestBuilder request = get("/groups/" + groupId + "/transactions")
+                .param("from", from).param("to", to).param("category", category);
+        if (minor != null) request.param("minor", minor);
+        List<Object> amounts = JsonPath.read(body(request), "$[*].amount");
+        return amounts.stream().map(value -> new BigDecimal(value.toString())).reduce(BigDecimal.ZERO, BigDecimal::add).negate();
     }
 
     private String[] listPaths() {

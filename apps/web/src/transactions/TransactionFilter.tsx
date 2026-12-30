@@ -17,6 +17,8 @@ type Props = {
   categories: CategoryOption[]
   value: TransactionFilterValue
   onApply: (next: TransactionFilterValue) => void
+  /** 이 창 밖에서 정한 조건. 적용 표시와 초기화에만 함께 넣는다. */
+  condition?: { onClear: () => void }
   member?: {
     value: number | null
     items?: { id: number; label: string }[]
@@ -48,7 +50,7 @@ function summary(excludes: Excludes, candidates: CategoryOption[]): string {
   return majors.length === 0 ? '선택 안 함' : majors.length <= 2 ? majors.map((c) => c.major).join(', ') + partial : `${majors.length}/${candidates.length}개${partial}`
 }
 
-export default function TransactionFilter({ categories, value, onApply, member }: Props) {
+export default function TransactionFilter({ categories, value, onApply, member, condition }: Props) {
   const [open, setOpen] = useState(false)
   const [draftMember, setDraftMember] = useState(member?.value ?? null)
   const [draft, setDraft] = useState(value)
@@ -57,7 +59,7 @@ export default function TransactionFilter({ categories, value, onApply, member }
   const [error, setError] = useState('')
   const returnType = useRef<TransactionType | null>(null)
   const mobile = useNarrowWhileOpen(open)
-  const applied = isFilterApplied(value) || member?.value != null
+  const applied = isFilterApplied(value) || member?.value != null || condition !== undefined
 
   function toggle(next: boolean) {
     if (next) { setDraftMember(member?.value ?? null); setDraft(value); setStep(null); setError('') }
@@ -171,7 +173,7 @@ export default function TransactionFilter({ categories, value, onApply, member }
               {error && <p role="alert" className={ui.alert}>{error}</p>}
               <div className={`${optionStyles.actions} ${optionStyles.ctaActions}`}>
                 {/* 초기화는 바로 반영해 저장한 필터도 지운다. */}
-                <button type="button" className={ui.button} onClick={() => { setDraft(DEFAULT_FILTER); setDraftMember(null); setError(''); member?.onApply(null); onApply(DEFAULT_FILTER) }}>초기화</button>
+                <button type="button" className={ui.button} onClick={() => { setDraft(DEFAULT_FILTER); setDraftMember(null); setError(''); member?.onApply(null); condition?.onClear(); onApply(DEFAULT_FILTER) }}>초기화</button>
                 <button type="button" className={`${ui.button} ${ui.primary} ${ui.cta}`} onClick={apply}>적용</button>
               </div>
             </>

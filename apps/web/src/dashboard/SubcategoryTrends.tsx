@@ -111,7 +111,7 @@ export default function SubcategoryTrends({ groupId, month, members = [], introP
         category={transactionSelection?.month === month && transactionSelection.major === major ? major : null}
         minor={transactionSelection?.minor} onClose={() => setTransactionSelection(null)} />
     </section>
-    <CategoryTrend groupId={groupId} month={month} title="소분류 추이" label="소분류"
+    <CategoryTrend groupId={groupId} month={month} major={major} title="소분류 추이" label="소분류"
       queryKey={['summary', groupId, 'subcategory-trend', major]} load={loadTrend} enabled={!!major} ready={query.isSuccess} />
   </>
 }

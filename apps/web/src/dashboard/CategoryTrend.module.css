@@ -27,6 +27,12 @@
   .marker { width: 14px; flex-basis: 14px; }
 }
 
+/* 칸 전체가 눌리도록 여백을 버튼으로 옮긴다. */
+.table tbody th, .table tbody td:has(> .cellButton) { padding: 0; }
+.cellButton { width: 100%; min-height: var(--row-height); padding: var(--space-2) var(--space-3); border: 0; background: transparent; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
+.cellButton:hover { background: var(--brand-tint); }
+.cellButton:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+
 .expenseIncrease { color: var(--danger); font-weight: 600; }
 .expenseDecrease { color: var(--amount-expense); font-weight: 600; }
 .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-3); }
