@@ -147,7 +147,7 @@ it('never writes the stored filter from a linked list', async () => {
   await user.click(screen.getByRole('button', { name: '필터, 적용됨' }))
   await user.click(screen.getByRole('button', { name: '수입' }))
   await user.click(screen.getByRole('button', { name: '적용' }))
-  await waitFor(() => expect(groupRequests.at(-1)).toContain('type=EXPENSE&type=TRANSFER'))
+  await waitFor(() => expect(groupRequests.at(-1)).toContain('type=EXPENSE&type=INCOME'))
   expect(window.localStorage.getItem(FILTER_KEY)).toBe(storedFilter)
   await user.click(screen.getByRole('button', { name: '필터, 적용됨' }))
   await user.click(screen.getByRole('button', { name: '초기화' }))
@@ -170,4 +170,46 @@ it('ignores a trend saved for another group', async () => {
   await screen.findByRole('radio', { name: '내 거래' })
   act(() => { void router.navigate?.('/dashboard/major', { state: { trend: saved } }) })
   expect(await screen.findByRole('radio', { name: '3개월' })).toBeChecked()
+})
+
+const groupCategories = [
+  { type: 'EXPENSE', major: '주거/공과금', count: 3, minors: [{ minor: '관리비', count: 2 }, { minor: '', count: 1 }] },
+  { type: 'EXPENSE', major: '식비', count: 1, minors: [{ minor: '외식', count: 1 }] },
+  { type: 'INCOME', major: '급여', count: 1, minors: [{ minor: '', count: 1 }] },
+]
+
+it('opens the filter with only the linked category and keeps the chip until the selection changes', async () => {
+  const { user, router } = renderApp('/transactions?from=2026-10&to=2026-10&category=주거/공과금')
+  server.use(http.get('*/api/groups/10/categories', () => HttpResponse.json(groupCategories)))
+  await screen.findByText('2건 합계')
+  await user.click(screen.getByRole('button', { name: '필터, 적용됨' }))
+  await user.click(await screen.findByRole('button', { name: '지출 카테고리 주거/공과금' }))
+  expect(screen.getByRole('checkbox', { name: '주거/공과금' })).toBeChecked()
+  expect(screen.getByRole('checkbox', { name: '식비' })).not.toBeChecked()
+  await user.click(screen.getByRole('button', { name: '확인' }))
+  await user.click(screen.getByRole('button', { name: '적용' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(screen.getByRole('button', { name: '주거/공과금 조건 지우기' })).toBeInTheDocument()
+  expect(groupRequests).toEqual(['month=2026-10&category=주거/공과금'])
+
+  await user.click(screen.getByRole('button', { name: '필터, 적용됨' }))
+  await user.click(screen.getByRole('button', { name: '지출 카테고리 주거/공과금' }))
+  await user.click(screen.getByRole('checkbox', { name: '주거/공과금' }))
+  await user.click(screen.getByRole('checkbox', { name: '식비' }))
+  await user.click(screen.getByRole('button', { name: '확인' }))
+  await user.click(screen.getByRole('button', { name: '적용' }))
+  await waitFor(() => expect(groupRequests.at(-1)).toBe('month=2026-10&type=EXPENSE&exclude=EXPENSE\t주거/공과금'))
+  expect(screen.queryByRole('button', { name: /조건 지우기/ })).not.toBeInTheDocument()
+  await waitFor(() => expect(router.url).toBe('/transactions?from=2026-10&to=2026-10'))
+  // 중간에 옛 조건과 새 필터를 섞거나 모두 뺀 요청이 없어야 한다.
+  expect(groupRequests).toHaveLength(2)
+})
+
+it('shows everything selected again after the chip is cleared', async () => {
+  const { user } = renderApp('/transactions?from=2026-10&to=2026-10&category=주거/공과금')
+  server.use(http.get('*/api/groups/10/categories', () => HttpResponse.json(groupCategories)))
+  await user.click(await screen.findByRole('button', { name: '주거/공과금 조건 지우기' }))
+  await user.click(screen.getByRole('button', { name: '필터' }))
+  expect(await screen.findByRole('button', { name: '지출 카테고리 전체' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '수입' })).toHaveAttribute('aria-pressed', 'true')
 })

@@ -9,6 +9,7 @@ import ui from '../common/ui.module.css'
 import optionStyles from '../common/OptionButton.module.css'
 import styles from './TransactionFilter.module.css'
 import type { CategoryOption } from './categoriesApi'
+import { categoryLabel, type SpendingCategory } from './transactionLink'
 import { TYPE_LABELS } from './TransactionPanel'
 import { DEFAULT_FILTER, TRANSACTION_TYPES, isFilterApplied, type TransactionFilterValue } from './transactionQuery'
 import type { TransactionType } from './transactionsApi'
@@ -17,8 +18,10 @@ type Props = {
   categories: CategoryOption[]
   value: TransactionFilterValue
   onApply: (next: TransactionFilterValue) => void
-  /** 이 창 밖에서 정한 조건. 적용 표시와 초기화에만 함께 넣는다. */
-  condition?: { onClear: () => void }
+  /** 대시보드에서 넘어온 지출 분류. 그 분류만 고른 상태로 열고, 선택을 바꿔 적용하면 조건 대신 바꾼 선택을 쓴다. */
+  condition?: { category: SpendingCategory; onClear: () => void }
+  /** 카테고리 목록이 아직 없는 이유. 조건이 있으면 선택을 정확히 보일 수 없어 목록이 올 때까지 바꾸지 못하게 한다. */
+  missingCategories?: 'loading' | { onRetry: () => void }
   member?: {
     value: number | null
     items?: { id: number; label: string }[]
@@ -31,6 +34,8 @@ type Excludes = string[] | undefined
 
 const focusButton = (node: HTMLButtonElement | null) => { node?.focus() }
 const key = (major: string, minor: string) => `${major}\t${minor}`
+/** 추이와 같이 빈 분류를 '미분류'로 센다. */
+const label = (name: string) => name.trim() ? name : '미분류'
 const isPicked = (excludes: Excludes, major: string, minor: string) => !excludes?.includes(major) && !excludes?.includes(key(major, minor))
 
 /** 현재 후보의 제외값만 압축하고 다른 범위의 제외값은 보존한다. */
@@ -43,26 +48,49 @@ function compact(majors: CategoryOption[], selected: Set<string>, excludes: Excl
 }
 
 function summary(excludes: Excludes, candidates: CategoryOption[]): string {
-  const remaining = candidates.map((c) => ({ major: c.major, count: c.minors.filter((m) => isPicked(excludes, c.major, m.minor)).length, total: c.minors.length }))
+  const remaining = candidates.map((c) => ({ major: label(c.major), count: c.minors.filter((m) => isPicked(excludes, c.major, m.minor)).length, total: c.minors.length }))
   if (remaining.every((c) => c.count === c.total)) return '전체'
   const majors = remaining.filter((c) => c.count > 0)
   const partial = majors.some((c) => c.count < c.total) ? ' · 일부' : ''
   return majors.length === 0 ? '선택 안 함' : majors.length <= 2 ? majors.map((c) => c.major).join(', ') + partial : `${majors.length}/${candidates.length}개${partial}`
 }
 
-export default function TransactionFilter({ categories, value, onApply, member, condition }: Props) {
+/** 조건의 분류가 후보에 없으면(다른 범위의 분류 등) 그 분류를 더해 선택 상태를 보인다. */
+function withCondition(categories: CategoryOption[], { major, minor }: SpendingCategory): CategoryOption[] {
+  const matched = categories.filter((c) => c.type === 'EXPENSE' && label(c.major) === major)
+  if (matched.some((c) => minor === null || c.minors.some((m) => label(m.minor) === minor))) return categories
+  const missing = { minor: minor ?? '', count: 0 }
+  return matched.length > 0
+    ? categories.map((c) => c === matched[0] ? { ...c, minors: [...c.minors, missing] } : c)
+    : [...categories, { type: 'EXPENSE', major, count: 0, minors: [missing] }]
+}
+
+function conditionFilter(categories: CategoryOption[], { major, minor }: SpendingCategory): TransactionFilterValue {
+  const majors = categories.filter((c) => c.type === 'EXPENSE')
+  const picked = majors.filter((c) => label(c.major) === major)
+    .flatMap((c) => c.minors.filter((m) => minor === null || label(m.minor) === minor).map((m) => key(c.major, m.minor)))
+  return { types: ['EXPENSE'], excludes: { EXPENSE: compact(majors, new Set(picked), []) } }
+}
+
+export default function TransactionFilter({ categories: options, value, onApply, member, condition, missingCategories }: Props) {
   const [open, setOpen] = useState(false)
   const [draftMember, setDraftMember] = useState(member?.value ?? null)
-  const [draft, setDraft] = useState(value)
+  // 고치기 전에는 null이다. 창을 연 뒤에 카테고리 목록이 와도 조건에 맞는 선택을 보인다.
+  const [edited, setDraft] = useState<TransactionFilterValue | null>(null)
   const [step, setStep] = useState<TransactionType | null>(null)
   const [expanded, setExpanded] = useState<string[]>([])
   const [error, setError] = useState('')
   const returnType = useRef<TransactionType | null>(null)
   const mobile = useNarrowWhileOpen(open)
+  const unavailable = condition !== undefined && missingCategories !== undefined
+  const categories = condition && !unavailable ? withCondition(options, condition.category) : options
+  const initial = condition ? conditionFilter(categories, condition.category) : value
+  const draft = edited ?? initial
+  const keepsCondition = condition !== undefined && JSON.stringify(draft) === JSON.stringify(initial)
   const applied = isFilterApplied(value) || member?.value != null || condition !== undefined
 
   function toggle(next: boolean) {
-    if (next) { setDraftMember(member?.value ?? null); setDraft(value); setStep(null); setError('') }
+    if (next) { setDraftMember(member?.value ?? null); setDraft(null); setStep(null); setError('') }
     setOpen(next)
   }
   function setExcludes(type: TransactionType, excludes: string[]) {
@@ -73,12 +101,17 @@ export default function TransactionFilter({ categories, value, onApply, member, 
     setDraft({ ...draft, types })
   }
   function apply() {
+    if (keepsCondition) {
+      member?.onApply(draftMember)
+      return setOpen(false)
+    }
     if (draft.types.length === 0) return setError('거래 종류를 하나 이상 선택하세요.')
     if (draft.types.some((t) => {
       const candidates = categories.filter((c) => c.type === t).flatMap((c) => c.minors.map((m) => isPicked(draft.excludes[t], c.major, m.minor)))
       return candidates.length > 0 && !candidates.some(Boolean)
     })) return setError('카테고리를 하나 이상 선택하세요.')
     member?.onApply(draftMember)
+    condition?.onClear()
     onApply(draft)
     setOpen(false)
   }
@@ -108,9 +141,9 @@ export default function TransactionFilter({ categories, value, onApply, member, 
               <div key={c.major}>
                 <div className={styles.major}>
                   <Checkbox isSelected={count === keys.length} isIndeterminate={count > 0 && count < keys.length}
-                    onChange={(on) => set(keys, on)}>{c.major}</Checkbox>
+                    onChange={(on) => set(keys, on)}>{label(c.major)}</Checkbox>
                   <span className={styles.summary}>{count}/{keys.length}</span>
-                  <button type="button" className={`${ui.button} ${ui.iconButton}`} aria-label={`${c.major} 펼치기`} aria-expanded={isOpen}
+                  <button type="button" className={`${ui.button} ${ui.iconButton}`} aria-label={`${label(c.major)} 펼치기`} aria-expanded={isOpen}
                     onClick={() => setExpanded(isOpen ? expanded.filter((m) => m !== c.major) : [...expanded, c.major])}>
                     <Icon name={isOpen ? 'chevron-up' : 'chevron-down'} />
                   </button>
@@ -119,7 +152,7 @@ export default function TransactionFilter({ categories, value, onApply, member, 
                   <div className={styles.minors}>
                     {c.minors.map((m) => (
                       <Checkbox key={m.minor} isSelected={selected.has(key(c.major, m.minor))}
-                        onChange={(on) => set([key(c.major, m.minor)], on)}>{m.minor || '미분류'}</Checkbox>
+                        onChange={(on) => set([key(c.major, m.minor)], on)}>{label(m.minor)}</Checkbox>
                     ))}
                   </div>
                 )}
@@ -155,21 +188,25 @@ export default function TransactionFilter({ categories, value, onApply, member, 
                 <span className={optionStyles.legend}>거래 종류</span>
                 <div className={styles.types}>
                   {TRANSACTION_TYPES.map((t) => (
-                    <button key={t} type="button" className={styles.type} aria-pressed={draft.types.includes(t)}
+                    <button key={t} type="button" className={styles.type} aria-pressed={draft.types.includes(t)} disabled={unavailable}
                       onClick={() => toggleType(t)}>{draft.types.includes(t) && <Icon name="check" size={16} />}{TYPE_LABELS[t]}</button>
                   ))}
                 </div>
               </div>
               {draft.types.map((t) => {
-                const label = `${TYPE_LABELS[t]} 카테고리`
-                const text = summary(draft.excludes[t], categories.filter((c) => c.type === t))
+                const title = `${TYPE_LABELS[t]} 카테고리`
+                const text = keepsCondition ? categoryLabel(condition.category) : summary(draft.excludes[t], categories.filter((c) => c.type === t))
                 return (
-                  <button key={t} type="button" ref={(node) => { if (returnType.current === t && node) { node.focus(); returnType.current = null } }} className={styles.row} aria-label={`${label} ${text}`}
+                  <button key={t} type="button" ref={(node) => { if (returnType.current === t && node) { node.focus(); returnType.current = null } }} className={styles.row} aria-label={`${title} ${text}`} disabled={unavailable}
                     onClick={() => { returnType.current = t; setStep(t); setExpanded([]) }}>
-                    <span>{label}</span><span className={styles.summary}>{text}</span><Icon name="chevron-right" />
+                    <span>{title}</span><span className={styles.summary}>{text}</span><Icon name="chevron-right" />
                   </button>
                 )
               })}
+              {unavailable && (missingCategories !== 'loading' ? <>
+                <p role="alert" className={ui.alert}>카테고리 목록을 불러오지 못했어요.</p>
+                <button type="button" className={ui.button} onClick={missingCategories.onRetry}><Icon name="refresh-cw" size={18} />카테고리 목록 다시 시도</button>
+              </> : <p role="status" className={ui.muted}>카테고리 목록을 불러오는 중이에요.</p>)}
               {error && <p role="alert" className={ui.alert}>{error}</p>}
               <div className={`${optionStyles.actions} ${optionStyles.ctaActions}`}>
                 {/* 초기화는 바로 반영해 저장한 필터도 지운다. */}

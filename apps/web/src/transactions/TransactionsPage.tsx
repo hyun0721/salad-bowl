@@ -26,7 +26,7 @@ import TransactionList, { TransactionListSkeleton } from './TransactionList'
 import TransactionPanel, { type EditDraft } from './TransactionPanel'
 import PeriodPicker from './PeriodPicker'
 import { periodLabel } from './period'
-import { linkSearch, parseLink, type SpendingCategory, type TransactionLink } from './transactionLink'
+import { categoryLabel, linkSearch, parseLink, type SpendingCategory, type TransactionLink } from './transactionLink'
 import type { MonthRange } from '../dashboard/trendRange'
 import panelStyles from './TransactionPanel.module.css'
 import styles from './TransactionsPage.module.css'
@@ -181,7 +181,6 @@ function TransactionsView({ today, link }: Props & { link: TransactionLink | nul
   const total = selectedItems.some((tx) => hiddenAmounts[tx.type])
     ? '₩ •••••' : formatSignedWon(selectedItems.reduce((sum, tx) => sum + tx.amount, 0))
 
-  const categoryLabel = category && (category.minor === null ? category.major : `${category.major} · ${category.minor}`)
   // 분류 조건은 원화 지출만 남기므로 그대로 더하면 추이 금액과 같다.
   const conditionTotal = hiddenAmounts.EXPENSE ? '₩ •••••' : formatSignedWon(items.reduce((sum, tx) => sum + tx.amount, 0))
 
@@ -351,15 +350,16 @@ function TransactionsView({ today, link }: Props & { link: TransactionLink | nul
             onRetry: () => { void detail.refetch() },
             onApply: (id) => setMember(id === null ? null : { groupId, userId: id }),
           } : undefined} categories={categories.data ?? []} value={filter}
-            condition={category ? { onClear: () => setCategory(null) } : undefined} onApply={applyFilter} />
+            condition={category ? { category, onClear: () => setCategory(null) } : undefined}
+            missingCategories={categories.data ? undefined : categories.isError ? { onRetry: () => void categories.refetch() } : 'loading'} onApply={applyFilter} />
           <SortButton options={SORT_OPTIONS} value={sort} defaultValue={DEFAULT_SORT} onApply={setSort} />
           {!compact && <SearchField label="검색" value={search} onChange={setSearch} placeholder="내용·카테고리·메모 검색" className={styles.search} />}
           {compact && selectionAction}
         </div>
       </div>
       {category && <div className={styles.condition}>
-        <button type="button" className={styles.conditionChip} aria-label={`${categoryLabel} 조건 지우기`} onClick={clearCategory}>
-          <span>{categoryLabel}</span><Icon name="x" size={14} />
+        <button type="button" className={styles.conditionChip} aria-label={`${categoryLabel(category)} 조건 지우기`} onClick={clearCategory}>
+          <span>{categoryLabel(category)}</span><Icon name="x" size={14} />
         </button>
         {list.data && <span className={styles.conditionTotal}>{items.length.toLocaleString('ko-KR')}건 합계 <strong><AmountText>{conditionTotal}</AmountText></strong></span>}
       </div>}

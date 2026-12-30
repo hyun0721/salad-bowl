@@ -3,6 +3,8 @@ import { rangeError, type MonthRange } from '../dashboard/trendRange'
 
 /** 추이의 분류 하나. minor가 null이면 대분류 전체다. */
 export type SpendingCategory = { major: string; minor: string | null }
+export const categoryLabel = ({ major, minor }: SpendingCategory) => minor === null ? major : `${major} · ${minor}`
+
 /** 주소에 담는 조회 조건. 대시보드에서 연 목록만 주소에 조건이 있다. */
 export type TransactionLink = { period: MonthRange; scope: 'mine' | 'group'; category: SpendingCategory | null }
 
