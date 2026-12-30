@@ -146,9 +146,7 @@ public class SummaryService {
                                                       String minor, TransactionSort sort) {
         access.requireMember(groupId, userId);
         List<LedgerTransaction> matched = summaryTransactions(access.sharedOwnerIds(groupId), month).stream()
-                .filter(tx -> tx.displayType() == TransactionType.EXPENSE)
-                .filter(tx -> majorLabel(tx).equals(category))
-                .filter(tx -> minor == null || minorLabel(tx).equals(minor))
+                .filter(new TransactionQuery.Spending(category, minor)::matches)
                 .toList();
         Map<Long, Boolean> editable = new HashMap<>();
         return views.toViews(matched,

@@ -78,7 +78,8 @@ public class TransactionService {
 
     @Transactional(readOnly = true)
     public List<TransactionView> myTransactions(long userId, Range range, TransactionQuery query) {
-        return query.apply(views.toViews(transactions.findOwnedBetween(userId, range.from(), range.to()), owner -> true));
+        return query.apply(views.toViews(query.select(transactions.findOwnedBetween(userId, range.from(), range.to())),
+                owner -> true));
     }
 
     @Transactional(readOnly = true)
@@ -176,7 +177,7 @@ public class TransactionService {
             return List.of();
         }
         Map<Long, Boolean> editable = new HashMap<>();
-        return query.apply(views.toViews(transactions.findVisibleBetween(owners, range.from(), range.to()),
+        return query.apply(views.toViews(query.select(transactions.findVisibleBetween(owners, range.from(), range.to())),
                 owner -> editable.computeIfAbsent(owner, id -> access.canEditOwnedBy(userId, id))));
     }
 

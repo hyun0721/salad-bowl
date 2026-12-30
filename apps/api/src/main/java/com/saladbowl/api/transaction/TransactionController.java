@@ -46,9 +46,11 @@ public class TransactionController {
                                       @RequestParam(required = false) YearMonth to,
                                       HttpServletRequest request,
                                       @RequestParam(required = false) List<TransactionType> type,
+                                      @RequestParam(required = false) String category,
+                                      @RequestParam(required = false) String minor,
                                       @RequestParam(defaultValue = "DATE_DESC") TransactionSort sort) {
         return transactionService.myTransactions(userId, range(month, from, to),
-                transactionQuery(request, type, sort));
+                transactionQuery(request, type, sort, category, minor));
     }
 
     @GetMapping("/me/coverage")
@@ -96,9 +98,11 @@ public class TransactionController {
                                        @RequestParam(required = false) Long memberId,
                                        HttpServletRequest request,
                                        @RequestParam(required = false) List<TransactionType> type,
+                                       @RequestParam(required = false) String category,
+                                       @RequestParam(required = false) String minor,
                                        @RequestParam(defaultValue = "DATE_DESC") TransactionSort sort) {
         return transactionService.groupTransactions(groupId, userId, range(month, from, to), memberId,
-                transactionQuery(request, type, sort));
+                transactionQuery(request, type, sort, category, minor));
     }
 
     /** month 하나 또는 from·to 한 쌍만 받는다. month는 배포 직후 남아 있는 이전 화면도 쓴다. */
@@ -112,7 +116,11 @@ public class TransactionController {
         throw new ApiException(ErrorCode.VALIDATION_FAILED, "provide either month or both from and to");
     }
 
-    private TransactionQuery transactionQuery(HttpServletRequest request, List<TransactionType> type, TransactionSort sort) {
+    private TransactionQuery transactionQuery(HttpServletRequest request, List<TransactionType> type, TransactionSort sort,
+                                              String category, String minor) {
+        if (category == null && minor != null) {
+            throw new ApiException(ErrorCode.VALIDATION_FAILED, "minor requires category");
+        }
         // Spring의 List 바인딩은 단일 값을 쉼표로 나누므로 원본 파라미터를 읽어 빈 minor와 쉼표 든 major를 보존한다.
         String[] values = request.getParameterValues("exclude");
         List<TransactionQuery.Exclude> excludes = values == null ? List.of() : Arrays.stream(values).map(value -> {
@@ -127,7 +135,8 @@ public class TransactionController {
                 throw new ApiException(ErrorCode.VALIDATION_FAILED, "invalid exclude type", e);
             }
         }).toList();
-        return new TransactionQuery(excludes, type, sort);
+        return new TransactionQuery(excludes, type, sort,
+                category == null ? null : new TransactionQuery.Spending(category, minor));
     }
 
     @PatchMapping("/transactions/{transactionId}")
