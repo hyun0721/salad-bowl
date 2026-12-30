@@ -7,18 +7,21 @@ import scrollStyles from '../common/ScrollActivity.module.css'
 import CardList from '../common/CardList'
 import cardStyles from '../common/CardList.module.css'
 import DataTable from '../common/DataTable'
+import { visibleGroups } from '../common/visibleGroups'
 import tableStyles from '../common/DataTable.module.css'
 import Skeleton, { SkeletonRegion } from '../common/Skeleton'
 import { NARROW, useMediaQuery } from '../common/useMediaQuery'
 import styles from './TransactionsPage.module.css'
 import { TransactionCard, transactionColumns, useTransactionName } from './transactionRows'
-import TransactionDayHeader, { TransactionDayHeaderSkeleton } from './TransactionDayHeader'
+import TransactionDayHeader, { TransactionDayHeaderSkeleton, TransactionMonthHeader } from './TransactionDayHeader'
 import { summarize } from './summary'
 import type { TransactionSort } from './transactionQuery'
 import type { TransactionView } from './transactionsApi'
 
 type Props = {
   sort?: TransactionSort
+  /** 여러 달을 볼 때 날짜 대신 접을 수 있는 월로 묶는다. */
+  byMonth?: boolean
   items: TransactionView[]
   showOwner: boolean
   selectedId: number | null
@@ -37,29 +40,50 @@ const RENDER_BATCH = 300
 
 const selectionCheckbox = () => <Checkbox slot="selection" />
 
-export default function TransactionList({ items, showOwner, selectedId, onSelect, selectedIds, onSelectionChange, saving = false, onTagClick, sort = 'DATE_DESC', singleCategory = false, revealId = null }: Props) {
+export default function TransactionList({ items, showOwner, selectedId, onSelect, selectedIds, onSelectionChange, saving = false, onTagClick, sort = 'DATE_DESC', byMonth = false, singleCategory = false, revealId = null }: Props) {
   const narrow = useMediaQuery(NARROW)
   const transactionName = useTransactionName(showOwner)
   const [tableSort, setTableSort] = useState<SortDescriptor>()
   const grouped = !narrow && tableSort ? tableSort.column === 'occurredAt' : sort.startsWith('DATE_')
-  const days = useMemo(() => {
+  const keyLength = byMonth ? 7 : 10
+  const groupKey = useCallback((tx: TransactionView) => tx.occurredAt.slice(0, keyLength), [keyLength])
+  const totals = useMemo(() => {
     const result = new Map<string, TransactionView[]>()
     for (const tx of items) {
-      const date = tx.occurredAt.slice(0, 10)
-      const day = result.get(date) ?? []
-      day.push(tx)
-      result.set(date, day)
+      const key = groupKey(tx)
+      const group = result.get(key) ?? []
+      group.push(tx)
+      result.set(key, group)
     }
-    return new Map([...result].map(([date, txs]) => [date, summarize(txs)]))
-  }, [items])
-  const dayHeader = (date: string) => <TransactionDayHeader date={date} {...days.get(date)!} />
+    return new Map([...result].map(([key, txs]) => [key, { count: txs.length, ...summarize(txs) }]))
+  }, [items, groupKey])
+  const folding = byMonth && grouped
+  const dayGrouped = grouped && !byMonth
+  const [expanded, setExpanded] = useState(() => new Set(items.slice(0, 1).map(groupKey)))
+  // 추가한 거래처럼 접힌 달의 거래를 열면 그 달을 펼쳐, 닫은 뒤 그 행으로 돌아갈 수 있게 한다.
+  const [openedId, setOpenedId] = useState(selectedId)
+  if (openedId !== selectedId) {
+    const opened = items.find((tx) => tx.id === selectedId)
+    if (opened || selectedId === null) setOpenedId(selectedId)
+    if (opened && !expanded.has(groupKey(opened))) setExpanded(new Set([...expanded, groupKey(opened)]))
+  }
+  const toggleMonth = (month: string) => setExpanded((current) => {
+    const next = new Set(current)
+    if (!next.delete(month)) next.add(month)
+    return next
+  })
+  const isCollapsed = (key: string) => folding && !expanded.has(key)
+  const groupHeader = (key: string) => folding
+    ? <TransactionMonthHeader month={key} {...totals.get(key)!} expanded={expanded.has(key)} onToggle={() => toggleMonth(key)} />
+    : <TransactionDayHeader date={key} income={totals.get(key)!.income} expense={totals.get(key)!.expense} />
   const onScroll = useScrollActivity()
   const [renderCount, setRenderCount] = useState(RENDER_BATCH)
   const revealIndex = useMemo(() => revealId === null ? -1 : items.findIndex((tx) => tx.id === revealId), [items, revealId])
   const visibleCount = Math.max(renderCount, revealIndex + 1)
   const scrollRef = useRef<HTMLDivElement>(null)
   const sentinelRef = useRef<HTMLDivElement>(null)
-  const hasMore = visibleCount < items.length
+  const listedCount = folding ? items.filter((tx) => !isCollapsed(groupKey(tx))).length : items.length
+  const hasMore = visibleCount < listedCount
   useEffect(() => {
     if (!hasMore || !sentinelRef.current) return
     const observer = new IntersectionObserver((entries) => {
@@ -79,25 +103,26 @@ export default function TransactionList({ items, showOwner, selectedId, onSelect
   } : undefined
   // 선택이 바뀔 때마다 목록을 다시 그리지 않도록 열과 카드 내용의 정체성을 유지한다.
   const columns = useMemo(() => selecting
-    ? [{ id: 'selection', label: '선택', width: '48px', render: selectionCheckbox }, ...transactionColumns(showOwner, !singleCategory, onTagClick, grouped)]
-    : transactionColumns(showOwner, !singleCategory, onTagClick, grouped), [selecting, showOwner, onTagClick, grouped, singleCategory])
+    ? [{ id: 'selection', label: '선택', width: '48px', render: selectionCheckbox }, ...transactionColumns(showOwner, !singleCategory, onTagClick, dayGrouped)]
+    : transactionColumns(showOwner, !singleCategory, onTagClick, dayGrouped), [selecting, showOwner, onTagClick, dayGrouped, singleCategory])
   const renderCard = useCallback((tx: TransactionView) => (
     <div className={styles.cardRow}>
       {selecting ? <div className={styles.cardCheck}>{selectionCheckbox()}</div>
         : !singleCategory && <span className={styles.cardIcon}><CategoryIcon name={tx.categoryMajor} /></span>}
-      <div className={styles.cardContent}><TransactionCard tx={tx} showOwner={showOwner} showMajor={!singleCategory} onTagClick={onTagClick} timeOnly={grouped} /></div>
+      <div className={styles.cardContent}><TransactionCard tx={tx} showOwner={showOwner} showMajor={!singleCategory} onTagClick={onTagClick} timeOnly={dayGrouped} /></div>
     </div>
-  ), [selecting, showOwner, onTagClick, grouped, singleCategory])
-  const visibleDays = new Map<string, TransactionView[]>()
-  if (grouped && narrow) for (const tx of items.slice(0, visibleCount)) {
-    const date = tx.occurredAt.slice(0, 10)
-    const day = visibleDays.get(date) ?? []
-    day.push(tx)
-    visibleDays.set(date, day)
+  ), [selecting, showOwner, onTagClick, dayGrouped, singleCategory])
+  const cardGroups = grouped && narrow
+    ? visibleGroups(items, groupKey, visibleCount, isCollapsed).map((group) => ({ ...group, header: groupHeader(group.id) })) : undefined
+  function changeTableSort(next: SortDescriptor) {
+    setTableSort(next)
+    // 순서를 바꾸면 처음 연 목록처럼 맨 앞 달만 펼친다.
+    const months = [...totals.keys()].sort()
+    const first = next.direction === 'descending' ? months.at(-1) : months[0]
+    if (byMonth && first) setExpanded(new Set([first]))
   }
-  const cardGroups = grouped ? [...visibleDays].map(([date, txs]) => ({ id: date, header: dayHeader(date), items: txs })) : undefined
   const cards = (
-    <CardList groups={cardGroups} label="거래 목록" items={items.slice(0, visibleCount)} textValue={transactionName} currentId={selectedId}
+    <CardList groups={cardGroups} collapsible={folding} label="거래 목록" items={items.slice(0, visibleCount)} textValue={transactionName} currentId={selectedId}
       selection={selection} onAction={selecting ? undefined : (id) => onSelect(Number(id))}>
       {renderCard}
     </CardList>
@@ -105,13 +130,13 @@ export default function TransactionList({ items, showOwner, selectedId, onSelect
   return (
     <>
       <div ref={scrollRef} className={`${styles.listScroll} ${scrollStyles.scroll}`} onScroll={onScroll}>
-        {narrow ? cards : <DataTable sortDescriptor={tableSort} onSortChange={setTableSort}
-          grouping={grouped ? { key: (tx) => tx.occurredAt.slice(0, 10), header: dayHeader } : undefined} label="거래 목록" columns={columns} selection={selection} items={items} rowText={(tx) => tx.description}
+        {narrow ? cards : <DataTable sortDescriptor={tableSort} onSortChange={changeTableSort}
+          grouping={grouped ? { key: groupKey, header: groupHeader, isCollapsed, onToggle: folding ? toggleMonth : undefined } : undefined} label="거래 목록" columns={columns} selection={selection} items={items} rowText={(tx) => tx.description}
           visibleRows={{ count: visibleCount, onSort: () => { setRenderCount(RENDER_BATCH); scrollRef.current?.scrollTo?.({ top: 0 }) } }}
           currentId={selectedId} onRowAction={selecting ? undefined : (id) => onSelect(Number(id))} />}
         {hasMore && <div ref={sentinelRef} aria-hidden="true" style={{ height: 1 }} />}
       </div>
-      <span role="status" className={styles.visuallyHidden}>{Math.min(visibleCount, items.length)} / {items.length}건 표시</span>
+      <span role="status" className={styles.visuallyHidden}>{Math.min(visibleCount, listedCount)} / {items.length}건 표시</span>
     </>
   )
 }

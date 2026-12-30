@@ -16,3 +16,6 @@
 .groupHeader { position: sticky; top: 0; z-index: 1; }
 
 .section .card { scroll-margin-top: var(--group-header-height, 0px); }
+/* 접는 묶음은 머리글이 카드의 윗부분이다. */
+.fold + .fold { margin-top: var(--space-4); }
+.fold > .list > .card:first-child { border-top-left-radius: 0; border-top-right-radius: 0; }

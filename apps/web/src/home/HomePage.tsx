@@ -38,9 +38,9 @@ export default function HomePage({ today: todayProp }: Props) {
   const [params, setParams] = useSearchParams()
   const summaryRef = useRef<HTMLHeadingElement>(null)
 
-  const mine = useQuery({ queryKey: ['transactions', 'mine', month], queryFn: () => transactionsApi.mine(month) })
+  const mine = useQuery({ queryKey: ['transactions', 'mine', month], queryFn: () => transactionsApi.mine({ from: month, to: month }) })
   const previousMonth = shiftMonth(month, -1)
-  const before = useQuery({ queryKey: ['transactions', 'mine', previousMonth], queryFn: () => transactionsApi.mine(previousMonth) })
+  const before = useQuery({ queryKey: ['transactions', 'mine', previousMonth], queryFn: () => transactionsApi.mine({ from: previousMonth, to: previousMonth }) })
   // 전월 비교는 덧붙는 정보라, 조회에 실패하면 오류를 띄우지 않고 전월 거래가 없을 때처럼 숨긴다.
   const previous = before.isError ? [] : before.data
   const totals = mine.data?.length ? summarize(mine.data) : null

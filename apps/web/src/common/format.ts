@@ -39,6 +39,11 @@ export function formatMonthLabel(month: string): string {
   return `${year}년 ${Number(m)}월`
 }
 
+/** 좁은 자리의 월. 올해는 `10월`, 다른 해는 `25년 10월`. */
+export function formatShortMonth(month: string): string {
+  return `${month.slice(0, 4) === currentYearMonth().slice(0, 4) ? '' : month.slice(2, 4) + '년 '}${Number(month.slice(5))}월`
+}
+
 export function isYearMonth(value: string | null | undefined): value is string {
   return value != null && /^\d{4}-(0[1-9]|1[0-2])$/.test(value)
 }

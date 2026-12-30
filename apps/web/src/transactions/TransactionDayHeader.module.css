@@ -2,7 +2,14 @@
 .date { font-weight: 600; color: var(--ink); }
 .totals { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2) var(--space-4); margin-left: auto; min-width: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .income { color: var(--amount-income); }
+.month { width: 100%; min-height: var(--control-height); align-items: center; justify-content: flex-start; border-width: 0 0 1px; font: inherit; font-size: var(--text-sub); text-align: left; cursor: pointer; }
+.month:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.monthName { font-size: var(--text-title); font-weight: 700; color: var(--ink); }
+.month .totals { font-size: var(--text-body); }
+.month .expense { font-weight: 600; color: var(--ink); }
 @media (max-width: 820px) {
   .header { padding: var(--space-5) var(--space-4) var(--space-2); border-bottom: 0; }
   .income { color: inherit; }
+  .month { min-height: var(--touch-target); padding: var(--space-4) var(--space-5); border: 0; border-radius: var(--radius-lg); background: var(--surface-000); }
+  .month[aria-expanded="true"] { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 }

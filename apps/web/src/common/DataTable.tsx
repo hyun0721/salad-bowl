@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Cell, Column, Row, Table, TableBody, TableHeader, type Key, type TableProps, type SortDescriptor } from 'react-aria-components'
 import Icon from './Icon'
 import styles from './DataTable.module.css'
+import { visibleGroups } from './visibleGroups'
 
 export type DataColumn<T> = {
   id: string
@@ -24,7 +25,8 @@ type Props<T extends { id: Key }> = {
   visibleRows?: { count: number; onSort: () => void }
   sortDescriptor?: SortDescriptor
   onSortChange?: (sort: SortDescriptor) => void
-  grouping?: { key: (item: T) => string; header: (key: string) => ReactNode }
+  /** onToggle이 있으면 머리글 행에 포커스해 Enter로도 접고 펼친다. 머리글 안의 버튼은 사용처가 그린다. */
+  grouping?: { key: (item: T) => string; header: (key: string) => ReactNode; isCollapsed?: (key: string) => boolean; onToggle?: (key: string) => void }
   rowText: (item: T) => string
   currentId?: Key | null
   onRowAction?: (id: Key) => void
@@ -45,23 +47,21 @@ export default function DataTable<T extends { id: Key }>({ label, columns, items
     })
   }, [items, columns, sort])
 
-  const visible = visibleRows ? sorted.slice(0, visibleRows.count) : sorted
-  const entries: (T | GroupHeader)[] = grouping ? [] : visible
-  const groupKeys: Key[] = []
-  let previousGroup: string | undefined
-  if (grouping) for (const item of visible) {
-    const group = grouping.key(item)
-    if (group !== previousGroup) {
-      const id = `group:${group}`
-      entries.push({ id, [GROUP_HEADER]: grouping.header(group) })
-      groupKeys.push(id)
-    }
-    entries.push(item)
-    previousGroup = group
-  }
+  const limit = visibleRows?.count ?? sorted.length
+  const groups = grouping ? visibleGroups(sorted, grouping.key, limit, grouping.isCollapsed) : []
+  const entries: (T | GroupHeader)[] = grouping
+    ? groups.flatMap((group) => [{ id: `group:${group.id}`, [GROUP_HEADER]: grouping.header(group.id) }, ...group.items])
+    : sorted.slice(0, limit)
+  const onToggle = grouping?.onToggle
+  const groupIds = new Map<Key, string>(groups.map((group) => [`group:${group.id}`, group.id]))
+  const rowAction = onToggle && onRowAction ? (id: Key) => {
+    const group = groupIds.get(id)
+    if (group === undefined) onRowAction(id)
+    else onToggle(group)
+  } : onRowAction
   const cellClass = (c: DataColumn<T>) => (c.align === 'end' ? `${styles.cell} ${styles.end}` : styles.cell)
   return (
-    <Table selectedKeys={selection?.selectedKeys ?? []} {...selection} disabledKeys={[...(selection?.disabledKeys ?? []), ...groupKeys]} aria-label={label} sortDescriptor={sort} onSortChange={(next) => { setSort(next); onSortChange?.(next); visibleRows?.onSort() }} onRowAction={onRowAction} className={styles.table}>
+    <Table selectedKeys={selection?.selectedKeys ?? []} {...selection} disabledKeys={[...(selection?.disabledKeys ?? []), ...(onToggle ? [] : groupIds.keys())]} aria-label={label} sortDescriptor={sort} onSortChange={(next) => { setSort(next); onSortChange?.(next); visibleRows?.onSort() }} onRowAction={rowAction} className={styles.table}>
       <TableHeader columns={columns} className={styles.head}>
         {(c) => (
           <Column id={c.id} isRowHeader={c.isRowHeader} allowsSorting={!!c.sortValue} style={{ width: c.width }} className={cellClass(c)}>

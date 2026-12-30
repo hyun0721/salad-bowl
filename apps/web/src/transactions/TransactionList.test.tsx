@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { mockViewport } from '../test/mockViewport'
 import { AmountMaskProvider, useAmountMask } from '../common/AmountMask'
 import TransactionList from './TransactionList'
@@ -13,7 +13,12 @@ const base: TransactionView = {
   paymentMethod: '현금', memo: null, hidden: false, source: 'IMPORT', edited: false, editable: true,
 }
 const props = { showOwner: false, selectedId: null, onSelect: vi.fn() }
-beforeEach(() => localStorage.clear())
+beforeEach(() => {
+  localStorage.clear()
+  // 월 머리글은 올해면 연도를 뺀다.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 19) })
+})
+afterEach(() => { vi.useRealTimers() })
 
 it('always renders three card lines and puts statuses before the owner', () => {
   const { container, rerender } = render(<TransactionCard tx={base} showOwner={false} />)
@@ -136,4 +141,82 @@ it.each([false, true])('updates day totals and masking after render (narrow=%s)'
   await user.click(screen.getByRole('button', { name: '지출 가리기' }))
   if (narrow) expect(screen.getByRole('row', { name: /지출 금액 숨김/ })).toBeInTheDocument()
   expect(screen.getByText('10월 5일 (월)').parentElement).toHaveTextContent('-₩ •••••')
+})
+
+const october = Array.from({ length: 301 }, (_, i) => ({ ...base, id: i + 1, occurredAt: '2026-10-05T12:30:00' }))
+const september = [
+  { ...base, id: 401, description: '가스비', amount: -10000, occurredAt: '2026-09-28T19:41:00' },
+  { ...base, id: 402, description: '급여', type: 'INCOME' as const, amount: 50000, occurredAt: '2026-09-25T09:00:00' },
+]
+const monthButton = (month: number) => screen.getByRole('button', { name: new RegExp(`^${month}월`) })
+
+it.each([true, false])('folds months with whole-month totals and keeps rendering past folded ones (narrow=%s)', async (narrow) => {
+  mockViewport(narrow)
+  const user = userEvent.setup()
+  render(<TransactionList {...props} byMonth items={[...october, ...september]} />)
+  expect(monthButton(10)).toHaveAttribute('aria-expanded', 'true')
+  expect(monthButton(10)).toHaveTextContent('10월301건-₩ 1,204,000')
+  expect(screen.getAllByText('10-05 12:30')).toHaveLength(300)
+  // 300건 밖의 달은 아직 그리지 않는다. 앞 달을 접으면 그 자리가 뒤 달로 넘어간다.
+  expect(screen.queryByRole('button', { name: /^9월/ })).not.toBeInTheDocument()
+  await user.click(monthButton(10))
+  expect(monthButton(10)).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByText('10-05 12:30')).not.toBeInTheDocument()
+  expect(monthButton(9)).toHaveAttribute('aria-expanded', 'false')
+  expect(monthButton(9)).toHaveTextContent('9월2건+₩ 50,000-₩ 10,000')
+  expect(screen.getByRole('status')).toHaveTextContent('0 / 303건 표시')
+  await user.click(monthButton(9))
+  expect(screen.getByText('09-28 19:41')).toBeInTheDocument()
+  expect(screen.getByRole('status')).toHaveTextContent('2 / 303건 표시')
+})
+
+it.each([true, false])('toggles a month with the keyboard without opening a transaction (narrow=%s)', async (narrow) => {
+  mockViewport(narrow)
+  const user = userEvent.setup()
+  const onSelect = vi.fn()
+  render(<TransactionList {...props} byMonth onSelect={onSelect} items={[{ ...base, occurredAt: '2026-10-05T12:30:00' }, ...september]} />)
+  if (narrow) {
+    monthButton(10).focus()
+    await user.tab()
+    await user.tab()
+  } else {
+    // 표는 탭 정지점이 하나라 방향키로 머리글 행에 닿고, 행에서도 버튼에서도 Enter로 여닫는다.
+    screen.getByRole('row', { name: /김밥/ }).focus()
+    await user.keyboard('{ArrowUp}{ArrowDown}{ArrowDown}{Enter}')
+    expect(monthButton(9)).toHaveAttribute('aria-expanded', 'true')
+    await user.keyboard('{Enter}{ArrowRight}')
+  }
+  expect(monthButton(9)).toHaveFocus()
+  await user.keyboard('{Enter}')
+  expect(monthButton(9)).toHaveAttribute('aria-expanded', 'true')
+  await user.keyboard(' ')
+  expect(monthButton(9)).toHaveAttribute('aria-expanded', 'false')
+  expect(onSelect).not.toHaveBeenCalled()
+})
+
+it.each([true, false])('keeps selections of other months (narrow=%s)', async (narrow) => {
+  mockViewport(narrow)
+  const user = userEvent.setup()
+  const onSelectionChange = vi.fn()
+  render(<TransactionList {...props} byMonth items={[{ ...base, occurredAt: '2026-10-05T12:30:00' }, ...september]}
+    selectedIds={new Set([401])} onSelectionChange={onSelectionChange} />)
+  await user.click(monthButton(9))
+  expect(onSelectionChange).not.toHaveBeenCalled()
+  await user.click(within(screen.getByRole('row', { name: /김밥/ })).getByRole('checkbox'))
+  expect(onSelectionChange).toHaveBeenLastCalledWith(new Set([1, 401]))
+})
+
+it.each([true, false])('drops month groups in amount order (narrow=%s)', (narrow) => {
+  mockViewport(narrow)
+  render(<TransactionList {...props} byMonth sort="AMOUNT_DESC" items={[base, ...september]} />)
+  expect(screen.queryByRole('button', { name: /월/ })).not.toBeInTheDocument()
+  expect(screen.getByText('09-28 19:41')).toBeInTheDocument()
+})
+
+it('opens the first month again when the table header reverses the order', async () => {
+  const user = userEvent.setup()
+  render(<TransactionList {...props} byMonth items={[base, ...september]} />)
+  await user.click(screen.getByRole('columnheader', { name: '일시' }))
+  expect(monthButton(9)).toHaveAttribute('aria-expanded', 'true')
+  expect(monthButton(10)).toHaveAttribute('aria-expanded', 'false')
 })

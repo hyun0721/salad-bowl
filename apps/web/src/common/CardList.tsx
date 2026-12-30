@@ -10,6 +10,8 @@ type Props<T extends { id: Key }> = {
   onAction?: (id: Key) => void
   selection?: Pick<GridListProps<T>, 'selectionMode' | 'selectionBehavior' | 'selectedKeys' | 'onSelectionChange' | 'disabledKeys'>
   groups?: { id: string; header: ReactNode; items: T[] }[]
+  /** 접는 묶음. 머리글 버튼에 Tab으로 닿도록 묶음마다 목록을 따로 그리며, 접힌 묶음은 items를 비워 넘긴다. */
+  collapsible?: boolean
   children: (item: T) => ReactNode
 }
 
@@ -24,12 +26,26 @@ function measureGroupHeader(element: HTMLDivElement | null) {
 }
 
 /** 좁은 화면에서 표 대신 쓰기 위한 카드 목록. */
-export default function CardList<T extends { id: Key }>({ label, items, textValue, currentId, onAction, children, selection, groups }: Props<T>) {
+export default function CardList<T extends { id: Key }>({ label, items, textValue, currentId, onAction, children, selection, groups, collapsible = false }: Props<T>) {
   const renderItem = (item: T) => (
     <GridListItem id={item.id} textValue={textValue(item)}
       className={item.id === currentId ? `${styles.card} ${styles.current}` : styles.card}>
       {children(item)}
     </GridListItem>
+  )
+  if (groups && collapsible) return (
+    <div className={styles.list}>
+      {groups.map((group) => (
+        <div key={group.id} className={`${styles.section} ${styles.fold}`}>
+          <div ref={measureGroupHeader} className={styles.groupHeader}>{group.header}</div>
+          {group.items.length > 0 && (
+            <GridList selectedKeys={selection?.selectedKeys ?? []} {...selection} aria-label={`${label} ${group.id}`} onAction={onAction} className={styles.list}>
+              <Collection items={group.items} dependencies={[currentId, children, textValue]}>{renderItem}</Collection>
+            </GridList>
+          )}
+        </div>
+      ))}
+    </div>
   )
   return (
     <GridList selectedKeys={selection?.selectedKeys ?? []} {...selection} aria-label={label} onAction={onAction} className={styles.list}>
