@@ -80,7 +80,7 @@ describe('SubcategoryTrends', () => {
     await user.click(within(trend).getByRole('radio', { name: '표로 보기' }))
     const table = within(trend).getByRole('table', { name: '소분류별 전월 대비 증감액' })
     expect(within(table).getByRole('row', { name: /외식/ })).toHaveTextContent('신규₩ 0—')
-    expect(within(table).getByRole('cell', { name: '2026년 10월 -₩ 5,000, 전월 대비 ₩ 5,000 감소' })).toHaveTextContent('-₩ 5,000 ↓')
+    expect(within(table).getByRole('button', { name: /간식 2026년 10월 -₩ 5,000, 전월 대비 ₩ 5,000 감소, 거래 보기$/ })).toHaveTextContent('-₩ 5,000 ↓')
     expect(within(table).getAllByRole('rowheader').map((row) => row.textContent)).toEqual(['외식', '미분류', '간식'])
     expect(within(table).getAllByRole('columnheader').slice(2).map((x) => x.textContent)).toEqual(['10월', '9월', '8월'])
     await user.click(screen.getByRole('button', { name: /대분류.*필수/ }))

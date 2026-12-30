@@ -49,6 +49,15 @@
   .panel { flex: 0 1 auto; max-height: 60%; border-width: 1px 0 0; }
 }
 
+.condition { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.conditionChip { composes: press from '../common/Press.module.css'; position: relative; display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; min-height: 32px; padding: 0 var(--space-5); border: 1px solid var(--brand); border-radius: 16px; background: var(--brand-tint); color: var(--brand); font: inherit; font-weight: 600; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+/* 칩은 작게 그리고 보이지 않는 영역으로 누르는 면을 44px 높이까지 넓힌다. */
+.conditionChip::after { content: ''; position: absolute; inset: -6px 0; }
+.conditionChip:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.conditionChip svg { flex: none; }
+.conditionTotal { margin-left: auto; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.conditionTotal strong { color: var(--ink); }
+
 .listScroll { flex: 1; min-height: 0; overflow: auto; }
 .skeletonCard { cursor: default; }
 .skeletonCard .cardTop, .skeletonCard .cardBody { min-height: 1lh; align-items: center; }

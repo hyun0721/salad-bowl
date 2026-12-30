@@ -4,7 +4,10 @@ import type { CategoryTrend } from './dashboardApi'
 import { expenseChange } from './expenseChange'
 import styles from './CategoryTrend.module.css'
 
-export default function TrendTable({ months, categories, label }: CategoryTrend & { label: string }) {
+type Props = CategoryTrend & { label: string; onSelect: (category: string, from: string, to: string) => void }
+
+/** 분류 이름은 보이는 기간 전체, 월 칸은 그 달의 거래를 연다. */
+export default function TrendTable({ months, categories, label, onSelect }: Props) {
   const formatWon = useAmountFormatter('EXPENSE')
   const min = Math.min(0, ...categories.flatMap((row) => row.expenses))
   const max = Math.max(0, ...categories.flatMap((row) => row.expenses))
@@ -17,7 +20,8 @@ export default function TrendTable({ months, categories, label }: CategoryTrend 
         {indexes.map((index) => <th scope="col" key={months[index]}>{Number(months[index].slice(5))}월</th>)}
       </tr></thead>
       <tbody>{categories.map((row) => <tr key={row.category}>
-        <th scope="row">{row.category}</th>
+        <th scope="row"><button type="button" className={styles.cellButton} aria-label={`${row.category} 거래 보기`}
+          onClick={() => onSelect(row.category, months[0], months[months.length - 1])}>{row.category}</button></th>
         <td><svg width="120" height="40" viewBox="0 0 120 40" aria-hidden="true">
           <line x1="4" x2="116" y1={y(0)} y2={y(0)} stroke="var(--line)" />
           <polyline fill="none" stroke="var(--brand)" strokeWidth="2"
@@ -27,8 +31,10 @@ export default function TrendTable({ months, categories, label }: CategoryTrend 
           const value = row.expenses[index] ?? 0
           const change = expenseChange(value, index === 0 ? undefined : row.expenses[index - 1] ?? 0, formatWon)
           const description = `${formatMonthLabel(months[index])} ${value < 0 ? '-' : ''}${formatWon(value)}, ${change.comparison}`
-          return <td key={months[index]} title={description} aria-label={spokenAmount(description)}
-            className={change.direction > 0 ? styles.expenseIncrease : change.direction < 0 ? styles.expenseDecrease : undefined}><AmountText>{change.label}</AmountText></td>
+          return <td key={months[index]} title={description}
+            className={change.direction > 0 ? styles.expenseIncrease : change.direction < 0 ? styles.expenseDecrease : undefined}><button type="button" className={styles.cellButton}
+              aria-label={spokenAmount(`${row.category} ${description}, 거래 보기`)}
+              onClick={() => onSelect(row.category, months[index], months[index])}><AmountText>{change.label}</AmountText></button></td>
         })}
       </tr>)}</tbody>
     </table>

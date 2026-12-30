@@ -10,6 +10,10 @@ function stackOf(state: unknown): string[] {
   return Array.isArray(stack) ? stack.filter((id): id is string => typeof id === 'string') : []
 }
 
+/** 지금 기록이 창을 열며 쌓은 것인지. 이때 주소를 바꾸면 창을 닫을 때 이전 주소로 돌아간다. */
+// oxlint-disable-next-line react/only-export-components
+export const hasDialogEntry = (state: unknown) => stackOf(state).length > 0
+
 // 라우트 밖에서 살아 있어야 조건부 언마운트와 다른 화면으로의 이동을 구별할 수 있다.
 export function DialogHistoryProvider({ children }: { children: ReactNode }) {
   const location = useLocation()

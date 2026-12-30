@@ -1,5 +1,7 @@
 import { useId, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useLocation, useNavigate } from 'react-router'
+import { linkSearch } from '../transactions/transactionLink'
 import { useAmountFormatter, useAmountMask } from '../common/AmountMask'
 import LineChart, { lineStyleFor } from '../common/LineChart'
 import MonthPicker from '../common/MonthPicker'
@@ -31,16 +33,22 @@ const compactPresets: { id: RangePreset; label: string }[] = [
   { id: 'custom', label: '직접' },
 ]
 
-type Props = { groupId: number; month: string; title?: string; queryKey?: readonly unknown[]; load?: (from: string, to: string) => Promise<TrendData>; label?: string; enabled?: boolean; ready?: boolean }
+/** 거래 목록으로 갈 때 기록에 남겨 두고, 뒤로 오면 그대로 다시 연다. */
+type SavedTrend = { preset: RangePreset; customRange: MonthRange; view: string }
 
-export default function CategoryTrend({ groupId, month, title = '대분류 추이', queryKey, load, label = '대분류', enabled = true, ready = true }: Props) {
+type Props = { groupId: number; month: string; /** 소분류 추이가 속한 대분류 */ major?: string; title?: string; queryKey?: readonly unknown[]; load?: (from: string, to: string) => Promise<TrendData>; label?: string; enabled?: boolean; ready?: boolean }
+
+export default function CategoryTrend({ groupId, month, major, title = '대분류 추이', queryKey, load, label = '대분류', enabled = true, ready = true }: Props) {
   const formatValue = useAmountFormatter('EXPENSE')
   const { hidden } = useAmountMask()
-  const [view, setView] = useState('chart')
+  const { search, state } = useLocation()
+  const navigate = useNavigate()
+  const [saved] = useState(() => (state as { trend?: SavedTrend } | null)?.trend)
+  const [view, setView] = useState(saved?.view ?? 'chart')
   const titleId = useId()
   const compact = useMediaQuery(NARROW)
-  const [preset, setPreset] = useState<RangePreset>('3')
-  const [customRange, setCustomRange] = useState<MonthRange>(() => presetRange('3', month))
+  const [preset, setPreset] = useState<RangePreset>(saved?.preset ?? '3')
+  const [customRange, setCustomRange] = useState<MonthRange>(() => saved?.customRange ?? presetRange('3', month))
   const scope = JSON.stringify(queryKey ?? ['summary', groupId, 'trend'])
   const [selection, setSelection] = useState<{ scope: string; categories: string[] } | null>(null)
   const selected = selection?.scope === scope ? selection.categories : null
@@ -78,6 +86,16 @@ export default function CategoryTrend({ groupId, month, title = '대분류 추�
     setSelection({ scope, categories: current.includes(category)
       ? current.filter((item) => item !== category)
       : [...current, category] })
+  }
+
+  function openTransactions(category: string, from: string, to: string) {
+    const trendState: SavedTrend = { preset, customRange, view }
+    // 뒤로 오면 추이 카드가 보이도록 지금 기록을 추이 주소로 바꾼 뒤 옮긴다.
+    void navigate(`/dashboard/${major === undefined ? 'major' : 'minor'}/trend${search}`, { replace: true, state: { ...state, trend: trendState } })
+    void navigate(`/transactions${linkSearch({
+      period: { from, to }, scope: 'group',
+      category: major === undefined ? { major: category, minor: null } : { major, minor: category },
+    })}`)
   }
 
   return (
@@ -124,7 +142,7 @@ export default function CategoryTrend({ groupId, month, title = '대분류 추�
           {visible.length === 0
             ? <p className={ui.status}>{label}를 하나 이상 선택하세요.</p>
             : <LineChart formatValue={formatValue} hideValueLabels={hidden.EXPENSE} series={series} months={trend.data.months} compact={compact} className={styles.chart} />}
-          </> : <TrendTable months={trend.data.months} categories={tableCategories} label={label} />}
+          </> : <TrendTable months={trend.data.months} categories={tableCategories} label={label} onSelect={openTransactions} />}
           </div>
         </>
       )}

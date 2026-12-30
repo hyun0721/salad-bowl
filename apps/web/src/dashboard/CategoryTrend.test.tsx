@@ -130,7 +130,7 @@ describe('CategoryTrend', () => {
     expect(cells[0]).toHaveTextContent('-₩ 500 ↓')
     expect(cells[0]).toHaveClass(styles.expenseDecrease)
     expect(cells[0]).toHaveAttribute('title', '2026년 3월 ₩ 1,500, 전월 대비 ₩ 500 감소')
-    expect(cells[0]).toHaveAccessibleName('2026년 3월 ₩ 1,500, 전월 대비 ₩ 500 감소')
+    expect(within(cells[0]).getByRole('button')).toHaveAccessibleName('식비 2026년 3월 ₩ 1,500, 전월 대비 ₩ 500 감소, 거래 보기')
     expect(cells[1]).toHaveTextContent('+₩ 1,000 ↑')
     expect(cells[2]).toHaveTextContent('—')
   })
