@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -35,6 +36,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class TransactionService {
+
+    static final int MAX_RANGE_MONTHS = 12;
 
     private final LedgerTransactionRepository transactions;
     private final TransactionViews views;
@@ -63,9 +66,18 @@ public class TransactionService {
         return new Range(month.atDay(1).atStartOfDay(), month.plusMonths(1).atDay(1).atStartOfDay());
     }
 
+    /** from~to(양끝 포함) 기간. 추이와 거래 목록이 같은 규칙을 쓴다. 연도 범위를 먼저 보고, 12개월 검사는 넘침 없는 월 차이로 한다. */
+    public static Range monthRange(YearMonth from, YearMonth to) {
+        Range range = new Range(monthRange(from).from(), monthRange(to).to());
+        if (from.isAfter(to) || from.until(to, ChronoUnit.MONTHS) >= MAX_RANGE_MONTHS) {
+            throw new ApiException(ErrorCode.VALIDATION_FAILED,
+                    "from must not be after to, and the range is at most " + MAX_RANGE_MONTHS + " months");
+        }
+        return range;
+    }
+
     @Transactional(readOnly = true)
-    public List<TransactionView> myTransactions(long userId, YearMonth month, TransactionQuery query) {
-        Range range = monthRange(month);
+    public List<TransactionView> myTransactions(long userId, Range range, TransactionQuery query) {
         return query.apply(views.toViews(transactions.findOwnedBetween(userId, range.from(), range.to()), owner -> true));
     }
 
@@ -153,7 +165,7 @@ public class TransactionService {
     }
 
     @Transactional(readOnly = true)
-    public List<TransactionView> groupTransactions(long groupId, long userId, YearMonth month, Long memberId,
+    public List<TransactionView> groupTransactions(long groupId, long userId, Range range, Long memberId,
                                                    TransactionQuery query) {
         access.requireMember(groupId, userId);
         List<Long> owners = access.sharedOwnerIds(groupId);
@@ -163,7 +175,6 @@ public class TransactionService {
         if (owners.isEmpty()) {
             return List.of();
         }
-        Range range = monthRange(month);
         Map<Long, Boolean> editable = new HashMap<>();
         return query.apply(views.toViews(transactions.findVisibleBetween(owners, range.from(), range.to()),
                 owner -> editable.computeIfAbsent(owner, id -> access.canEditOwnedBy(userId, id))));

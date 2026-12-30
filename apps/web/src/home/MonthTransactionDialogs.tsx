@@ -23,7 +23,7 @@ export function MyCategoryDialog({ month, category, fallbackFocus, onClose }: Ca
   }
   const transactions = useQuery({
     queryKey: ['transactions', 'mine', month, ...(sort === DEFAULT_SORT ? [] : [DEFAULT_FILTER, sort])],
-    queryFn: () => transactionsApi.mine(month, DEFAULT_FILTER, sort),
+    queryFn: () => transactionsApi.mine({ from: month, to: month }, DEFAULT_FILTER, sort),
     select: (txs) => expensesOf(txs, shown ?? ''),
     enabled: category !== null,
     // 받은 목록을 창을 열 때 다시 조회하지 않는다. 저장·삭제·업로드는 무효화로 갱신한다.

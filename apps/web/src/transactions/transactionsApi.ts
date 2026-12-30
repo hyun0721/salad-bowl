@@ -1,4 +1,5 @@
 import { apiFetch } from '../api/client'
+import type { MonthRange } from '../dashboard/trendRange'
 import { DEFAULT_FILTER, DEFAULT_SORT, queryParams, type TransactionFilterValue, type TransactionSort } from './transactionQuery'
 
 export type TransactionType = 'INCOME' | 'EXPENSE' | 'TRANSFER'
@@ -49,15 +50,18 @@ export type AuditView = {
 
 export type MonthDeleteResult = { deletedImported: number; deletedManual: number }
 
+// 한 달이면 month로 보내 기간 조회가 없는 이전 서버에서도 동작한다.
+const periodParams = ({ from, to }: MonthRange) => new URLSearchParams(from === to ? { month: from } : { from, to })
+
 export const transactionsApi = {
   deleteMonth: (month: string, includeManual: boolean) =>
     apiFetch<MonthDeleteResult>(
       `/me/transactions?${new URLSearchParams({ month, includeManual: String(includeManual) })}`,
       { method: 'DELETE' }),
-  mine: (month: string, filter: TransactionFilterValue = DEFAULT_FILTER, sort: TransactionSort = DEFAULT_SORT) =>
-    apiFetch<TransactionView[]>(`/me/transactions?${queryParams(new URLSearchParams({ month }), filter, sort)}`),
-  group: (groupId: number, month: string, memberId: number | null, filter: TransactionFilterValue = DEFAULT_FILTER, sort: TransactionSort = DEFAULT_SORT) => {
-    const params = new URLSearchParams({ month })
+  mine: (period: MonthRange, filter: TransactionFilterValue = DEFAULT_FILTER, sort: TransactionSort = DEFAULT_SORT) =>
+    apiFetch<TransactionView[]>(`/me/transactions?${queryParams(periodParams(period), filter, sort)}`),
+  group: (groupId: number, period: MonthRange, memberId: number | null, filter: TransactionFilterValue = DEFAULT_FILTER, sort: TransactionSort = DEFAULT_SORT) => {
+    const params = periodParams(period)
     if (memberId !== null) params.set('memberId', String(memberId))
     return apiFetch<TransactionView[]>(`/groups/${groupId}/transactions?${queryParams(params, filter, sort)}`)
   },

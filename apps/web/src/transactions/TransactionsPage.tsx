@@ -14,7 +14,6 @@ import EmptyState from '../common/EmptyState'
 import Icon from '../common/Icon'
 import { DialogFrame } from '../common/Dialog'
 import { NARROW, useMediaQuery, useNarrowWhileOpen } from '../common/useMediaQuery'
-import MonthPicker from '../common/MonthPicker'
 import ui from '../common/ui.module.css'
 import { defaultYearMonth, formatSignedWon } from '../common/format'
 import { useMonthSlide } from '../common/useMonthSlide'
@@ -24,6 +23,9 @@ import { groupsApi } from '../groups/groupsApi'
 import ManualTransactionForm, { type AddDraft } from './ManualTransactionForm'
 import TransactionList, { TransactionListSkeleton } from './TransactionList'
 import TransactionPanel, { type EditDraft } from './TransactionPanel'
+import PeriodPicker from './PeriodPicker'
+import { periodLabel } from './period'
+import type { MonthRange } from '../dashboard/trendRange'
 import panelStyles from './TransactionPanel.module.css'
 import styles from './TransactionsPage.module.css'
 import { transactionsApi } from './transactionsApi'
@@ -74,7 +76,12 @@ export default function TransactionsPage({ today }: Props) {
   usePageTitle(title)
   const { selectedGroupId } = useGroups()
   const [scope, setScope] = useState<Scope>('mine')
-  const [month, setMonth] = useState(() => defaultYearMonth(today ?? new Date()))
+  const [period, setPeriod] = useState<MonthRange>(() => {
+    const month = defaultYearMonth(today ?? new Date())
+    return { from: month, to: month }
+  })
+  const { from, to } = period
+  const singleMonth = from === to
   // 멤버 선택은 그룹별로 기억한다. 헤더에서 그룹을 바꾸면 이전 그룹의 멤버 id가 남지 않는다.
   const [member, setMember] = useState<{ groupId: number; userId: number } | null>(null)
   const [search, setSearch] = useState('')
@@ -106,11 +113,11 @@ export default function TransactionsPage({ today }: Props) {
   const memberId = member !== null && member.groupId === groupId ? member.userId : null
   const list = useQuery({
     queryKey: groupId === null
-      ? ['transactions', 'mine', month, filter, sort]
-      : ['transactions', 'group', groupId, month, memberId, filter, sort],
+      ? ['transactions', 'mine', from, to, filter, sort]
+      : ['transactions', 'group', groupId, from, to, memberId, filter, sort],
     queryFn: () => (groupId === null
-      ? transactionsApi.mine(month, filter, sort)
-      : transactionsApi.group(groupId, month, memberId, filter, sort)),
+      ? transactionsApi.mine(period, filter, sort)
+      : transactionsApi.group(groupId, period, memberId, filter, sort)),
   })
   const detail = useQuery({
     queryKey: ['groups', groupId],
@@ -128,7 +135,7 @@ export default function TransactionsPage({ today }: Props) {
 
   const empty = list.data !== undefined && items.length === 0
 
-  const selectionScope = JSON.stringify([selectedGroupId, groupId, month, memberId, filter, search])
+  const selectionScope = JSON.stringify([selectedGroupId, groupId, from, to, memberId, filter, search])
   const [previousScope, setPreviousScope] = useState(selectionScope)
   const [previousItems, setPreviousItems] = useState(items)
   if (previousScope !== selectionScope) {
@@ -171,7 +178,7 @@ export default function TransactionsPage({ today }: Props) {
   }, [shownId])
 
   const listRef = useRef<HTMLElement>(null)
-  useMonthSlide(listRef, month)
+  useMonthSlide(listRef, to)
   const listHeadingRef = useRef<HTMLHeadingElement>(null)
   const wasOpen = useRef(open)
   useEffect(() => {
@@ -217,10 +224,11 @@ export default function TransactionsPage({ today }: Props) {
   const body = shown === 'add' ? (
     <ManualTransactionForm loadDraft={() => (draft.current?.key === 'add' ? draft.current.values : undefined)}
       onDraftChange={saveAddDraft} onDone={(created) => {
-      // 다른 달에 추가한 거래도 목록과 상세 패널에 보이도록 그 달로 옮긴다.
+      // 조회 기간 밖에 추가한 거래도 목록과 상세 패널에 보이도록 그 달로 옮긴다.
       setAdding(false)
       setScope('mine')
-      setMonth(created.occurredAt.slice(0, 7))
+      const month = created.occurredAt.slice(0, 7)
+      if (month < from || month > to) setPeriod({ from: month, to: month })
       setSelectedId(created.id)
     }} />
   ) : shown && (
@@ -259,9 +267,9 @@ export default function TransactionsPage({ today }: Props) {
     setSelectedId(null)
   }
 
-  function changeMonth(next: string) {
-    setMonth(next)
-    // 다른 달로 이동하면 돌아왔을 때 이전 거래가 다시 열리지 않게 한다.
+  function changePeriod(next: MonthRange) {
+    setPeriod(next)
+    // 다른 기간으로 이동하면 돌아왔을 때 이전 거래가 다시 열리지 않게 한다.
     setSelectedId(null)
   }
 
@@ -280,7 +288,7 @@ export default function TransactionsPage({ today }: Props) {
       <PageHeader title={title} action={compact ? undefined : <div className={ui.row}>{selectionAction}{addAction}</div>} />
       <div className={`${ui.row} ${styles.filters}`}>
         <div className={styles.primaryRow}>
-          <MonthPicker month={month} onChange={changeMonth} />
+          <PeriodPicker value={period} onChange={changePeriod} />
           <SegmentedControl label="범위" items={[{ id: 'mine', label: compact ? '나' : '내 거래', ariaLabel: '내 거래' }, { id: 'group', label: compact ? '그룹' : '그룹 거래', ariaLabel: '그룹 거래', isDisabled: selectedGroupId === null }]}
             selectedKey={inGroup ? 'group' : 'mine'} onSelectionChange={(id) => changeScope(id as Scope)} />
           {compact && addAction}
@@ -341,18 +349,18 @@ export default function TransactionsPage({ today }: Props) {
           {/* 결과가 없어지는 순간을 알리려면 내용보다 알림 영역이 먼저 있어야 한다. */}
           <div role="status" aria-label="조회 결과" className={empty ? styles.emptyState : styles.visuallyHidden}>
             {empty && (list.data.length > 0 ? (
-              <EmptyState icon="search" title="검색 결과가 없어요." description={`${Number(month.slice(5))}월 ${inGroup ? '그룹' : '내'} 거래${isFilterApplied(filter) || memberId !== null ? ' 중 선택한 조건' : ''}에서 찾았어요.`}
+              <EmptyState icon="search" title="검색 결과가 없어요." description={`${periodLabel(period)} ${inGroup ? '그룹' : '내'} 거래${isFilterApplied(filter) || memberId !== null ? ' 중 선택한 조건' : ''}에서 찾았어요.`}
                 action={<button type="button" className={ui.button} onClick={() => { setSearch(''); listHeadingRef.current?.focus() }}>검색어 지우기</button>} />
             ) : isFilterApplied(filter) ? (
-              <EmptyState icon="funnel" title="조건에 맞는 거래가 없어요." description={`필터를 초기화하면 ${memberId !== null ? '선택한 멤버의 ' : ''}이 달 거래를 모두 볼 수 있어요.`}
+              <EmptyState icon="funnel" title="조건에 맞는 거래가 없어요." description={`필터를 초기화하면 ${memberId !== null ? '선택한 멤버의 ' : ''}이 ${singleMonth ? '달' : '기간'} 거래를 모두 볼 수 있어요.`}
                 action={<button type="button" className={ui.button} onClick={() => { applyFilter(DEFAULT_FILTER); listHeadingRef.current?.focus() }}>필터 초기화</button>} />
             ) : (
-              <EmptyState icon="receipt" title="이 달에 거래가 없어요." description={inGroup ? '멤버가 공개한 거래가 있으면 여기에 보여요.' : '홈에서 엑셀을 올리거나 위의 추가 버튼으로 입력하세요.'}
+              <EmptyState icon="receipt" title={`이 ${singleMonth ? '달' : '기간'}에 거래가 없어요.`} description={inGroup ? '멤버가 공개한 거래가 있으면 여기에 보여요.' : '홈에서 엑셀을 올리거나 위의 추가 버튼으로 입력하세요.'}
                 action={!inGroup && <Link to="/" className={`${ui.button} ${ui.linkButton}`}>홈으로 가기</Link>} />
             ))}
           </div>
           {items.length > 0 && (
-            <TransactionList key={JSON.stringify([groupId, month, memberId, search, filter, sort])} sort={sort} items={items} showOwner={inGroup} selectedId={selectedId}
+            <TransactionList key={JSON.stringify([groupId, from, to, memberId, search, filter, sort])} sort={sort} byMonth={!singleMonth} items={items} showOwner={inGroup} selectedId={selectedId}
               selectedIds={selecting ? selectedIds : undefined} onSelectionChange={setSelectedIds} saving={saving} onTagClick={searchTag}
               onSelect={(id) => { setSelectedId(id); setAdding(false) }} />
           )}

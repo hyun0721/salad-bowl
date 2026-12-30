@@ -78,7 +78,7 @@ describe('TransactionsPage', () => {
     )
     const { user } = renderPage(<TransactionsPage today={today} />, { groups })
     const add = await screen.findByRole('button', { name: '거래 추가' })
-    expect(add.parentElement).toContainElement(screen.getByLabelText('월'))
+    expect(add.parentElement).toContainElement(screen.getByRole('button', { name: '조회 기간, 2026년 10월' }))
     expect(add.parentElement).toContainElement(screen.getByRole('radio', { name: '내 거래' }))
     expect(screen.getByRole('radio', { name: '내 거래' })).toHaveTextContent(/^나$/)
     const selection = screen.getByRole('button', { name: '선택' })
@@ -522,7 +522,7 @@ describe('TransactionsPage', () => {
 
     expect(await screen.findByText('이 달에 거래가 없어요.')).toBeInTheDocument()
     // jsdom은 type="month"에 한 글자씩 입력하는 것을 지원하지 않아 change 이벤트로 바꾼다.
-    fireEvent.change(screen.getByLabelText('월'), { target: { value: '2026-09' } })
+    fireEvent.click(screen.getByRole('button', { name: '이전 달' }))
     expect(await screen.findByText('스타벅스')).toBeInTheDocument()
 
     await user.type(screen.getByRole('searchbox', { name: '검색' }), '교통')
@@ -760,7 +760,7 @@ describe('TransactionsPage', () => {
     await user.click(await screen.findByRole('row', { name: /김밥/ }))
     expect(screen.getByRole('complementary', { name: '거래 상세' })).toBeInTheDocument()
 
-    fireEvent.change(screen.getByLabelText('월'), { target: { value: '2026-09' } })
+    fireEvent.click(screen.getByRole('button', { name: '이전 달' }))
 
     expect(await screen.findByText('이 달에 거래가 없어요.')).toBeInTheDocument()
     expect(screen.queryByRole('complementary', { name: '거래 상세' })).not.toBeInTheDocument()
@@ -821,7 +821,7 @@ describe('TransactionsPage', () => {
     await user.click(within(sheet).getByRole('button', { name: '추가' }))
 
     try {
-      await waitFor(() => expect(screen.getByLabelText('월')).toHaveValue('2026-09'))
+      await waitFor(() => expect(screen.getByRole('button', { name: '조회 기간, 2026년 9월', hidden: true })).toBeInTheDocument())
       expect(sheet.parentElement).not.toHaveAttribute('data-exiting', 'true')
       expect(screen.getByRole('dialog')).toBe(sheet.closest('[role="dialog"]'))
     } finally {
@@ -855,10 +855,10 @@ describe('TransactionsPage', () => {
 
     await screen.findByText('이 달에 거래가 없어요.')
     await user.click(screen.getByRole('button', { name: '이전 달' }))
-    await waitFor(() => expect(screen.getByLabelText('월')).toHaveValue('2026-09'))
+    await waitFor(() => expect(screen.getByRole('button', { name: '조회 기간, 2026년 9월', hidden: true })).toBeInTheDocument())
     await screen.findByText('이 달에 거래가 없어요.')
     await user.click(screen.getByRole('button', { name: '다음 달' }))
-    await waitFor(() => expect(screen.getByLabelText('월')).toHaveValue('2026-10'))
+    await waitFor(() => expect(screen.getByRole('button', { name: '조회 기간, 2026년 10월', hidden: true })).toBeInTheDocument())
     await user.click(screen.getByRole('button', { name: '거래 추가' }))
     await typeDateTime(user, '202609051330')
     await user.click(screen.getByRole('button', { name: /대분류/ }))
@@ -869,7 +869,7 @@ describe('TransactionsPage', () => {
     await user.click(within(sheet).getByRole('button', { name: '추가' }))
 
     try {
-      await waitFor(() => expect(screen.getByLabelText('월')).toHaveValue('2026-09'))
+      await waitFor(() => expect(screen.getByRole('button', { name: '조회 기간, 2026년 9월', hidden: true })).toBeInTheDocument())
       expect(sheet.parentElement).not.toHaveAttribute('data-exiting', 'true')
       expect(within(sheet).getByRole('button', { name: '추가' })).toBeDisabled()
     } finally {
@@ -941,7 +941,7 @@ describe('TransactionsPage', () => {
 
     const detail = await screen.findByRole('complementary', { name: '거래 상세' })
     expect(within(detail).getByRole('heading', { name: '9월 간식' })).toBeInTheDocument()
-    expect(screen.getByLabelText('월')).toHaveValue('2026-09')
+    expect(screen.getByRole('button', { name: '조회 기간, 2026년 9월', hidden: true })).toBeInTheDocument()
   })
 
   it('moves to the previous month with the month buttons', async () => {
@@ -956,6 +956,52 @@ describe('TransactionsPage', () => {
     await user.click(screen.getByRole('button', { name: '이전 달' }))
 
     await waitFor(() => expect(months).toContain('2026-09'))
-    expect(screen.getByLabelText('월')).toHaveValue('2026-09')
+    expect(screen.getByRole('button', { name: '조회 기간, 2026년 9월', hidden: true })).toBeInTheDocument()
+  })
+
+  it('asks for a range, groups it by month and steps by the chosen length', async () => {
+    const requests: URLSearchParams[] = []
+    server.use(http.get('*/api/me/transactions', ({ request }) => {
+      const params = new URL(request.url).searchParams
+      requests.push(params)
+      return HttpResponse.json(params.has('from') ? [base, { ...base, id: 2, description: '냉면', occurredAt: '2026-08-05T12:30:00' }] : [base])
+    }))
+    const { user } = renderPage(<TransactionsPage today={today} />, { groups })
+    expect(await screen.findByText('10월 5일 (월)')).toBeInTheDocument()
+    // 한 달은 기간 조회가 없는 서버도 알아듣는 month로 보낸다.
+    expect(requests.at(-1)!.toString()).toBe('month=2026-10')
+    await user.click(screen.getByRole('button', { name: '조회 기간, 2026년 10월' }))
+    await user.click(screen.getByRole('radio', { name: '3개월' }))
+    expect(requests).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: '적용' }))
+    expect(await screen.findByRole('button', { name: /8월\s*1건/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(requests.at(-1)!.toString()).toBe('from=2026-08&to=2026-10')
+    expect(screen.queryByText('10월 5일 (월)')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '이전 3개월' }))
+    await waitFor(() => expect(requests.at(-1)!.toString()).toBe('from=2026-05&to=2026-07'))
+  })
+
+  it('keeps opened months while a transaction is edited', async () => {
+    mockViewport(true)
+    let memo: string | null = null
+    server.use(
+      http.get('*/api/me/transactions', () => HttpResponse.json([base, { ...base, id: 2, memo, description: '냉면', occurredAt: '2026-08-05T12:30:00' }])),
+      http.get('*/api/transactions/2/audits', () => HttpResponse.json([])),
+      http.patch('*/api/transactions/2', () => { memo = '바뀜'; return HttpResponse.json({ ...base, id: 2, memo }) }),
+    )
+    const { user } = renderPage(<TransactionsPage today={today} />, { groups })
+    await user.click(await screen.findByRole('button', { name: '조회 기간, 2026년 10월' }))
+    await user.click(screen.getByRole('radio', { name: '3개월' }))
+    await user.click(screen.getByRole('button', { name: '적용' }))
+    await user.click(await screen.findByRole('button', { name: /8월\s*1건/ }))
+    await user.click(screen.getByRole('row', { name: /냉면/ }))
+    const dialog = await screen.findByRole('dialog', { name: '냉면' })
+    await user.type(within(dialog).getByRole('textbox', { name: /메모/ }), '바뀜')
+    await user.click(within(dialog).getByRole('button', { name: '저장' }))
+    await waitFor(() => expect(screen.getAllByText('바뀜').length).toBeGreaterThan(0))
+    await user.click(within(dialog).getByRole('button', { name: '닫기' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: /8월\s*1건/ })).toHaveAttribute('aria-expanded', 'true')
+    await waitFor(() => expect(screen.getByRole('row', { name: /냉면/ })).toHaveFocus())
   })
 })

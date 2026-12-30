@@ -84,6 +84,18 @@ class MonthDeleteApiTest extends IntegrationTest {
     }
 
     @Test
+    void rejectsARangeWithoutDeleting() throws Exception {
+        AuthedUser me = TestAuth.signupAndLogin(mvc, "me@test.com", "나");
+        long id = manual(me, "2026-09-15T12:00:00");
+
+        mvc.perform(delete("/me/transactions").param("from", "2026-08").param("to", "2026-09")
+                        .param("includeManual", "true").header("Authorization", me.bearer()))
+                .andExpect(status().isBadRequest());
+
+        assertThat(transactions.existsById(id)).isTrue();
+    }
+
+    @Test
     void leavesOtherUsersTransactions() throws Exception {
         AuthedUser me = TestAuth.signupAndLogin(mvc, "me@test.com", "나");
         AuthedUser other = TestAuth.signupAndLogin(mvc, "other@test.com", "남");

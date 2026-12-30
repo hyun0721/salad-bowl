@@ -40,11 +40,14 @@ public class TransactionController {
     }
 
     @GetMapping("/me/transactions")
-    public List<TransactionView> mine(@CurrentUser Long userId, @RequestParam YearMonth month,
+    public List<TransactionView> mine(@CurrentUser Long userId,
+                                      @RequestParam(required = false) YearMonth month,
+                                      @RequestParam(required = false) YearMonth from,
+                                      @RequestParam(required = false) YearMonth to,
                                       HttpServletRequest request,
                                       @RequestParam(required = false) List<TransactionType> type,
                                       @RequestParam(defaultValue = "DATE_DESC") TransactionSort sort) {
-        return transactionService.myTransactions(userId, month,
+        return transactionService.myTransactions(userId, range(month, from, to),
                 transactionQuery(request, type, sort));
     }
 
@@ -87,13 +90,26 @@ public class TransactionController {
 
     @GetMapping("/groups/{groupId}/transactions")
     public List<TransactionView> group(@CurrentUser Long userId, @PathVariable long groupId,
-                                       @RequestParam YearMonth month,
+                                       @RequestParam(required = false) YearMonth month,
+                                       @RequestParam(required = false) YearMonth from,
+                                       @RequestParam(required = false) YearMonth to,
                                        @RequestParam(required = false) Long memberId,
                                        HttpServletRequest request,
                                        @RequestParam(required = false) List<TransactionType> type,
                                        @RequestParam(defaultValue = "DATE_DESC") TransactionSort sort) {
-        return transactionService.groupTransactions(groupId, userId, month, memberId,
+        return transactionService.groupTransactions(groupId, userId, range(month, from, to), memberId,
                 transactionQuery(request, type, sort));
+    }
+
+    /** month 하나 또는 from·to 한 쌍만 받는다. month는 배포 직후 남아 있는 이전 화면도 쓴다. */
+    private static TransactionService.Range range(YearMonth month, YearMonth from, YearMonth to) {
+        if (month != null && from == null && to == null) {
+            return TransactionService.monthRange(month);
+        }
+        if (month == null && from != null && to != null) {
+            return TransactionService.monthRange(from, to);
+        }
+        throw new ApiException(ErrorCode.VALIDATION_FAILED, "provide either month or both from and to");
     }
 
     private TransactionQuery transactionQuery(HttpServletRequest request, List<TransactionType> type, TransactionSort sort) {
