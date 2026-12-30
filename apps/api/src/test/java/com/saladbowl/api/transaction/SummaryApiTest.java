@@ -590,7 +590,7 @@ class SummaryApiTest extends IntegrationTest {
         retype(TransactionType.TRANSFER, -200, TransactionType.EXPENSE);
         retype(TransactionType.INCOME, 30, TransactionType.EXPENSE);
         retype(TransactionType.EXPENSE, -4_000, TransactionType.TRANSFER);
-        retype(TransactionType.EXPENSE, -50_000, TransactionType.INCOME);
+        retype(TransactionType.EXPENSE, 50_000, TransactionType.INCOME);
 
         memberCategories(member, "2026-09").andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
