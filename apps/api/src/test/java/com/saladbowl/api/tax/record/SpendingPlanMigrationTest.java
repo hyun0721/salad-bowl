@@ -55,6 +55,11 @@ class SpendingPlanMigrationTest extends IntegrationTest {
         flyway().load().clean();
     }
 
+    /** V14가 record_id를 지우므로 V12·V13의 동작은 V13까지만 올려 확인한다. */
+    private void migrateToV13() {
+        flyway().target("13").load().migrate();
+    }
+
     private void record(long id, long owner, int year, int endMonth) {
         jdbc.update("""
                 INSERT INTO plan_migration.tax_year_records
@@ -73,7 +78,7 @@ class SpendingPlanMigrationTest extends IntegrationTest {
 
     @Test
     void movesEveryNonZeroCellWithoutChangingTheSums() {
-        flyway().load().migrate();
+        migrateToV13();
 
         // 구분별·결제수단별 합계가 같다. 2027년의 대중교통만 일반으로 센다.
         String before = """
@@ -109,7 +114,7 @@ class SpendingPlanMigrationTest extends IntegrationTest {
 
     @Test
     void oldTableRefusesWritesButStillCascades() {
-        flyway().load().migrate();
+        migrateToV13();
 
         assertThatThrownBy(() -> jdbc.update("UPDATE plan_migration.tax_spending_plans SET general_flexible = 1"))
                 .isInstanceOf(DataAccessException.class).hasMessageContaining("read-only");
@@ -126,7 +131,7 @@ class SpendingPlanMigrationTest extends IntegrationTest {
 
     @Test
     void v13RetainsPlansWhenARecordIsDeletedAndSupportsOldInserts() {
-        flyway().load().migrate();
+        migrateToV13();
         assertThat(jdbc.queryForMap("SELECT owner_id, planned_year FROM plan_migration.tax_plan_items WHERE record_id = 12 AND category_major = '생활'"))
                 .containsEntry("owner_id", 2L).containsEntry("planned_year", 2026);
         jdbc.update("""
@@ -148,7 +153,7 @@ class SpendingPlanMigrationTest extends IntegrationTest {
 
     @Test
     void v13KeepsCompatibilityRecordLinksForNewPlansAndRecreatedYears() {
-        flyway().load().migrate();
+        migrateToV13();
         jdbc.update("""
                 INSERT INTO plan_migration.tax_plan_items
                     (owner_id, planned_year, category_major, deduction_category, payment_method, amount, planned_month)
