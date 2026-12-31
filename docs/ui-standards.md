@@ -345,7 +345,7 @@ Salad Bowl 앱 전체의 화면 정책이며, 새 화면과 수정하는 화면�
   공용 스타일로 조합하고 라벨 연결·포커스·오류 처리를 유지한다.
 - 화면별 요구를 해결하려고 공용 부품의 기본 동작을 임의로 바꾸지 않는다.
   여러 화면에서 같은 구성이 필요해질 때 실제 사용처를 확인해 공용화한다.
-- 터치 영역·주 버튼 높이·선택 조각·그림자는 `--touch-target`, `--control-height-primary`, `--segment-height`, `--tab-height`, `--shadow-raised`를 쓴다.
+- 터치 영역·주 버튼 높이·선택 조각·그림자는 `--touch-target`, `--control-height-primary`, `--segment-height`, `--tab-height`, `--shadow-raised`(선택 조각)·`--shadow-popover`(도움말 창)를 쓴다.
 - `apps/web/src/styles/designTokens.test.ts`가 `tokens.css` 밖의 CSS에서 색 리터럴, 숫자 `font-size`, `44px`/`48px` 리터럴을 막는다.
   `44px`은 모든 곳에서, `48px`은 `height`·`min-height`·`max-height`에서만 막는다(열 너비는 허용). 예외가 필요하면 토큰을 먼저 추가한다.
 

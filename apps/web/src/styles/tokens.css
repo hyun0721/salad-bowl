@@ -53,6 +53,7 @@
   --segment-height: calc(var(--control-height) - 4px);
   --tab-height: 42px;
   --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.2);
+  --shadow-popover: 0 6px 20px rgb(0 0 0 / 0.16);
 
   --radius-sm: 8px;
   --radius-md: 12px;
