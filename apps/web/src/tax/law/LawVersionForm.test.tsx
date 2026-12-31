@@ -23,13 +23,78 @@ async function openDraft(no: number) {
 const field = (form: HTMLElement, group: string, label: string) => within(within(form).getByRole('group', { name: group })).getByLabelText(label)
 
 describe('LawVersionForm — 초안 편집', () => {
+  it('names five groups separately from their descriptions and keeps limit inputs in row order', async () => {
+    serveLaw([v2, v1])
+    const { user, form } = await openDraft(2)
+    const groups = [
+      ['공제비율', '최저사용금액과 공제율'], ['급여구간', '한도를 나누는 총급여'],
+      ['기본한도', '자녀 수별 최대 공제액'], ['추가한도', '기본한도를 넘은 공제액의 상한'],
+      ['근거·적용 기간', '법령과 적용 날짜'],
+    ] as const
+    for (const [name, description] of groups) {
+      const group = within(form).getByRole('group', { name, description })
+      expect(group).toBeInTheDocument()
+      expect(within(group).getByText(name, { selector: '[aria-hidden="true"]' })).toBeInTheDocument()
+    }
+    const basic = within(form).getByRole('group', { name: '기본한도' })
+    expect(within(basic).getAllByRole('textbox')).toEqual([
+      field(form, '기본한도', '자녀등 0명, 경계 이하'), field(form, '기본한도', '자녀등 0명, 경계 초과'),
+      field(form, '기본한도', '자녀등 1명, 경계 이하'), field(form, '기본한도', '자녀등 1명, 경계 초과'),
+      field(form, '기본한도', '자녀등 2명 이상, 경계 이하'), field(form, '기본한도', '자녀등 2명 이상, 경계 초과'),
+    ])
+    field(form, '기본한도', '자녀등 0명, 경계 이하').focus()
+    for (const name of ['자녀등 0명, 경계 초과', '자녀등 1명, 경계 이하', '자녀등 1명, 경계 초과', '자녀등 2명 이상, 경계 이하', '자녀등 2명 이상, 경계 초과']) {
+      await user.tab()
+      expect(field(form, '기본한도', name)).toHaveFocus()
+    }
+    expect(within(form).getByRole('group', { name: '추가한도' }).querySelectorAll('input')).toHaveLength(2)
+  })
+
+  it('saves low and high cells independently and updates column headings with the boundary', async () => {
+    serveLaw([v2, v1])
+    let body: Record<string, unknown> | undefined
+    server.use(http.put('*/api/tax/admin/law-versions/2', async ({ request }) => {
+      body = await request.json() as Record<string, unknown>
+      return HttpResponse.json(lawDraft({ ...v2, rowVersion: 22 }))
+    }))
+    const { user, form } = await openDraft(2)
+    const basic = within(form).getByRole('group', { name: '기본한도' })
+    const extra = within(form).getByRole('group', { name: '추가한도' })
+    expect(within(basic).getByText('7,000만원 이하')).toBeInTheDocument()
+    expect(within(extra).getByText('7,000만원 초과')).toBeInTheDocument()
+    expect(within(extra).getByText('7,000만원 초과').parentElement).toHaveClass('limitHeading')
+    expect(field(form, '추가한도', '추가한도 상한, 경계 이하').closest('.limitColumns')).not.toHaveClass('limitHeading')
+    await user.clear(field(form, '기본한도', '자녀등 0명, 경계 이하'))
+    await user.type(field(form, '기본한도', '자녀등 0명, 경계 이하'), '1111111')
+    await user.clear(field(form, '기본한도', '자녀등 0명, 경계 초과'))
+    await user.type(field(form, '기본한도', '자녀등 0명, 경계 초과'), '2222222')
+    await user.clear(field(form, '추가한도', '추가한도 상한, 경계 이하'))
+    await user.type(field(form, '추가한도', '추가한도 상한, 경계 이하'), '3333333')
+    await user.clear(field(form, '추가한도', '추가한도 상한, 경계 초과'))
+    await user.type(field(form, '추가한도', '추가한도 상한, 경계 초과'), '4444444')
+    await user.click(within(form).getByRole('button', { name: '초안 저장' }))
+    await waitFor(() => expect(body).toBeDefined())
+    expect(body?.basicLimitLow).toEqual([1_111_111, 3_500_000, 4_000_000])
+    expect(body?.basicLimitHigh).toEqual([2_222_222, null, 3_000_000])
+    expect(body?.extraLimitLow).toBe(3_333_333)
+    expect(body?.extraLimitHigh).toBe(4_444_444)
+    const boundary = field(form, '급여구간', '급여구간 경계 금액')
+    await user.clear(boundary)
+    await user.tab()
+    expect(within(basic).getByText('경계 이하')).toBeInTheDocument()
+    expect(within(extra).getByText('경계 초과')).toBeInTheDocument()
+    await user.type(boundary, '120000000')
+    await user.tab()
+    expect(within(basic).getByText('1억 2,000만원 이하')).toBeInTheDocument()
+  })
+
   it('uses the numeric keypad for every percentage field', async () => {
     const userAgent = vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)')
     const platform = vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue('iPhone')
     try {
       serveLaw([v2, v1])
       const { form } = await openDraft(2)
-      const inputs = within(form).getByRole('group', { name: '비율 (%)' }).querySelectorAll('input')
+      const inputs = within(form).getByRole('group', { name: '공제비율' }).querySelectorAll('input')
 
       expect(inputs).toHaveLength(6)
       for (const input of inputs) expect(input).toHaveAttribute('inputmode', 'numeric')
@@ -50,9 +115,9 @@ describe('LawVersionForm — 초안 편집', () => {
 
     expect(form).toHaveTextContent('계산 알고리즘 버전 1 (고정)')
     expect(within(form).getByRole('button', { name: '검증' })).toBeEnabled()
-    await user.clear(field(form, '비율 (%)', '신용카드 공제율'))
-    await user.type(field(form, '비율 (%)', '신용카드 공제율'), '20')
-    await user.type(field(form, '기본한도 · 경계 초과 (원)', '자녀등 1명'), '2750000')
+    await user.clear(field(form, '공제비율', '신용카드 공제율'))
+    await user.type(field(form, '공제비율', '신용카드 공제율'), '20')
+    await user.type(field(form, '기본한도', '자녀등 1명, 경계 초과'), '2750000')
     await user.type(within(form).getByLabelText('메모 (선택)'), '  자녀등 한도 반영  ')
     await user.tab()
 
@@ -72,7 +137,7 @@ describe('LawVersionForm — 초안 편집', () => {
     })
     expect(await screen.findByText('2026년 귀속 v2 초안을 저장했어요.')).toBeInTheDocument()
     expect(within(form).getByRole('button', { name: '검증' })).toBeEnabled()
-    expect(field(form, '비율 (%)', '신용카드 공제율')).toHaveValue('20')
+    expect(field(form, '공제비율', '신용카드 공제율')).toHaveValue('20')
   })
 
   it('has no transit rate from the 2027 rule on, in the draft and in the applied version', async () => {
@@ -80,7 +145,7 @@ describe('LawVersionForm — 초안 편집', () => {
     serveLaw([lawDraft({ ...applied, id: 2, versionNo: 2, status: 'DRAFT' }), applied])
     const { user, list, form } = await openDraft(2)
 
-    const rates = within(form).getByRole('group', { name: '비율 (%)' })
+    const rates = within(form).getByRole('group', { name: '공제비율' })
     expect(within(rates).queryByLabelText('대중교통 공제율')).not.toBeInTheDocument()
     expect(within(rates).getByLabelText('전통시장 공제율')).toHaveValue('40')
     await user.click(within(list).getByRole('button', { name: /^v1 · / }))
@@ -136,17 +201,17 @@ describe('LawVersionForm — 초안 편집', () => {
     server.use(http.put('*/api/tax/admin/law-versions/2', () => conflict(409)))
     const { user, form } = await openDraft(2)
 
-    await user.clear(field(form, '비율 (%)', '신용카드 공제율'))
-    await user.type(field(form, '비율 (%)', '신용카드 공제율'), '20')
+    await user.clear(field(form, '공제비율', '신용카드 공제율'))
+    await user.type(field(form, '공제비율', '신용카드 공제율'), '20')
     await user.click(within(form).getByRole('button', { name: '초안 저장' }))
 
     expect(await within(form).findByRole('alert')).toHaveTextContent('다른 곳에서 수정·적용되거나 삭제됐어요. 저장하지 않았어요.')
-    expect(field(form, '비율 (%)', '신용카드 공제율')).toHaveValue('20')
+    expect(field(form, '공제비율', '신용카드 공제율')).toHaveValue('20')
     await user.click(within(form).getByRole('button', { name: '다시 불러오기' }))
 
     await waitFor(() => expect(calls.list).toBe(2))
     const reloaded = screen.getByRole('region', { name: /2026년 귀속 v2 · 초안/ })
-    await waitFor(() => expect(field(reloaded, '비율 (%)', '신용카드 공제율')).toHaveValue('15'))
+    await waitFor(() => expect(field(reloaded, '공제비율', '신용카드 공제율')).toHaveValue('15'))
     expect(within(reloaded).queryByRole('alert')).not.toBeInTheDocument()
   })
 
@@ -241,7 +306,7 @@ describe('LawVersionForm — 적용', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     const reloaded = screen.getByRole('region', { name: /2026년 귀속 v2 · 초안/ })
     expect(screen.getByRole('alert')).toHaveTextContent('다른 곳에서 바뀌어 새로 불러왔어요.')
-    expect(field(reloaded, '비율 (%)', '신용카드 공제율')).toHaveValue('20')
+    expect(field(reloaded, '공제비율', '신용카드 공제율')).toHaveValue('20')
     await user.click(within(reloaded).getByRole('button', { name: '적용' }))
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '적용' }))
 
@@ -267,7 +332,7 @@ describe('LawVersionForm — 검증 충돌', () => {
       expect(screen.getByRole('region', { name: /2026년 귀속 v1 · 적용/ })).toBeInTheDocument()
     } else {
       const reloaded = screen.getByRole('region', { name: /2026년 귀속 v2 · 초안/ })
-      expect(field(reloaded, '비율 (%)', '신용카드 공제율')).toHaveValue('20')
+      expect(field(reloaded, '공제비율', '신용카드 공제율')).toHaveValue('20')
     }
   })
 })
