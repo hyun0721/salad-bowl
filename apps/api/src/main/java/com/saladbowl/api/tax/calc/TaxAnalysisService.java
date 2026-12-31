@@ -2,6 +2,7 @@ package com.saladbowl.api.tax.calc;
 
 import com.saladbowl.api.tax.calc.TaxAnalysisView.Status;
 import com.saladbowl.api.tax.law.TaxLawVersionRepository;
+import com.saladbowl.api.tax.record.TaxPlanItemDtos.PlanItemView;
 import com.saladbowl.api.tax.record.TaxRecordDtos.CardView;
 import com.saladbowl.api.tax.record.TaxRecordDtos.CashView;
 import com.saladbowl.api.tax.record.TaxRecordDtos.TaxYearView;
@@ -36,29 +37,39 @@ public class TaxAnalysisService {
                 : view.lawVersion() == null ? Status.LAW_PENDING
                 : Status.READY;
 
+        List<LocalDate> asOfDates = Stream.concat(view.cards().stream().map(CardView::asOfDate),
+                Stream.ofNullable(view.cashReceipt()).map(CashView::asOfDate)).sorted().toList();
+        LocalDate asOfDateMax = asOfDates.isEmpty() ? null : asOfDates.getLast();
+
         DeductionResult deduction = null;
         CurrentGuide guide = null;
         Recommendation recommendation = null;
+        PlanForecast forecast = null;
         TaxAnalysisView.LawRates lawRates = null;
-        if (status == Status.READY) {
+        // 입력자료가 하나도 없으면 누계를 0원으로 두고 계획만으로 예상을 계산한다.
+        if (view.lawVersion() != null && (status == Status.READY || status == Status.NO_INPUT)) {
             // 현재 적용 버전이 아니라 연도 기록이 기억한 버전으로 계산한다(TAX-66).
             TaxLawValues law = TaxLawValues.from(lawVersions.findById(view.lawVersion().id()).orElseThrow());
-            lawRates = TaxAnalysisView.LawRates.from(law);
-            deduction = DeductionCalculator.calculate(view.totalSalary(), view.childCount(), view.totals(), law);
-            guide = CurrentGuide.of(deduction, law);
-            if (view.plan() != null) {
-                recommendation = Recommender.recommend(view.totalSalary(), view.childCount(), view.totals(),
-                        view.plan(), law);
+            forecast = PlanForecast.of(year, view.totalSalary(), view.childCount(), view.totals(), view.planItems(),
+                    asOfDateMax, law);
+            if (status == Status.READY) {
+                lawRates = TaxAnalysisView.LawRates.from(law);
+                deduction = DeductionCalculator.calculate(view.totalSalary(), view.childCount(), view.totals(), law);
+                guide = CurrentGuide.of(deduction, law);
+                if (view.plan() != null) {
+                    recommendation = Recommender.recommend(view.totalSalary(), view.childCount(), view.totals(),
+                            view.plan(), law);
+                }
             }
         }
-        List<LocalDate> asOfDates = Stream.concat(view.cards().stream().map(CardView::asOfDate),
-                Stream.ofNullable(view.cashReceipt()).map(CashView::asOfDate)).sorted().toList();
+        List<Long> overdue = view.planItems().stream()
+                .filter(item -> PlanForecast.overdue(item, year, asOfDateMax)).map(PlanItemView::id).toList();
         return new TaxAnalysisView(view.taxYear(), status, view.blankCount(), view.totals(), view.totalSalary(),
                 view.asOfDateMismatch(),
                 asOfDates.isEmpty() ? null : asOfDates.getFirst(),
-                asOfDates.isEmpty() ? null : asOfDates.getLast(),
+                asOfDateMax,
                 view.workStartMonth() != 1 || view.workEndMonth() != 12,
                 view.lawVersion(), lawRates, view.newerLawVersion(), view.plan() != null, deduction, guide,
-                recommendation);
+                recommendation, overdue, forecast);
     }
 }
