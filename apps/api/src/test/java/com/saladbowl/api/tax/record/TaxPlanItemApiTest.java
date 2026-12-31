@@ -315,8 +315,8 @@ class TaxPlanItemApiTest extends IntegrationTest {
     void concurrentAddsNeverExceedTheItemLimit() throws Exception {
         long ownerId = jdbc.queryForObject("SELECT owner_id FROM tax_year_records", Long.class);
         jdbc.update("""
-                INSERT INTO tax_plan_items (record_id, category_major, deduction_category, payment_method, amount, planned_month)
-                SELECT r.id, '생활', 'GENERAL', 'CREDIT', 1000, 7 FROM tax_year_records r, generate_series(1, 97)
+                INSERT INTO tax_plan_items (owner_id, planned_year, category_major, deduction_category, payment_method, amount, planned_month)
+                SELECT r.owner_id, r.tax_year, '생활', 'GENERAL', 'CREDIT', 1000, 7 FROM tax_year_records r, generate_series(1, 97)
                 """);
         PlanItemRequest request = new PlanItemRequest("생활", null, null, DeductionCategory.GENERAL,
                 PaymentMethod.CREDIT, 1000L, 7, null);
@@ -567,9 +567,9 @@ class TaxPlanItemApiTest extends IntegrationTest {
                 SELECT ?, 2027, '생활', 'GENERAL', 'CREDIT', 1, 8 FROM generate_series(1, 99)
                 """, ownerId);
         OwnedPlanItemRequest moved = new OwnedPlanItemRequest("생활", null, null, DeductionCategory.GENERAL,
-                PaymentMethod.CREDIT, 1L, 2027, 8, 0L);
+                PaymentMethod.CREDIT, 1L, 2027, 8, 0L, null);
         OwnedPlanItemRequest added = new OwnedPlanItemRequest("생활", null, null, DeductionCategory.GENERAL,
-                PaymentMethod.CREDIT, 1L, 2027, 8, null);
+                PaymentMethod.CREDIT, 1L, 2027, 8, null, null);
         CountDownLatch start = new CountDownLatch(1);
         try (var pool = Executors.newFixedThreadPool(2)) {
             Future<String> move = pool.submit(() -> {
@@ -594,7 +594,7 @@ class TaxPlanItemApiTest extends IntegrationTest {
         long ownerId = jdbc.queryForObject("SELECT owner_id FROM tax_year_records WHERE tax_year = 2026", Long.class);
         long id = addOwnedId(2026, 8, "GENERAL", 1);
         OwnedPlanItemRequest change = new OwnedPlanItemRequest("생활", null, null, DeductionCategory.GENERAL,
-                PaymentMethod.CREDIT, 2L, 2026, 8, 0L);
+                PaymentMethod.CREDIT, 2L, 2026, 8, 0L, null);
         CountDownLatch start = new CountDownLatch(1);
         try (var pool = Executors.newFixedThreadPool(2)) {
             Callable<String> call = () -> {
@@ -621,7 +621,7 @@ class TaxPlanItemApiTest extends IntegrationTest {
         long ownerId = jdbc.queryForObject("SELECT owner_id FROM tax_year_records WHERE tax_year = 2026", Long.class);
         jdbc.update("DELETE FROM users WHERE id = ?", ownerId);
         OwnedPlanItemRequest request = new OwnedPlanItemRequest("생활", null, null, DeductionCategory.GENERAL,
-                PaymentMethod.CREDIT, 1L, 2026, 8, null);
+                PaymentMethod.CREDIT, 1L, 2026, 8, null, null);
         assertThatThrownBy(() -> service.addOwned(ownerId, request))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code().name()).isEqualTo("NOT_FOUND"));
     }

@@ -3,17 +3,26 @@ package com.saladbowl.api.tax.record;
 import com.saladbowl.api.tax.record.TaxPlanItemDtos.DeductionCategory;
 import com.saladbowl.api.tax.record.TaxPlanItemDtos.PaymentMethod;
 import com.saladbowl.api.tax.record.TaxPlanItemDtos.PlanItemView;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Embeddable;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import org.hibernate.annotations.BatchSize;
 
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 /** 지출계획 항목 한 건. 완료한 날짜가 없으면 남은 계획이다. */
 @Entity
@@ -60,6 +69,19 @@ public class TaxPlanItem {
     @Column(name = "row_version", nullable = false)
     private long rowVersion;
 
+    // 이 컬렉션이 바뀌면 rowVersion도 함께 오른다. 그대로인 행은 다시 쓰지 않아 shared_at이 남는다.
+    // BatchSize: 목록을 읽을 때 계획마다 쿼리하지 않는다.
+    @ElementCollection
+    @CollectionTable(name = "plan_shares", joinColumns = @JoinColumn(name = "plan_item_id"))
+    @BatchSize(size = TaxPlanItemDtos.MAX_ITEMS)
+    private Set<Share> shares = new HashSet<>();
+
+    /** ownerId는 DB가 남의 계획·속하지 않은 그룹을 거절하는 데 쓴다. shared_at은 DB 기본값이다. */
+    @Embeddable
+    record Share(@Column(name = "group_id", nullable = false) long groupId,
+                 @Column(name = "owner_id", nullable = false) long ownerId) {
+    }
+
     protected TaxPlanItem() {
     }
 
@@ -92,9 +114,16 @@ public class TaxPlanItem {
         plannedYear = year;
     }
 
+    void shareWith(Collection<Long> groupIds) {
+        List<Share> next = groupIds.stream().map(groupId -> new Share(groupId, ownerId)).toList();
+        shares.retainAll(next);
+        shares.addAll(next);
+    }
+
     PlanItemView toView() {
         return new PlanItemView(id, rowVersion, categoryMajor, categoryMinor, description, deductionCategory,
-                paymentMethod, amount, plannedYear, plannedMonth, completedOn);
+                paymentMethod, amount, plannedYear, plannedMonth, completedOn,
+                shares.stream().map(Share::groupId).sorted().toList());
     }
 
     public DeductionCategory getDeductionCategory() {

@@ -1,5 +1,7 @@
 package com.saladbowl.api.tax.record;
 
+import com.saladbowl.api.common.ApiException;
+import com.saladbowl.api.common.ErrorCode;
 import com.saladbowl.api.tax.law.TaxLawVersion;
 import com.saladbowl.api.tax.record.TaxPlanItemDtos.CompleteRequest;
 import com.saladbowl.api.tax.record.TaxPlanItemDtos.DeductionCategory;
@@ -17,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.HashSet;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -46,7 +49,7 @@ public class TaxPlanItemService {
         lockOwner(userId);
         records.lockOwned(userId, year);
         requireLegacyCategory(year, request.deductionCategory());
-        save(userId, year, new TaxPlanItem(userId, year), request);
+        save(userId, year, new TaxPlanItem(userId, year), request, null);
         return records.get(userId, year);
     }
 
@@ -58,7 +61,7 @@ public class TaxPlanItemService {
         requireRowVersion(item.getRowVersion(), request.rowVersion());
         requireRemaining(item);
         requireLegacyCategory(year, request.deductionCategory());
-        save(userId, year, item, request);
+        save(userId, year, item, request, null);
         return records.get(userId, year);
     }
 
@@ -125,7 +128,7 @@ public class TaxPlanItemService {
         lockYearIfPresent(userId, request.plannedYear());
         requireAllowedMonth(request.plannedYear(), request.plannedMonth());
         return save(userId, request.plannedYear(), new TaxPlanItem(userId, request.plannedYear()),
-                normalizeCategory(request.plannedYear(), request.item()));
+                normalizeCategory(request.plannedYear(), request.item()), request.sharedGroupIds());
     }
 
     @Transactional
@@ -143,7 +146,8 @@ public class TaxPlanItemService {
         if (changedMonth) {
             requireAllowedMonth(request.plannedYear(), request.plannedMonth());
         }
-        return save(userId, request.plannedYear(), item, normalizeCategory(request.plannedYear(), request.item()));
+        return save(userId, request.plannedYear(), item, normalizeCategory(request.plannedYear(), request.item()),
+                request.sharedGroupIds());
     }
 
     @Transactional
@@ -170,7 +174,9 @@ public class TaxPlanItemService {
         return reopenItem(item, rowVersion);
     }
 
-    private PlanItemView save(long userId, int year, TaxPlanItem item, PlanItemRequest request) {
+    /** sharedGroupIds가 null이면 공유를 건드리지 않는다. */
+    private PlanItemView save(long userId, int year, TaxPlanItem item, PlanItemRequest request,
+                              List<Long> sharedGroupIds) {
         boolean checkCount = item.isNew() || item.getPlannedYear() != year;
         String major = text("categoryMajor", request.categoryMajor(), 100);
         if (major == null) {
@@ -180,6 +186,10 @@ public class TaxPlanItemService {
         item.edit(major, text("categoryMinor", request.categoryMinor(), 100),
                 text("description", request.description(), 50), request.deductionCategory(),
                 request.paymentMethod(), request.amount(), request.plannedMonth());
+        if (sharedGroupIds != null) {
+            requireMemberOf(userId, sharedGroupIds);
+            item.shareWith(sharedGroupIds);
+        }
         items.saveAndFlush(item);
         if (checkCount && items.countByOwnerIdAndPlannedYear(userId, year) > TaxPlanItemDtos.MAX_ITEMS) {
             throw invalid("planItems: 한 해에 " + TaxPlanItemDtos.MAX_ITEMS + "건까지만 저장할 수 있어요");
@@ -188,6 +198,18 @@ public class TaxPlanItemService {
             throw invalid("amount: 계획 합계가 9,999,999,999,999원을 넘어요");
         }
         return item.toView();
+    }
+
+    /** 멤버십 행을 잠가, 저장하는 사이의 탈퇴·추방이 커밋 뒤로 밀리게 한다. 없는 그룹과 남의 그룹은 같은 404다. */
+    private void requireMemberOf(long userId, List<Long> groupIds) {
+        if (groupIds.isEmpty()) {
+            return;
+        }
+        List<Long> mine = jdbc.queryForList(
+                "SELECT group_id FROM group_members WHERE user_id = ? FOR KEY SHARE", Long.class, userId);
+        if (!new HashSet<>(mine).containsAll(groupIds)) {
+            throw new ApiException(ErrorCode.NOT_FOUND, "group not found");
+        }
     }
 
     private static boolean transitUnavailable(int year, DeductionCategory category) {

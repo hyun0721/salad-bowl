@@ -36,7 +36,7 @@ class PlanForecastTest {
 
     private static PlanItemView item(long id, DeductionCategory category, PaymentMethod method, long amount,
                                      int month, LocalDate completedOn) {
-        return new PlanItemView(id, 0, "생활", null, null, category, method, amount, 2026, month, completedOn);
+        return new PlanItemView(id, 0, "생활", null, null, category, method, amount, 2026, month, completedOn, List.of());
     }
 
     private static PlanForecast forecast(SpendingTotals totals, LocalDate asOf, PlanItemView... items) {
