@@ -104,6 +104,7 @@ describe('DashboardPage', () => {
     expect(months).toEqual(['2026-03'])
     expect(summaryMonths).toEqual(['2026-03'])
     expect(screen.getByRole('heading', { level: 2, name: '소분류 분포' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '수입·지출 추이' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '이전 달' }))
     await waitFor(() => expect(screen.getByRole('status', { name: '현재 주소' })).toHaveTextContent('/dashboard/minor?month=2026-02'))
     await waitFor(() => expect(months).toContain('2026-02'))
@@ -265,6 +266,47 @@ describe('DashboardPage', () => {
     await waitFor(() => expect(trendMonths).toContain('2026-09'))
     await waitFor(() => expect(within(screen.getByRole('region', { name: '대분류 추이' }))
       .getByRole('button', { name: '식비' })).toHaveAttribute('aria-pressed', 'false'))
+  })
+
+  it('puts the income and expense trend last on the major screen only, with its own range and errors', async () => {
+    const totals: string[] = []
+    const trends: string[] = []
+    let fail = true
+    const range = (request: Request) => { const p = new URL(request.url).searchParams; return `${p.get('from')}~${p.get('to')}` }
+    server.use(
+      http.get('*/api/groups/10/summary', () => HttpResponse.json(summary)),
+      http.get('*/api/groups/10/summary/trend', ({ request }) => {
+        trends.push(range(request))
+        return HttpResponse.json({ months: ['2026-10'], categories: [{ category: '식비', expenses: [2000], total: 2000 }] })
+      }),
+      http.get('*/api/groups/10/summary/totals', ({ request }) => {
+        totals.push(range(request))
+        return fail ? new HttpResponse(null, { status: 404 }) : HttpResponse.json({ months: ['2026-10'], incomes: [1000], expenses: [2000] })
+      }),
+    )
+    const { user } = renderDashboard()
+    const card = await screen.findByRole('region', { name: '수입·지출 추이' })
+    const category = screen.getByRole('region', { name: '대분류 추이' })
+    expect(category.nextElementSibling).toBe(card)
+    expect(card.nextElementSibling).toBeNull()
+    expect(category).toHaveAttribute('id', 'dashboard-trend')
+
+    expect(await within(card).findByRole('alert')).toHaveTextContent('추이를 불러오지 못했어요.')
+    expect(await within(category).findByRole('button', { name: '식비' })).toBeInTheDocument()
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    fail = false
+    await user.click(within(card).getByRole('button', { name: '다시 시도' }))
+    expect(await within(card).findByRole('button', { name: '수입' })).toBeInTheDocument()
+
+    await user.click(within(card).getByRole('radio', { name: '6개월' }))
+    await waitFor(() => expect(totals).toContain('2026-05~2026-10'))
+    expect(trends).toEqual(['2026-08~2026-10'])
+    expect(within(category).getByRole('radio', { name: '3개월' })).toBeChecked()
+
+    await user.click(within(card).getByRole('button', { name: '수입' }))
+    await user.click(screen.getByRole('button', { name: '이전 달' }))
+    await waitFor(() => expect(totals).toContain('2026-04~2026-09'))
+    expect(await within(card).findByRole('button', { name: '수입' })).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('says so when nothing was shared this month', async () => {

@@ -1,0 +1,169 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`keeps the full legacy option unchanged (compact false) 1`] = `
+{
+  "grid": {
+    "bottom": 32,
+    "left": 48,
+    "right": 16,
+    "top": 16,
+  },
+  "series": [
+    {
+      "data": [
+        100000,
+        300000,
+      ],
+      "emphasis": {
+        "focus": "series",
+      },
+      "id": "food",
+      "itemStyle": {
+        "color": "token-0",
+      },
+      "lineStyle": {
+        "color": "token-0",
+        "type": "solid",
+        "width": 2,
+      },
+      "name": "식비",
+      "symbol": "circle",
+      "symbolSize": 6,
+      "type": "line",
+    },
+  ],
+  "textStyle": {
+    "color": "ink",
+    "fontFamily": "font",
+    "fontSize": 11,
+  },
+  "tooltip": {
+    "backgroundColor": "surface",
+    "borderColor": "line",
+    "formatter": [Function],
+    "textStyle": {
+      "color": "ink",
+      "fontFamily": "font",
+      "fontSize": 12,
+    },
+    "trigger": "axis",
+  },
+  "xAxis": {
+    "axisLabel": {
+      "color": "muted",
+    },
+    "axisLine": {
+      "lineStyle": {
+        "color": "line",
+      },
+    },
+    "axisTick": {
+      "lineStyle": {
+        "color": "line",
+      },
+    },
+    "data": [
+      "9월",
+      "10월",
+    ],
+    "type": "category",
+  },
+  "yAxis": {
+    "axisLabel": {
+      "color": "muted",
+      "formatter": [Function],
+      "show": true,
+    },
+    "splitLine": {
+      "lineStyle": {
+        "color": "line",
+      },
+    },
+    "type": "value",
+  },
+}
+`;
+
+exports[`keeps the full legacy option unchanged (compact true) 1`] = `
+{
+  "grid": {
+    "bottom": 24,
+    "left": 32,
+    "right": 8,
+    "top": 12,
+  },
+  "series": [
+    {
+      "data": [
+        100000,
+        300000,
+      ],
+      "emphasis": {
+        "focus": "series",
+      },
+      "id": "food",
+      "itemStyle": {
+        "color": "token-0",
+      },
+      "lineStyle": {
+        "color": "token-0",
+        "type": "solid",
+        "width": 2,
+      },
+      "name": "식비",
+      "symbol": "circle",
+      "symbolSize": 6,
+      "type": "line",
+    },
+  ],
+  "textStyle": {
+    "color": "ink",
+    "fontFamily": "font",
+    "fontSize": 11,
+  },
+  "tooltip": {
+    "backgroundColor": "surface",
+    "borderColor": "line",
+    "formatter": [Function],
+    "textStyle": {
+      "color": "ink",
+      "fontFamily": "font",
+      "fontSize": 12,
+    },
+    "trigger": "axis",
+  },
+  "xAxis": {
+    "axisLabel": {
+      "color": "muted",
+    },
+    "axisLine": {
+      "lineStyle": {
+        "color": "line",
+      },
+    },
+    "axisTick": {
+      "lineStyle": {
+        "color": "line",
+      },
+    },
+    "data": [
+      "9월",
+      "10월",
+    ],
+    "type": "category",
+  },
+  "yAxis": {
+    "axisLabel": {
+      "color": "muted",
+      "formatter": [Function],
+      "show": true,
+    },
+    "splitLine": {
+      "lineStyle": {
+        "color": "line",
+      },
+    },
+    "type": "value",
+  },
+}
+`;

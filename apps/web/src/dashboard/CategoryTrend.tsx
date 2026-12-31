@@ -4,8 +4,6 @@ import { useLocation, useNavigate } from 'react-router'
 import { linkSearch } from '../transactions/transactionLink'
 import { useAmountFormatter, useAmountMask } from '../common/AmountMask'
 import LineChart, { lineStyleFor } from '../common/LineChart'
-import MonthPicker from '../common/MonthPicker'
-import SegmentedControl from '../common/SegmentedControl'
 import { SkeletonRegion } from '../common/Skeleton'
 import { NARROW, useMediaQuery } from '../common/useMediaQuery'
 import ui from '../common/ui.module.css'
@@ -13,25 +11,11 @@ import { dashboardApi, type CategoryTrend as TrendData } from './dashboardApi'
 import ChartViewToggle from './ChartViewToggle'
 import { TrendSkeleton } from './ChartSkeletons'
 import TrendTable from './TrendTable'
-import { presetRange, rangeError, type MonthRange, type RangePreset } from './trendRange'
+import TrendRangePicker from './TrendRangePicker'
+import { useTrendRange, type MonthRange, type RangePreset } from './trendRange'
 import styles from './CategoryTrend.module.css'
 import Icon from '../common/Icon'
 import pageStyles from './DashboardPage.module.css'
-
-const presets: { id: RangePreset; label: string }[] = [
-  { id: 'prev', label: '전월 비교' },
-  { id: '3', label: '3개월' },
-  { id: '6', label: '6개월' },
-  { id: '12', label: '12개월' },
-  { id: 'custom', label: '직접 지정' },
-]
-const compactPresets: { id: RangePreset; label: string }[] = [
-  { id: 'prev', label: '전월' },
-  { id: '3', label: '3개월' },
-  { id: '6', label: '6개월' },
-  { id: '12', label: '12개월' },
-  { id: 'custom', label: '직접' },
-]
 
 /** 거래 목록으로 갈 때 기록에 남겨 두고, 뒤로 오면 그대로 다시 연다. */
 type SavedTrend = { groupId: number; preset: RangePreset; customRange: MonthRange; view: string }
@@ -50,13 +34,11 @@ export default function CategoryTrend({ groupId, month, major, title = '대분�
   const [view, setView] = useState(saved?.view ?? 'chart')
   const titleId = useId()
   const compact = useMediaQuery(NARROW)
-  const [preset, setPreset] = useState<RangePreset>(saved?.preset ?? '3')
-  const [customRange, setCustomRange] = useState<MonthRange>(() => saved?.customRange ?? presetRange('3', month))
+  const trendRange = useTrendRange(month, saved)
+  const { preset, customRange, range, error } = trendRange
   const scope = JSON.stringify(queryKey ?? ['summary', groupId, 'trend'])
   const [selection, setSelection] = useState<{ scope: string; categories: string[] } | null>(null)
   const selected = selection?.scope === scope ? selection.categories : null
-  const range = preset === 'custom' ? customRange : presetRange(preset, month)
-  const error = preset === 'custom' ? rangeError(range.from, range.to) : null
   const trend = useQuery({
     queryKey: [...(queryKey ?? ['summary', groupId, 'trend']), range.from, range.to],
     queryFn: () => load ? load(range.from, range.to) : dashboardApi.trend(groupId, range.from, range.to),
@@ -75,14 +57,6 @@ export default function CategoryTrend({ groupId, month, major, title = '대분�
     }))
     return { categories, tableCategories, topFive, active, visible, series }
   }, [trend.data, selected])
-
-  function selectPreset(id: string) {
-    const next = id as RangePreset
-    if (next === 'custom' && preset !== 'custom') {
-      setCustomRange(presetRange(preset, month))
-    }
-    setPreset(next)
-  }
 
   function toggle(category: string) {
     const current = selected ?? topFive
@@ -105,18 +79,7 @@ export default function CategoryTrend({ groupId, month, major, title = '대분�
     <section id="dashboard-trend" aria-labelledby={titleId} className={`${ui.card} ${styles.card}`}>
       <div className={styles.header}><h2 id={titleId}>{title}</h2><ChartViewToggle title={title} table value={view} onChange={setView} /></div>
       {!ready ? null : !enabled ? <p className={ui.status}>대분류 하나를 선택하면 하위 소분류를 볼 수 있어요.</p> : <>
-      <div className={styles.presetScroll}>
-        <SegmentedControl label="기간" items={compact ? compactPresets : presets} selectedKey={preset} onSelectionChange={selectPreset} />
-      </div>
-      {preset === 'custom' && (
-        <div className={styles.range}>
-          <MonthPicker label="시작 월" month={customRange.from}
-            onChange={(from) => setCustomRange((current) => ({ ...current, from }))} />
-          <MonthPicker label="끝 월" month={customRange.to}
-            onChange={(to) => setCustomRange((current) => ({ ...current, to }))} />
-        </div>
-      )}
-      {error && <p role="alert" className={ui.alert}>{error}</p>}
+      <TrendRangePicker value={trendRange} compact={compact} />
       {!error && trend.isPending && <SkeletonRegion><TrendSkeleton compact={compact} /></SkeletonRegion>}
       {!error && trend.isError && (
         <div className={pageStyles.feedback}>

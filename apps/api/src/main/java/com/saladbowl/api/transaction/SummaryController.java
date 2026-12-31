@@ -3,6 +3,7 @@ package com.saladbowl.api.transaction;
 import com.saladbowl.api.auth.CurrentUser;
 import com.saladbowl.api.transaction.SummaryDtos.CategoryTrend;
 import com.saladbowl.api.transaction.SummaryDtos.MonthlySummary;
+import com.saladbowl.api.transaction.SummaryDtos.MonthlyTotals;
 import com.saladbowl.api.transaction.TransactionDtos.TransactionView;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -44,6 +45,12 @@ public class SummaryController {
     public CategoryTrend trend(@CurrentUser Long userId, @PathVariable long groupId,
                                @RequestParam YearMonth from, @RequestParam YearMonth to) {
         return summaryService.trend(groupId, userId, from, to);
+    }
+
+    @GetMapping("/groups/{groupId}/summary/totals")
+    public MonthlyTotals totals(@CurrentUser Long userId, @PathVariable long groupId,
+                                @RequestParam YearMonth from, @RequestParam YearMonth to) {
+        return summaryService.totals(groupId, userId, from, to);
     }
 
     @GetMapping("/groups/{groupId}/summary/transactions")

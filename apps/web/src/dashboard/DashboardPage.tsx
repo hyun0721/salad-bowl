@@ -17,6 +17,7 @@ import CategoryBreakdown from './CategoryBreakdown'
 import { CategoryShareSkeleton } from './ChartSkeletons'
 import CategoryTrend from './CategoryTrend'
 import SubcategoryTrends from './SubcategoryTrends'
+import TotalsTrend from './TotalsTrend'
 import { dashboardApi, type MonthlySummary } from './dashboardApi'
 import { dashboardRedirect, dashboardTitle, type Level, type View } from './dashboardRoute'
 import DashboardMenu from './DashboardMenu'
@@ -118,6 +119,7 @@ function SummaryView({ groupId, month, summary, summaryPending, level, view, int
             {summary && <CategoryBreakdown key={`${groupId}:${month}`} groupId={groupId} month={month} summary={summary} introPlayed={introPlayed} />}
           </div>
           <CategoryTrend groupId={groupId} month={month} />
+          <TotalsTrend groupId={groupId} month={month} />
         </>
       )}
     </>

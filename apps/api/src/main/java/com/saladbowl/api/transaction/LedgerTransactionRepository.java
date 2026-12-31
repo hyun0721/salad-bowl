@@ -37,6 +37,22 @@ public interface LedgerTransactionRepository extends JpaRepository<LedgerTransac
                                                @Param("from") LocalDateTime from,
                                                @Param("to") LocalDateTime to);
 
+    /** 그룹 월별 표시 종류 합계. 결과 행은 [연, 월, 표시 종류, 원래 부호의 금액 합계]. */
+    @Query("""
+            select extract(year from t.occurredAt), extract(month from t.occurredAt),
+                   coalesce(t.typeOverride, t.type), sum(t.amount)
+            from LedgerTransaction t
+            where t.ownerId in :ownerIds and t.hidden = false and t.currency = :currency
+              and coalesce(t.typeOverride, t.type) <> com.saladbowl.api.transaction.TransactionType.TRANSFER
+              and t.occurredAt >= :from and t.occurredAt < :to
+            group by extract(year from t.occurredAt), extract(month from t.occurredAt),
+                     coalesce(t.typeOverride, t.type)
+            """)
+    List<Object[]> sumVisibleByMonthAndDisplayType(@Param("ownerIds") Collection<Long> ownerIds,
+                                                   @Param("currency") String currency,
+                                                   @Param("from") LocalDateTime from,
+                                                   @Param("to") LocalDateTime to);
+
     /**
      * 내 거래의 월별 출처별 건수(시작 포함, 끝 미포함 범위). import 거래가 있는 달만 돌려준다.
      * 결과 행은 [월(1~12), import 건수, 수동 건수]. 숨긴 거래도 센다.

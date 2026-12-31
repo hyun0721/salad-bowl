@@ -23,8 +23,27 @@ it('reads and trims all theme tokens from the root or a supplied element', () =>
   for (const token of ['surface-000', 'ink', 'ink-muted', 'line', 'font-sans']) {
     element.style.setProperty(`--${token}`, ` ${token} `)
   }
-  expect(readChartTheme(element)).toEqual({ chart, surface: 'surface-000', ink: 'ink', inkMuted: 'ink-muted', line: 'line', font: 'font-sans' })
+  expect(readChartTheme(element)).toEqual({ chart, surface: 'surface-000', ink: 'ink', inkMuted: 'ink-muted', line: 'line', font: 'font-sans', income: 'var(--amount-income)', expense: 'var(--amount-expense)' })
   element.remove()
+})
+
+it('resolves light-dark amount colors again when the theme changes', async () => {
+  // jsdom은 var()와 light-dark()를 풀지 않아, 브라우저가 요소에 계산해 주는 색을 흉내 낸다.
+  const original = window.getComputedStyle.bind(window)
+  const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
+    const color = (element as HTMLElement).style.color
+    const dark = root.getAttribute('data-theme') === 'dark'
+    if (color === 'var(--amount-income)') return { color: dark ? 'rgb(253, 164, 175)' : 'rgb(180, 35, 24)' } as CSSStyleDeclaration
+    if (color === 'var(--amount-expense)') return { color: dark ? 'rgb(147, 197, 253)' : 'rgb(29, 78, 216)' } as CSSStyleDeclaration
+    return original(element)
+  })
+  const children = root.childElementCount
+  const { result } = renderHook(() => useChartTheme())
+  expect(result.current).toMatchObject({ income: 'rgb(180, 35, 24)', expense: 'rgb(29, 78, 216)' })
+  root.setAttribute('data-theme', 'dark')
+  await waitFor(() => expect(result.current).toMatchObject({ income: 'rgb(253, 164, 175)', expense: 'rgb(147, 197, 253)' }))
+  expect(root.childElementCount).toBe(children)
+  spy.mockRestore()
 })
 
 it('rereads tokens when the html data-theme changes', async () => {
