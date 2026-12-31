@@ -142,7 +142,7 @@ export default function LawVersionForm({ version, onReload, onApplied }: Props) 
             <div className={styles.limits}>
               <div className={`${styles.limitColumns} ${styles.limitHeading}`} aria-hidden="true"><span>{boundaryLabel} 이하</span><span>{boundaryLabel} 초과</span></div>
               {TIERS.map((label, i) => <div key={label} className={styles.limitRow}>
-                <span className={styles.rowLabel}>{label}</span>
+                <span className={styles.rowLabel} aria-hidden="true">{label}</span>
                 <div className={styles.limitColumns}>
                   <div className={styles.limitCell}><MoneyField label={`${label}, 경계 이하`} visuallyHiddenLabel value={values.basicLimitLow[i]} minValue={0} onChange={tier('basicLimitLow', i)} /></div>
                   <div className={styles.limitCell}><MoneyField label={`${label}, 경계 초과`} visuallyHiddenLabel value={values.basicLimitHigh[i]} minValue={0} onChange={tier('basicLimitHigh', i)} /></div>
