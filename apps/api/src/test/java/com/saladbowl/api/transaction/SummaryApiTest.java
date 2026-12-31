@@ -424,6 +424,94 @@ class SummaryApiTest extends IntegrationTest {
         trend(outsider, "2026-09", "2026-10").andExpect(status().isNotFound());
     }
 
+    private org.springframework.test.web.servlet.ResultActions totals(AuthedUser who, String from, String to)
+            throws Exception {
+        var req = get("/groups/" + groupId + "/summary/totals").header("Authorization", who.bearer());
+        if (from != null) req.param("from", from);
+        if (to != null) req.param("to", to);
+        return mvc.perform(req);
+    }
+
+    @Test
+    void totalsMatchMonthlySummariesAcrossYearAndFillEmptyMonths() throws Exception {
+        save(admin, TransactionType.INCOME, "2025-12-31T23:59:59", "급여", 100_000);
+        save(member, TransactionType.EXPENSE, "2025-12-31T23:59:59", "식비", -20_000);
+        save(admin, TransactionType.INCOME, "2026-02-01T00:00:00", "급여", 50_000);
+        save(member, TransactionType.EXPENSE, "2026-02-01T00:00:00", "식비", -1_000);
+        save(member, TransactionType.EXPENSE, "2026-02-02T12:00:00", "식비", 3_000);
+        save(admin, TransactionType.TRANSFER, "2026-02-02T12:00:00", "이체", -99_000);
+        LedgerTransaction hidden = save(admin, TransactionType.INCOME, "2026-02-02T12:00:00", "숨김", 99_000);
+        hidden.setHidden(true);
+        transactions.save(hidden);
+        transactions.save(LedgerTransaction.manual(member.id(), new TransactionData(
+                java.time.LocalDateTime.parse("2026-02-02T12:00:00"), TransactionType.EXPENSE,
+                "여행", "", "외화", new BigDecimal("-99.00"), "USD", "카드", null)));
+        save(admin, TransactionType.INCOME, "2025-11-30T23:59:59", "범위 전", 99_000);
+        save(admin, TransactionType.EXPENSE, "2026-03-01T00:00:00", "범위 후", -99_000);
+        retype("2026-02-02T12:00:00", TransactionType.INCOME, 500, TransactionType.EXPENSE);
+        retype("2026-02-02T12:00:00", TransactionType.EXPENSE, -700, TransactionType.INCOME);
+        retype("2026-02-02T12:00:00", TransactionType.TRANSFER, -200, TransactionType.EXPENSE);
+        retype("2026-02-02T12:00:00", TransactionType.TRANSFER, 300, TransactionType.INCOME);
+        retype("2026-02-02T12:00:00", TransactionType.EXPENSE, -9_000, TransactionType.TRANSFER);
+
+        var mapper = new tools.jackson.databind.ObjectMapper();
+        var result = mapper.readTree(totals(admin, "2025-12", "2026-02").andExpect(status().isOk())
+                .andExpect(jsonPath("$.months", hasSize(3)))
+                .andExpect(jsonPath("$.incomes", hasSize(3)))
+                .andExpect(jsonPath("$.expenses", hasSize(3)))
+                .andExpect(jsonPath("$.months[1]").value("2026-01"))
+                .andExpect(jsonPath("$.incomes[1]").value(0))
+                .andExpect(jsonPath("$.expenses[1]").value(0))
+                .andExpect(jsonPath("$.incomes[2]").value(49_600))
+                .andExpect(jsonPath("$.expenses[2]").value(-2_300))
+                .andReturn().getResponse().getContentAsString());
+        for (int i = 0; i < 3; i++) {
+            String month = result.get("months").get(i).asText();
+            var monthly = mapper.readTree(mvc.perform(get("/groups/" + groupId + "/summary")
+                            .param("month", month).header("Authorization", admin.bearer()))
+                    .andReturn().getResponse().getContentAsString());
+            org.junit.jupiter.api.Assertions.assertEquals(0,
+                    monthly.get("income").decimalValue().compareTo(result.get("incomes").get(i).decimalValue()), month);
+            org.junit.jupiter.api.Assertions.assertEquals(0,
+                    monthly.get("expense").decimalValue().compareTo(result.get("expenses").get(i).decimalValue()), month);
+        }
+    }
+
+    @Test
+    void totalsRespectSharingAndReturnZerosWhenNobodyShares() throws Exception {
+        save(admin, TransactionType.INCOME, "2026-09-01T12:00:00", "급여", 10_000);
+        save(member, TransactionType.EXPENSE, "2026-09-01T12:00:00", "식비", -2_000);
+        mvc.perform(put("/groups/" + groupId + "/share").header("Authorization", member.bearer())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":false}"))
+                .andExpect(status().isOk());
+        totals(admin, "2026-09", "2026-09").andExpect(status().isOk())
+                .andExpect(jsonPath("$.incomes[0]").value(10_000))
+                .andExpect(jsonPath("$.expenses[0]").value(0));
+        mvc.perform(put("/groups/" + groupId + "/share").header("Authorization", admin.bearer())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":false}"))
+                .andExpect(status().isOk());
+        totals(admin, "2026-09", "2026-10").andExpect(status().isOk())
+                .andExpect(jsonPath("$.months", org.hamcrest.Matchers.contains("2026-09", "2026-10")))
+                .andExpect(jsonPath("$.incomes", org.hamcrest.Matchers.contains(0, 0)))
+                .andExpect(jsonPath("$.expenses", org.hamcrest.Matchers.contains(0, 0)));
+        totals(admin, "2025-09", "2026-09").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void totalsRequireMembershipAuthenticationAndValidRange() throws Exception {
+        AuthedUser outsider = TestAuth.signupAndLogin(mvc, "totals-out@test.com", "외부인");
+        totals(outsider, "2026-10", "2026-09").andExpect(status().isNotFound());
+        mvc.perform(get("/groups/" + groupId + "/summary/totals")
+                        .param("from", "2026-09").param("to", "2026-10"))
+                .andExpect(status().isUnauthorized());
+        totals(admin, "2025-11", "2026-10").andExpect(status().isOk())
+                .andExpect(jsonPath("$.months", hasSize(12)));
+        totals(admin, "2025-10", "2026-10").andExpect(status().isBadRequest());
+        totals(admin, "2026-10", "2026-09").andExpect(status().isBadRequest());
+        totals(admin, null, "2026-10").andExpect(status().isBadRequest());
+        totals(admin, "2026-09", null).andExpect(status().isBadRequest());
+    }
+
     @Test
     void subcategoriesUseSixMonthsAndDisplayCategories() throws Exception {
         save(admin, TransactionType.EXPENSE, "2026-04-01T00:00:00", "식비", -10_000);
@@ -605,8 +693,12 @@ class SummaryApiTest extends IntegrationTest {
     }
 
     private void retype(TransactionType original, long amount, TransactionType changed) {
+        retype("2026-09-02T12:00:00", original, amount, changed);
+    }
+
+    private void retype(String dateTime, TransactionType original, long amount, TransactionType changed) {
         LedgerTransaction tx = LedgerTransaction.manual(admin.id(), new TransactionData(
-                java.time.LocalDateTime.parse("2026-09-02T12:00:00"), original,
+                java.time.LocalDateTime.parse(dateTime), original,
                 "식비", "외식", "종류 변경", BigDecimal.valueOf(amount), "KRW", "카드", null));
         tx.setTypeOverride(changed);
         transactions.save(tx);

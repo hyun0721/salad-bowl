@@ -8,6 +8,7 @@ import com.saladbowl.api.transaction.SummaryDtos.CategoryTrend;
 import com.saladbowl.api.transaction.SummaryDtos.CategoryTrendSeries;
 import com.saladbowl.api.transaction.SummaryDtos.MemberTotal;
 import com.saladbowl.api.transaction.SummaryDtos.MonthlySummary;
+import com.saladbowl.api.transaction.SummaryDtos.MonthlyTotals;
 import com.saladbowl.api.transaction.TransactionDtos.TransactionView;
 import com.saladbowl.api.user.User;
 import com.saladbowl.api.user.UserRepository;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -105,6 +107,33 @@ public class SummaryService {
                 .toList();
 
         return new MonthlySummary(month.toString(), income, expense, categories, members);
+    }
+
+    @Transactional(readOnly = true)
+    public MonthlyTotals totals(long groupId, long userId, YearMonth from, YearMonth to) {
+        access.requireMember(groupId, userId);
+        TransactionService.Range range = TransactionService.monthRange(from, to);
+        List<String> months = new ArrayList<>();
+        for (YearMonth month = from; !month.isAfter(to); month = month.plusMonths(1)) {
+            months.add(month.toString());
+        }
+        BigDecimal[] incomes = zeros(months.size());
+        BigDecimal[] expenses = zeros(months.size());
+        List<Long> owners = access.sharedOwnerIds(groupId);
+        if (!owners.isEmpty()) {
+            for (Object[] row : transactions.sumVisibleByMonthAndDisplayType(
+                    owners, SUMMARY_CURRENCY, range.from(), range.to())) {
+                int index = months.indexOf(YearMonth.of(((Number) row[0]).intValue(),
+                        ((Number) row[1]).intValue()).toString());
+                BigDecimal amount = (BigDecimal) row[3];
+                if (row[2] == TransactionType.INCOME) {
+                    incomes[index] = amount;
+                } else {
+                    expenses[index] = amount.negate();
+                }
+            }
+        }
+        return new MonthlyTotals(months, Arrays.asList(incomes), Arrays.asList(expenses));
     }
 
     /** 월별 대분류 지출. 각 월 값은 그 달 monthly()의 byCategory와 같은 선별·키를 쓴다. */

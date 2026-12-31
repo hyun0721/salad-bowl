@@ -13,6 +13,10 @@ public final class SummaryDtos {
                                  List<CategoryTotal> byCategory, List<MemberTotal> byMember) {
     }
 
+    /** 세 배열은 같은 월 순서이며 KRW 지출은 부호를 뒤집어 표시한다. */
+    public record MonthlyTotals(List<String> months, List<BigDecimal> incomes, List<BigDecimal> expenses) {
+    }
+
     public record CategoryTotal(String category, BigDecimal expense) {
     }
 
