@@ -4,7 +4,7 @@
 
 ## Sub-features
 
-- `tax-entry` opens `/tax`, which goes to `/tax/inputs` when the selected year has no record or no statement, and to the analysis otherwise (see tax-analysis.md). The sidebar shows `소득공제` with the indented sub-links `입력자료` and `분석·지출계획`; narrow screens use the bottom tab `소득공제` and the in-page `소득공제 메뉴`.
+- `tax-entry`: `소득공제` opens the analysis (see tax-analysis.md); `입력자료` is the second sub-link in the sidebar. Narrow screens use the bottom tab `소득공제` and the in-page `소득공제 메뉴`.
 - `tax-year` uses the `귀속연도` select (last, this, next year in Korean time). The choice lives in memory only: reload or logout returns to this year.
 - `tax-basic` shows `기본정보` with `[수정]` (or `[기본정보 입력]` on an empty year). `근로기간 확인 필요` appears when the months are not 1–12. `자녀등 수` appears only when the record's law has child tiers; its rules open from the `자녀등 수 도움말` button.
 - `tax-cards` lists `신용·체크 자료` rows: issuer, `완료` or `미완료 · 빈 칸 n개`, `기준일 … · 합계 ₩ … · 메모`, and on the right `[빈 칸 0원으로 채우기]` (incomplete only), `[편집]`, `[삭제]`. Delete asks once. 50 rows per year at most.

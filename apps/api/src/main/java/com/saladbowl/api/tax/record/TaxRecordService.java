@@ -11,8 +11,6 @@ import com.saladbowl.api.tax.record.TaxRecordDtos.CardView;
 import com.saladbowl.api.tax.record.TaxRecordDtos.CashRequest;
 import com.saladbowl.api.tax.record.TaxRecordDtos.CashView;
 import com.saladbowl.api.tax.record.TaxRecordDtos.LawVersionRef;
-import com.saladbowl.api.tax.record.TaxRecordDtos.PlanRequest;
-import com.saladbowl.api.tax.record.TaxRecordDtos.PlanView;
 import com.saladbowl.api.tax.record.TaxRecordDtos.SavedYear;
 import com.saladbowl.api.tax.record.TaxRecordDtos.TaxYearView;
 import com.saladbowl.api.tax.record.TaxRecordDtos.YearRequest;
@@ -40,19 +38,17 @@ public class TaxRecordService {
     private final TaxYearRecordRepository records;
     private final TaxCardStatementRepository cards;
     private final TaxCashReceiptRepository cashReceipts;
-    private final TaxSpendingPlanRepository plans;
     private final TaxPlanItemRepository planItems;
     private final TaxLawService laws;
     private final TaxLawVersionRepository lawVersions;
     private final Clock clock;
 
     public TaxRecordService(TaxYearRecordRepository records, TaxCardStatementRepository cards,
-                            TaxCashReceiptRepository cashReceipts, TaxSpendingPlanRepository plans,
+                            TaxCashReceiptRepository cashReceipts,
                             TaxPlanItemRepository planItems, TaxLawService laws, TaxLawVersionRepository lawVersions, Clock clock) {
         this.records = records;
         this.cards = cards;
         this.cashReceipts = cashReceipts;
-        this.plans = plans;
         this.planItems = planItems;
         this.laws = laws;
         this.lawVersions = lawVersions;
@@ -148,25 +144,6 @@ public class TaxRecordService {
         return viewWithinTotalLimit(record);
     }
 
-    /** 계획은 연도당 하나이며 입력자료나 세법이 없어도 저장한다. */
-    @Transactional
-    public TaxYearView savePlan(long userId, int year, PlanRequest request) {
-        TaxYearRecord record = lockOwned(userId, year);
-        Optional<TaxSpendingPlan> existing = plans.findById(record.getId());
-        if (existing.isEmpty()) {
-            if (request.rowVersion() != null) {
-                throw conflict();
-            }
-            plans.saveAndFlush(TaxSpendingPlan.create(record.getId(), request, records.nextRowVersion()));
-        } else {
-            TaxSpendingPlan plan = existing.get();
-            requireRowVersion(plan.getRowVersion(), request.rowVersion());
-            plan.edit(request, records.nextRowVersion());
-            plans.saveAndFlush(plan);
-        }
-        return view(record);
-    }
-
     @Transactional
     public TaxYearView refreshLawVersion(long userId, int year) {
         TaxYearRecord record = lockOwned(userId, year);
@@ -235,8 +212,6 @@ public class TaxRecordService {
         LawVersionRef lawVersion = record.getLawVersionId() == null ? null
                 : lawVersions.findById(record.getLawVersionId()).map(TaxRecordService::toRef).orElse(null);
         Long currentLawVersionId = laws.currentApplied(record.getTaxYear()).map(TaxLawVersion::getId).orElse(null);
-        PlanView plan = plans.findById(record.getId()).map(p -> new PlanView(p.getRowVersion(), p.general(),
-                p.market(), p.transit(), p.culture())).orElse(null);
         List<TaxCardStatement> cardRows = cards.findByRecordIdOrderByIdAsc(record.getId());
         TaxCashReceipt cash = cashReceipts.findById(record.getId()).orElse(null);
         List<CardView> cardViews = cardRows.stream().map(c -> new CardView(c.getId(), c.getRowVersion(),
@@ -250,7 +225,7 @@ public class TaxRecordService {
         return new TaxYearView(record.getTaxYear(), record.getRowVersion(), record.getTotalSalary(),
                 record.getWorkStartMonth(), record.getWorkEndMonth(), record.getChildCount(), lawVersion,
                 !Objects.equals(record.getLawVersionId(), currentLawVersionId),
-                cardViews, cashView, plan,
+                cardViews, cashView,
                 planItems.findByRecordIdOrderByPlannedMonthAscIdAsc(record.getId()).stream()
                         .map(TaxPlanItem::toView).toList(), SpendingTotals.of(cardRows, cash), blankCount,
                 !cardRows.isEmpty() || cash != null, asOfDates > 1);

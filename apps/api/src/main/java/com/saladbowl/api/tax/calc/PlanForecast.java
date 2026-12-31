@@ -1,11 +1,11 @@
 package com.saladbowl.api.tax.calc;
 
+import com.saladbowl.api.tax.calc.PlanAllocator.PlanRow;
+import com.saladbowl.api.tax.calc.PlanAllocator.Split;
 import com.saladbowl.api.tax.record.SpendingTotals;
 import com.saladbowl.api.tax.record.TaxPlanItemDtos.DeductionCategory;
 import com.saladbowl.api.tax.record.TaxPlanItemDtos.PaymentMethod;
 import com.saladbowl.api.tax.record.TaxPlanItemDtos.PlanItemView;
-import com.saladbowl.api.tax.record.TaxRecordDtos.PlanRow;
-import com.saladbowl.api.tax.record.TaxRecordDtos.PlanView;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -53,21 +53,22 @@ public record PlanForecast(DeductionResult deduction, long difference, long comp
         if (counted.isEmpty()) {
             return null;
         }
-        PlanView plan = toPlan(counted);
-        DeductionResult allDebit = yearEnd(totalSalary, childCount, totals, plan, 0, 1, law);
-        DeductionResult allCredit = yearEnd(totalSalary, childCount, totals, plan, 1, 0, law);
-        DeductionResult fixedOnly = yearEnd(totalSalary, childCount, totals, plan, 0, 0, law);
+        ByCategory<PlanRow> plan = toPlan(counted);
+        DeductionResult allDebit = yearEnd(totalSalary, childCount, totals, plan, plan.map(row -> new Split(0, row.flexible(), 0)), law);
+        DeductionResult allCredit = yearEnd(totalSalary, childCount, totals, plan, plan.map(row -> new Split(row.flexible(), 0, 0)), law);
+        DeductionResult byRatio = yearEnd(totalSalary, childCount, totals, plan,
+                PlanAllocator.currentPlan(totals, plan), law);
         boolean creditWins = allCredit.amount() > allDebit.amount();
         Advice undecided = allCredit.amount() == allDebit.amount() ? Advice.SAME_NOW
                 : creditWins ? Advice.CREDIT : Advice.DEBIT_CASH;
 
         long undecidedGeneral = plan.general().flexible();
-        long room = Math.max(0, fixedOnly.threshold() - fixedOnly.credit());
+        long room = Math.max(0, allDebit.threshold() - allDebit.credit());
         List<ItemAdvice> advice = counted.stream().filter(i -> i.completedOn() == null)
                 .map(i -> new ItemAdvice(i.id(), !dependsOnMethod(i.deductionCategory(), totalSalary, law) ? Advice.METHOD_NEUTRAL
                         : i.paymentMethod() != PaymentMethod.UNDECIDED ? Advice.DECIDED : undecided)).toList();
-        return new PlanForecast(creditWins ? allCredit : allDebit,
-                Recommender.recommend(totalSalary, childCount, totals, plan, law).difference(),
+        DeductionResult best = creditWins ? allCredit : allDebit;
+        return new PlanForecast(best, best.amount() - byRatio.amount(),
                 counted.stream().filter(i -> i.completedOn() != null).mapToLong(PlanItemView::amount).sum(),
                 undecidedGeneral, undecided == Advice.DEBIT_CASH ? Math.min(undecidedGeneral, room) : undecidedGeneral,
                 advice);
@@ -95,8 +96,8 @@ public record PlanForecast(DeductionResult deduction, long difference, long comp
         };
     }
 
-    private static PlanView toPlan(List<PlanItemView> items) {
-        return new PlanView(0, row(items, DeductionCategory.GENERAL), row(items, DeductionCategory.MARKET),
+    private static ByCategory<PlanRow> toPlan(List<PlanItemView> items) {
+        return new ByCategory<>(row(items, DeductionCategory.GENERAL), row(items, DeductionCategory.MARKET),
                 row(items, DeductionCategory.TRANSIT), row(items, DeductionCategory.CULTURE));
     }
 
@@ -110,22 +111,19 @@ public record PlanForecast(DeductionResult deduction, long difference, long comp
                 .mapToLong(PlanItemView::amount).sum();
     }
 
-    /** 미정인 금액을 신용카드·체크카드에 각각 credit배·debit배(0 또는 1) 더한 연말 결과. */
-    private static DeductionResult yearEnd(long totalSalary, int childCount, SpendingTotals t, PlanView plan,
-                                           int credit, int debit, TaxLawValues law) {
-        PlanRow g = plan.general();
-        PlanRow m = plan.market();
-        PlanRow tr = plan.transit();
-        PlanRow c = plan.culture();
+    /** 미정인 금액을 split대로 냈을 때의 연말 결과. */
+    private static DeductionResult yearEnd(long totalSalary, int childCount, SpendingTotals t,
+                                           ByCategory<PlanRow> plan, ByCategory<Split> split, TaxLawValues law) {
         return DeductionCalculator.calculate(totalSalary, childCount, new SpendingTotals(
-                t.creditGeneral() + g.creditFixed() + credit * g.flexible(),
-                t.creditMarket() + m.creditFixed() + credit * m.flexible(),
-                t.creditTransit() + tr.creditFixed() + credit * tr.flexible(),
-                t.creditCulture() + c.creditFixed() + credit * c.flexible(),
-                t.debitGeneral() + g.debitFixed() + debit * g.flexible(),
-                t.debitMarket() + m.debitFixed() + debit * m.flexible(),
-                t.debitTransit() + tr.debitFixed() + debit * tr.flexible(),
-                t.debitCulture() + c.debitFixed() + debit * c.flexible(),
-                t.cashGeneral(), t.cashMarket(), t.cashTransit(), t.cashCulture()), law);
+                t.creditGeneral() + plan.general().creditFixed() + split.general().credit(),
+                t.creditMarket() + plan.market().creditFixed() + split.market().credit(),
+                t.creditTransit() + plan.transit().creditFixed() + split.transit().credit(),
+                t.creditCulture() + plan.culture().creditFixed() + split.culture().credit(),
+                t.debitGeneral() + plan.general().debitFixed() + split.general().debit(),
+                t.debitMarket() + plan.market().debitFixed() + split.market().debit(),
+                t.debitTransit() + plan.transit().debitFixed() + split.transit().debit(),
+                t.debitCulture() + plan.culture().debitFixed() + split.culture().debit(),
+                t.cashGeneral() + split.general().cash(), t.cashMarket() + split.market().cash(),
+                t.cashTransit() + split.transit().cash(), t.cashCulture() + split.culture().cash()), law);
     }
 }

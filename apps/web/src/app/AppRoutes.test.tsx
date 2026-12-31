@@ -85,31 +85,13 @@ describe('AppRoutes', () => {
     renderApp('/')
     const nav = await screen.findByRole('navigation', { name: '주 메뉴' })
     expect(within(nav).getAllByRole('link').map((l) => l.textContent))
-      .toEqual(['홈', '소득공제', '입력자료', '분석·지출계획', '대시보드', '대분류', '소분류', '거래 목록', '그룹 관리'])
+      .toEqual(['홈', '소득공제', '분석', '입력자료', '지출계획', '대시보드', '대분류', '소분류', '거래 목록', '그룹 관리'])
     expect(within(nav).getByRole('link', { name: '대분류' })).toHaveAttribute('href', '/dashboard/major')
     expect(within(nav).getByRole('link', { name: '소분류' })).toHaveAttribute('href', '/dashboard/minor')
     expect(within(nav).getByRole('link', { name: '대시보드' })).not.toHaveAttribute('aria-current')
   })
 
-  it('opens 소득공제 at its inputs screen with the sub-link marked and no law admin link', async () => {
-    signedIn([])
-    server.use(
-      http.get('*/api/tax/years/:year', () => HttpResponse.json({ code: 'NOT_FOUND', message: 'x' }, { status: 404 })),
-      http.get('*/api/tax/law-versions/current', () => HttpResponse.json({ code: 'NOT_FOUND', message: 'x' }, { status: 404 })),
-    )
-    renderApp('/')
-    const user = userEvent.setup()
-
-    const nav = await screen.findByRole('navigation', { name: '주 메뉴' })
-    await user.click(within(nav).getByRole('link', { name: '소득공제' }))
-
-    expect(await screen.findByRole('heading', { level: 1, name: '소득공제' })).toBeInTheDocument()
-    expect(within(nav).getByRole('link', { name: '입력자료' })).toHaveAttribute('aria-current', 'page')
-    expect(within(nav).getByRole('link', { name: '소득공제' })).toHaveAttribute('aria-current', 'true')
-    expect(screen.queryByRole('link', { name: /세법 관리/ })).not.toBeInTheDocument()
-  })
-
-  it('opens 소득공제 at the analysis status step when the selected year has inputs', async () => {
+  it('opens 소득공제 at the analysis with the sub-link marked and no law admin link', async () => {
     mockViewport(false)
     signedIn([])
     serveAnalysis(analysisView({ taxYear: seoulYear(new Date()) }))
@@ -118,32 +100,24 @@ describe('AppRoutes', () => {
 
     const nav = await screen.findByRole('navigation', { name: '주 메뉴' })
     expect(within(nav).getAllByRole('link').map((l) => l.textContent))
-      .toEqual(['홈', '소득공제', '입력자료', '분석·지출계획', '대시보드', '대분류', '소분류', '거래 목록', '그룹 관리'])
+      .toEqual(['홈', '소득공제', '분석', '입력자료', '지출계획', '대시보드', '대분류', '소분류', '거래 목록', '그룹 관리'])
     await user.click(within(nav).getByRole('link', { name: '소득공제' }))
 
     expect(await screen.findByRole('tab', { name: '현황' })).toHaveAttribute('aria-selected', 'true')
-    expect(within(nav).getByRole('link', { name: '분석·지출계획' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByRole('link', { name: '분석' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByRole('link', { name: '소득공제' })).toHaveAttribute('aria-current', 'true')
+    expect(screen.queryByRole('link', { name: /세법 관리/ })).not.toBeInTheDocument()
   })
 
-  it('decides the 소득공제 entry by the remembered year', async () => {
-    mockViewport(false)
-    const year = seoulYear(new Date())
+  it('opens 소득공제 at the analysis even when the year has no record', async () => {
     signedIn([])
-    server.use(
-      http.get('*/api/tax/years/:year', ({ params }) => HttpResponse.json(yearView({ taxYear: Number(params.year), hasInputs: Number(params.year) === year - 1 }))),
-      http.get('*/api/tax/years/:year/analysis', () => HttpResponse.json(analysisView({ taxYear: year - 1 }))),
-    )
+    serveAnalysis(null)
     renderApp('/tax')
-    const user = userEvent.setup()
 
-    expect(await screen.findByRole('region', { name: '기본정보' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '이전 연도' }))
-    await user.click(within(screen.getByRole('navigation', { name: '주 메뉴' })).getByRole('link', { name: '소득공제' }))
-
-    expect(await screen.findByRole('tab', { name: '현황' })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByRole('heading', { name: /소득공제를 시작해요/ })).toBeInTheDocument()
   })
 
-  it('shows 연도별 세법 관리 third under 소득공제 to a service admin only and opens it', async () => {
+  it('shows 연도별 세법 관리 last under 소득공제 to a service admin only and opens it', async () => {
     mockViewport(false)
     signedIn([], admin)
     serveTax(null)
@@ -153,7 +127,7 @@ describe('AppRoutes', () => {
 
     const nav = await screen.findByRole('navigation', { name: '주 메뉴' })
     expect(within(nav).getAllByRole('link').map((l) => l.textContent))
-      .toEqual(['홈', '소득공제', '입력자료', '분석·지출계획', '연도별 세법 관리', '대시보드', '대분류', '소분류', '거래 목록', '그룹 관리'])
+      .toEqual(['홈', '소득공제', '분석', '입력자료', '지출계획', '연도별 세법 관리', '대시보드', '대분류', '소분류', '거래 목록', '그룹 관리'])
     await user.click(within(nav).getByRole('link', { name: '연도별 세법 관리' }))
 
     expect(await screen.findByRole('heading', { level: 1, name: '연도별 세법 관리' })).toBeInTheDocument()
@@ -424,15 +398,16 @@ describe('AppRoutes', () => {
         await delay(300)
         return HttpResponse.json({ code: 'NOT_FOUND', message: 'x' }, { status: 404 })
       }),
+      http.get('*/api/tax/years/:year/analysis', () => HttpResponse.json({ code: 'NOT_FOUND', message: 'x' }, { status: 404 })),
     )
     await user.type(screen.getByLabelText('이메일'), 'b@test.com')
     await user.type(screen.getByLabelText('비밀번호'), 'password1')
     await user.click(screen.getByRole('button', { name: '로그인' }))
     await user.click(await screen.findByRole('link', { name: '소득공제' }))
 
-    expect(await screen.findByText('소득공제 불러오는 중')).toBeInTheDocument()
+    expect(await screen.findByText('분석 불러오는 중')).toBeInTheDocument()
     expect(screen.queryByText('₩ 52,340,000')).not.toBeInTheDocument()
-    expect(await screen.findByRole('heading', { name: `${year}년 귀속 기록이 없어요` })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: `${year}년 소득공제를 시작해요` })).toBeInTheDocument()
   })
 
   it('keeps the same tax data without a new request when the header group changes', async () => {
@@ -590,7 +565,7 @@ describe('AppRoutes on a narrow screen', () => {
     expect(within(screen.getByRole('main')).queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
   })
 
-  it('gives a service admin in-page tabs 입력자료 · 분석·지출계획 · 세법 관리', async () => {
+  it('gives a service admin in-page tabs 분석 · 입력자료 · 지출계획 · 세법 관리', async () => {
     signedIn([], admin)
     serveTax(null)
     serveLaw([lawVersion()])
@@ -598,7 +573,7 @@ describe('AppRoutes on a narrow screen', () => {
     const user = userEvent.setup()
 
     const tabs = await screen.findByRole('navigation', { name: '소득공제 메뉴' })
-    expect(within(tabs).getAllByRole('link').map((l) => l.textContent)).toEqual(['입력자료', '분석·지출계획', '세법 관리'])
+    expect(within(tabs).getAllByRole('link').map((l) => l.textContent)).toEqual(['분석', '입력자료', '지출계획', '세법 관리'])
     expect(within(tabs).getByRole('link', { name: '입력자료' })).toHaveAttribute('aria-current', 'page')
     await user.click(within(tabs).getByRole('link', { name: '세법 관리' }))
 
@@ -608,18 +583,18 @@ describe('AppRoutes on a narrow screen', () => {
     expect(within(screen.getByRole('banner')).getByRole('heading', { level: 1 })).toHaveTextContent('소득공제')
   })
 
-  it('gives a member in-page tabs 입력자료 · 분석·지출계획 and opens the analysis', async () => {
+  it('gives a member in-page tabs 분석 · 입력자료 · 지출계획 and opens the analysis', async () => {
     signedIn([])
     serveAnalysis(analysisView({ taxYear: seoulYear(new Date()) }))
     renderApp('/tax/inputs')
     const user = userEvent.setup()
 
     const tabs = await screen.findByRole('navigation', { name: '소득공제 메뉴' })
-    expect(within(tabs).getAllByRole('link').map((l) => l.textContent)).toEqual(['입력자료', '분석·지출계획'])
-    await user.click(within(tabs).getByRole('link', { name: '분석·지출계획' }))
+    expect(within(tabs).getAllByRole('link').map((l) => l.textContent)).toEqual(['분석', '입력자료', '지출계획'])
+    await user.click(within(tabs).getByRole('link', { name: '분석' }))
 
-    expect(await screen.findByRole('tablist', { name: '분석 단계' })).toBeInTheDocument()
-    expect(within(screen.getByRole('navigation', { name: '소득공제 메뉴' })).getByRole('link', { name: '분석·지출계획' }))
+    expect(await screen.findByRole('tablist', { name: '분석 보기' })).toBeInTheDocument()
+    expect(within(screen.getByRole('navigation', { name: '소득공제 메뉴' })).getByRole('link', { name: '분석' }))
       .toHaveAttribute('aria-current', 'page')
   })
 

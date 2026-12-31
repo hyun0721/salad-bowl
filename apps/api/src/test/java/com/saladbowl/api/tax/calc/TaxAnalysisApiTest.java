@@ -22,10 +22,8 @@ import static com.saladbowl.api.support.TestTaxRecords.addCard;
 import static com.saladbowl.api.support.TestTaxRecords.cardBody;
 import static com.saladbowl.api.support.TestTaxRecords.cashBody;
 import static com.saladbowl.api.support.TestTaxRecords.createYear;
-import static com.saladbowl.api.support.TestTaxRecords.planBody;
 import static com.saladbowl.api.support.TestTaxRecords.putCard;
 import static com.saladbowl.api.support.TestTaxRecords.putCash;
-import static com.saladbowl.api.support.TestTaxRecords.putPlan;
 import static com.saladbowl.api.support.TestTaxRecords.putYear;
 import static com.saladbowl.api.support.TestTaxRecords.readVersion;
 import static com.saladbowl.api.support.TestTaxRecords.yearBody;
@@ -79,18 +77,22 @@ class TaxAnalysisApiTest extends IntegrationTest {
                 .andExpect(status().isOk());
     }
 
-    private static String wireframePlan() {
-        return planBody(null, 500_000L, 300_000L, 1_200_000L, 0L, 100_000L, 100_000L,
-                100_000L, 0L, 0L, 0L, 0L, 100_000L);
+    private void addWireframePlan() throws Exception {
+        addPlanItem(2026, "GENERAL", "CREDIT", 500_000, 12);
+        addPlanItem(2026, "GENERAL", "DEBIT_CASH", 300_000, 12);
+        addPlanItem(2026, "GENERAL", "UNDECIDED", 1_200_000, 12);
+        addPlanItem(2026, "MARKET", "DEBIT_CASH", 100_000, 12);
+        addPlanItem(2026, "MARKET", "UNDECIDED", 100_000, 12);
+        addPlanItem(2026, "TRANSIT", "CREDIT", 100_000, 12);
+        addPlanItem(2026, "CULTURE", "UNDECIDED", 100_000, 12);
     }
 
-    /** 다섯 테이블 모든 행의 xmin(마지막으로 쓴 트랜잭션). 읽기만 했다면 그대로다. */
+    /** 네 테이블 모든 행의 xmin(마지막으로 쓴 트랜잭션). 읽기만 했다면 그대로다. */
     private List<String> rowStamps() {
         return jdbc.queryForList("""
                 SELECT 'year' || id || ':' || xmin FROM tax_year_records
                 UNION ALL SELECT 'card' || id || ':' || xmin FROM tax_card_statements
                 UNION ALL SELECT 'cash' || record_id || ':' || xmin FROM tax_cash_receipts
-                UNION ALL SELECT 'plan' || record_id || ':' || xmin FROM tax_spending_plans
                 UNION ALL SELECT 'item' || id || ':' || xmin FROM tax_plan_items
                 ORDER BY 1""", String.class);
     }
@@ -154,24 +156,22 @@ class TaxAnalysisApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.asOfDateMax").value(nullValue()))
                 .andExpect(jsonPath("$.law").value(nullValue()))
                 .andExpect(jsonPath("$.lawRates").value(nullValue()))
-                .andExpect(jsonPath("$.planSaved").value(false))
                 .andExpect(jsonPath("$.deduction").value(nullValue()))
                 .andExpect(jsonPath("$.guide").value(nullValue()))
-                .andExpect(jsonPath("$.recommendation").value(nullValue()));
+                .andExpect(jsonPath("$.forecast").value(nullValue()));
 
         // 카드 자료의 한 칸이 비었고 현금영수증 자료가 없다: 빈 칸 1 + 4
         long cardId = addCard(mvc, owner, 2026, cardBody("가나카드", "2026-06-30", null,
                 12_000_000L, 1_000_000L, 500_000L, 500_000L, 2_000_000L, 0L, 0L, null));
-        putPlan(mvc, owner, 2026, wireframePlan()).andExpect(status().isOk());
+        addWireframePlan();
         analysis(owner, 2026).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("INCOMPLETE"))
                 .andExpect(jsonPath("$.lawRates").value(nullValue()))
                 .andExpect(jsonPath("$.blankCount").value(5))
                 .andExpect(jsonPath("$.totals.creditGeneral").value(12_000_000))
-                .andExpect(jsonPath("$.planSaved").value(true))
                 .andExpect(jsonPath("$.deduction").value(nullValue()))
                 .andExpect(jsonPath("$.guide").value(nullValue()))
-                .andExpect(jsonPath("$.recommendation").value(nullValue()));
+                .andExpect(jsonPath("$.forecast").value(nullValue()));
 
         // 빈 칸을 모두 채웠지만 세법이 없다(TAX-65, TAX-75)
         putCard(mvc, owner, 2026, cardId, cardBody("가나카드", "2026-06-30",
@@ -183,10 +183,9 @@ class TaxAnalysisApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.blankCount").value(0))
                 .andExpect(jsonPath("$.law").value(nullValue()))
                 .andExpect(jsonPath("$.lawRates").value(nullValue()))
-                .andExpect(jsonPath("$.planSaved").value(true))
                 .andExpect(jsonPath("$.deduction").value(nullValue()))
                 .andExpect(jsonPath("$.guide").value(nullValue()))
-                .andExpect(jsonPath("$.recommendation").value(nullValue()));
+                .andExpect(jsonPath("$.forecast").value(nullValue()));
 
         // 첫 버전이 적용되면 기다리던 연도 기록이 그 버전을 기억하고 계산된다.
         long lawId = TestTaxLaws.createApplied(mvc, admin, 2026);
@@ -194,7 +193,7 @@ class TaxAnalysisApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.status").value("READY"))
                 .andExpect(jsonPath("$.law.id").value(lawId))
                 .andExpect(jsonPath("$.deduction.amount").value(1_950_000))
-                .andExpect(jsonPath("$.recommendation.difference").isNumber());
+                .andExpect(jsonPath("$.forecast.difference").isNumber());
     }
 
     @Test
@@ -223,8 +222,7 @@ class TaxAnalysisApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.lawRates.rateMarketPct").value(40))
                 .andExpect(jsonPath("$.lawRates.rateTransitPct").value(40))
                 .andExpect(jsonPath("$.newerLawVersion").value(false))
-                .andExpect(jsonPath("$.planSaved").value(false))
-                .andExpect(jsonPath("$.recommendation").value(nullValue()))
+                .andExpect(jsonPath("$.forecast").value(nullValue()))
                 // 지출계획이 없어도 현재 기준 추천은 나온다.
                 .andExpect(jsonPath("$.guide.code").value("DEBIT_CASH"))
                 .andExpect(jsonPath("$.guide.creditRoom").value(nullValue()))
@@ -273,38 +271,19 @@ class TaxAnalysisApiTest extends IntegrationTest {
         // 현금영수증 자료가 없어 미완료다. 계획은 저장되지만 추천은 나오지 않는다(AC-43).
         addCard(mvc, owner, 2026, cardBody("가나카드", "2026-06-30", null,
                 14_000_000L, 300_000L, 200_000L, 100_000L, 2_000_000L, 200_000L, 300_000L, 100_000L));
-        putPlan(mvc, owner, 2026, wireframePlan()).andExpect(status().isOk());
+        addWireframePlan();
         analysis(owner, 2026).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("INCOMPLETE"))
                 .andExpect(jsonPath("$.blankCount").value(4))
-                .andExpect(jsonPath("$.planSaved").value(true))
-                .andExpect(jsonPath("$.recommendation").value(nullValue()));
+                .andExpect(jsonPath("$.forecast").value(nullValue()));
 
         putCash(mvc, owner, 2026, cashBody("2026-06-30", null, 500_000L, 100_000L, 0L, 0L))
                 .andExpect(status().isOk());
         analysis(owner, 2026).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("READY"))
                 .andExpect(jsonPath("$.deduction.amount").value(1_475_000))
-                .andExpect(jsonPath("$.recommendation.methodShare.creditPct").value(82.0))
-                .andExpect(jsonPath("$.recommendation.methodShare.debitPct").value(14.6))
-                .andExpect(jsonPath("$.recommendation.methodShare.cashPct").value(3.4))
-                .andExpect(jsonPath("$.recommendation.current.allocation.general.credit").value(1_018_183))
-                .andExpect(jsonPath("$.recommendation.current.allocation.general.debit").value(145_454))
-                .andExpect(jsonPath("$.recommendation.current.allocation.general.cash").value(36_363))
-                .andExpect(jsonPath("$.recommendation.current.allocation.market.credit").value(50_001))
-                .andExpect(jsonPath("$.recommendation.current.allocation.transit.credit").value(0))
-                .andExpect(jsonPath("$.recommendation.current.allocation.culture.debit").value(50_000))
-                .andExpect(jsonPath("$.recommendation.current.yearEndDeduction").value(1_997_272))
-                .andExpect(jsonPath("$.recommendation.recommended.allocation.general.credit").value(0))
-                .andExpect(jsonPath("$.recommendation.recommended.allocation.general.debitCash").value(1_200_000))
-                .andExpect(jsonPath("$.recommendation.recommended.allocation.market.credit").value(50_001))
-                .andExpect(jsonPath("$.recommendation.recommended.allocation.market.debitCash").value(49_999))
-                .andExpect(jsonPath("$.recommendation.recommended.yearEndDeduction").value(2_150_000))
-                .andExpect(jsonPath("$.recommendation.difference").value(152_728))
-                .andExpect(jsonPath("$.recommendation.reasons.length()").value(1))
-                .andExpect(jsonPath("$.recommendation.reasons[0].code").value("CREDIT_OVER_THRESHOLD"))
-                .andExpect(jsonPath("$.recommendation.reasons[0].category").value("GENERAL"))
-                .andExpect(jsonPath("$.recommendation.reasons[0].amount").value(1_018_183));
+                .andExpect(jsonPath("$.forecast.deduction.amount").value(2_150_000))
+                .andExpect(jsonPath("$.forecast.difference").value(152_728));
     }
 
     @Test
@@ -364,14 +343,14 @@ class TaxAnalysisApiTest extends IntegrationTest {
         TestTaxLaws.createApplied(mvc, admin, 2026);
         putYear(mvc, owner, 2026, yearBody(50_000_000L, 1, 12, 0, null)).andExpect(status().isCreated());
         addWireframeStatements(owner);
-        putPlan(mvc, owner, 2026, wireframePlan()).andExpect(status().isOk());
+        addWireframePlan();
         String yearBefore = mvc.perform(get(URL + "/2026").header("Authorization", owner.bearer()))
                 .andReturn().getResponse().getContentAsString();
         List<String> stampsBefore = rowStamps();
-        assertThat(stampsBefore).hasSize(4);
+        assertThat(stampsBefore).hasSize(10);
 
         String first = analysis(owner, 2026).andExpect(status().isOk())
-                .andExpect(jsonPath("$.recommendation.difference").value(152_728))
+                .andExpect(jsonPath("$.forecast.difference").value(152_728))
                 .andReturn().getResponse().getContentAsString();
         String again = analysis(owner, 2026).andReturn().getResponse().getContentAsString();
 
@@ -401,7 +380,10 @@ class TaxAnalysisApiTest extends IntegrationTest {
 
         TestTaxLaws.createApplied(mvc, admin, 2026);
         analysis(owner, 2026).andExpect(jsonPath("$.status").value("NO_INPUT"))
-                .andExpect(jsonPath("$.deduction").value(nullValue()))
+                // 자료가 없으면 현재는 0원이다.
+                .andExpect(jsonPath("$.deduction.amount").value(0))
+                .andExpect(jsonPath("$.deduction.threshold").value(12_500_000))
+                .andExpect(jsonPath("$.guide").value(nullValue()))
                 .andExpect(jsonPath("$.forecast.deduction.total").value(2_100_000))
                 .andExpect(jsonPath("$.forecast.deduction.amount").value(0))
                 .andExpect(jsonPath("$.forecast.creditRoom").value(2_000_000))
@@ -422,9 +404,6 @@ class TaxAnalysisApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.forecast.deduction.amount").value(2_075_000))
                 .andExpect(jsonPath("$.forecast.advice.length()").value(1))
                 .andExpect(jsonPath("$.forecast.advice[0].code").value("DEBIT_CASH"))
-                .andExpect(jsonPath("$.overduePlanItemIds.length()").value(1))
-                // 옛 화면이 쓰는 값은 그대로다.
-                .andExpect(jsonPath("$.planSaved").value(false))
-                .andExpect(jsonPath("$.recommendation").value(nullValue()));
+                .andExpect(jsonPath("$.overduePlanItemIds.length()").value(1));
     }
 }

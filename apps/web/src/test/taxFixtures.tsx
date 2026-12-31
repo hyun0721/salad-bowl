@@ -2,7 +2,8 @@ import { http, HttpResponse } from 'msw'
 import { AmountMaskProvider } from '../common/AmountMask'
 import TaxAnalysisPage from '../tax/analysis/TaxAnalysisPage'
 import TaxInputsPage from '../tax/inputs/TaxInputsPage'
-import type { CardView, CurrentLaw, PlanView, TaxAnalysisView, TaxYearView } from '../tax/taxApi'
+import TaxPlanPage from '../tax/plan/TaxPlanPage'
+import type { CardView, CurrentLaw, PlanItem, TaxAnalysisView, TaxYearView } from '../tax/taxApi'
 import { TaxYearProvider } from '../tax/TaxYearProvider'
 import { renderPage } from './renderPage'
 import { server } from './server'
@@ -20,7 +21,7 @@ export function yearView(overrides: Partial<TaxYearView> = {}): TaxYearView {
   return {
     taxYear: 2026, rowVersion: 777, totalSalary: 50_000_000, workStartMonth: 1, workEndMonth: 12, childCount: 0,
     lawVersion: { id: 1, versionNo: 1, appliedAt: '2026-01-02T00:00:00Z', childTiersApply: true }, newerLawVersion: false,
-    cards: [], cashReceipt: null, plan: null, totals: zeroTotals, blankCount: 4, hasInputs: false, asOfDateMismatch: false,
+    cards: [], cashReceipt: null, planItems: [], totals: zeroTotals, blankCount: 4, hasInputs: false, asOfDateMismatch: false,
     ...overrides,
   }
 }
@@ -68,51 +69,48 @@ export const sampleTotals = {
   cashGeneral: 500_000, cashMarket: 100_000, cashTransit: 0, cashCulture: 0,
 }
 
-export const samplePlan: PlanView = {
-  rowVersion: 55,
-  general: { creditFixed: 500_000, debitFixed: 300_000, flexible: 1_200_000 },
-  market: { creditFixed: 0, debitFixed: 100_000, flexible: 100_000 },
-  transit: { creditFixed: 100_000, debitFixed: 0, flexible: 0 },
-  culture: { creditFixed: 0, debitFixed: 0, flexible: 100_000 },
+export function planItem(overrides: Partial<PlanItem> = {}): PlanItem {
+  return {
+    id: 1, rowVersion: 0, categoryMajor: '생활', categoryMinor: '가구/가전', description: '세탁기 교체',
+    deductionCategory: 'GENERAL', paymentMethod: 'UNDECIDED', amount: 1_200_000, plannedMonth: 11, completedOn: null, ...overrides,
+  }
 }
 
-/** 자료가 완료되고 지출계획이 저장된 연도 기록(분석 화면의 ②가 읽는다). */
+export const samplePlanItems: PlanItem[] = [
+  planItem({ id: 2, categoryMajor: '여행/숙박', categoryMinor: '숙박', description: '여름휴가', paymentMethod: 'CREDIT', amount: 600_000, plannedMonth: 8 }),
+  planItem({ id: 3, categoryMajor: '식비', categoryMinor: null, description: null, deductionCategory: 'MARKET', amount: 200_000, plannedMonth: 9 }),
+  planItem(),
+]
+
+/** 자료가 완료되고 지출계획이 있는 연도 기록. */
 export function readyYearView(overrides: Partial<TaxYearView> = {}): TaxYearView {
-  return yearView({ totals: sampleTotals, plan: samplePlan, blankCount: 0, hasInputs: true, ...overrides })
+  return yearView({ totals: sampleTotals, planItems: samplePlanItems, blankCount: 0, hasInputs: true, ...overrides })
 }
 
-/** READY 분석. 현황 1,475,000원, 현재 계획 1,997,272원, 추천 2,150,000원, 차이 152,728원. */
+/** READY 분석. 현재 1,475,000원, 계획 반영 예상 2,150,000원, 지금 비율대로 쓸 때와의 차이 152,728원. */
 export function analysisView(overrides: Partial<TaxAnalysisView> = {}): TaxAnalysisView {
   return {
     taxYear: 2026, status: 'READY', blankCount: 0, totals: sampleTotals, totalSalary: 50_000_000,
     estimated: false, asOfDateMin: '2026-06-30', asOfDateMax: '2026-06-30', partialYear: false,
     law: { id: 1, versionNo: 1, appliedAt: '2026-01-15T01:00:00Z', childTiersApply: true },
     lawRates: { minSpendRatePct: 25, bracketBoundary: 70_000_000, rateCreditPct: 15, rateDebitCashPct: 30, rateCulturePct: 30, rateMarketPct: 40, rateTransitPct: 40 },
-    newerLawVersion: false, planSaved: true, guide: { code: 'DEBIT_CASH', creditRoom: null },
+    newerLawVersion: false, guide: { code: 'DEBIT_CASH', creditRoom: null },
     deduction: {
       highBracket: false, cultureByMethod: false, transitByMethod: false, credit: 14_000_000, debitCash: 2_500_000, culture: 200_000, market: 600_000, transit: 500_000,
       total: 17_800_000, threshold: 12_500_000, thresholdReached: true, remainingToThreshold: 0,
       beforeThresholdCut: 3_350_000, thresholdCut: 1_875_000, deductible: 1_475_000,
       basicLimit: 3_000_000, basicUsed: 1_475_000, extraCap: 3_000_000, extraEligible: 500_000, extraUsed: 0, amount: 1_475_000,
     },
-    recommendation: {
-      methodShare: { creditPct: 82.0, debitPct: 14.6, cashPct: 3.4 },
-      current: {
-        allocation: {
-          general: { credit: 1_018_183, debit: 145_454, cash: 36_363 }, market: { credit: 50_001, debit: 33_333, cash: 16_666 },
-          transit: { credit: 0, debit: 0, cash: 0 }, culture: { credit: 50_000, debit: 50_000, cash: 0 },
-        },
-        yearEndDeduction: 1_997_272,
+    overduePlanItemIds: [],
+    forecast: {
+      deduction: {
+        highBracket: false, cultureByMethod: false, transitByMethod: false, credit: 14_600_000, debitCash: 3_700_000, culture: 200_000, market: 800_000, transit: 500_000,
+        total: 19_800_000, threshold: 12_500_000, thresholdReached: true, remainingToThreshold: 0,
+        beforeThresholdCut: 4_025_000, thresholdCut: 1_875_000, deductible: 2_150_000,
+        basicLimit: 3_000_000, basicUsed: 2_150_000, extraCap: 3_000_000, extraEligible: 580_000, extraUsed: 0, amount: 2_150_000,
       },
-      recommended: {
-        allocation: {
-          general: { credit: 0, debitCash: 1_200_000 }, market: { credit: 50_001, debitCash: 49_999 },
-          transit: { credit: 0, debitCash: 0 }, culture: { credit: 50_000, debitCash: 50_000 },
-        },
-        yearEndDeduction: 2_150_000,
-      },
-      difference: 152_728,
-      reasons: [{ code: 'CREDIT_OVER_THRESHOLD', category: 'GENERAL', amount: 1_018_183 }],
+      difference: 152_728, completedAmount: 0, undecidedGeneral: 1_200_000, creditRoom: 0,
+      advice: [{ itemId: 2, code: 'DECIDED' }, { itemId: 3, code: 'METHOD_NEUTRAL' }, { itemId: 1, code: 'DEBIT_CASH' }],
     },
     ...overrides,
   }
@@ -138,5 +136,12 @@ export function renderTaxAnalysis(options: { groups?: unknown[] } = {}) {
   return renderPage(
     <AmountMaskProvider><TaxYearProvider today={taxToday}><TaxAnalysisPage /></TaxYearProvider></AmountMaskProvider>,
     { ...options, path: '/tax/analysis' },
+  )
+}
+
+export function renderTaxPlan() {
+  return renderPage(
+    <AmountMaskProvider><TaxYearProvider today={taxToday}><TaxPlanPage /></TaxYearProvider></AmountMaskProvider>,
+    { path: '/tax/plan' },
   )
 }

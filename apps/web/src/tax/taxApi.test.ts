@@ -48,6 +48,31 @@ describe('taxApi', () => {
     ])
   })
 
+  it('sends plan item writes to their paths with unchanged bodies', async () => {
+    const calls: unknown[] = []
+    const capture = async ({ request }: { request: Request }) => {
+      const url = new URL(request.url)
+      calls.push([request.method, url.pathname + url.search, request.method === 'DELETE' ? null : await request.json()])
+      return request.method === 'DELETE' ? new HttpResponse(null, { status: 204 }) : HttpResponse.json(yearView())
+    }
+    server.use(http.all('*/api/tax/years/2026/plan-items', capture), http.all('*/api/tax/years/2026/plan-items/*', capture))
+    const body = {
+      categoryMajor: '생활', categoryMinor: null, description: null, deductionCategory: 'GENERAL', paymentMethod: 'UNDECIDED', amount: 1, plannedMonth: 12,
+    } as const
+    await taxApi.addPlanItem(2026, body)
+    await taxApi.savePlanItem(2026, 5, { ...body, rowVersion: 2 })
+    await taxApi.completePlanItem(2026, 5, { paymentMethod: 'CREDIT', rowVersion: 3 })
+    await taxApi.reopenPlanItem(2026, 5, 4)
+    await taxApi.deletePlanItem(2026, 5, 6)
+    expect(calls).toEqual([
+      ['POST', '/api/tax/years/2026/plan-items', body],
+      ['PUT', '/api/tax/years/2026/plan-items/5', { ...body, rowVersion: 2 }],
+      ['POST', '/api/tax/years/2026/plan-items/5/complete', { paymentMethod: 'CREDIT', rowVersion: 3 }],
+      ['POST', '/api/tax/years/2026/plan-items/5/reopen', { rowVersion: 4 }],
+      ['DELETE', '/api/tax/years/2026/plan-items/5?rowVersion=6', null],
+    ])
+  })
+
   it('still throws other errors', async () => {
     server.use(http.get('*/api/tax/years/2026', () => HttpResponse.json({ code: 'X', message: 'x' }, { status: 500 })))
 

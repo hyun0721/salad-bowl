@@ -32,28 +32,19 @@ class TaxRecordRevisionApiTest extends IntegrationTest {
         return cashBody("2026-10-31", version, amount, 0L, 0L, 0L);
     }
 
-    private static String plan(Long version, long amount) {
-        return planBody(version, amount, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L);
-    }
-
     @Test
     void oldVersionsCannotModifyOrDeleteRecreatedYear() throws Exception {
         long oldCash = version(putCash(mvc, owner, 2026, cash(null, 101)).andExpect(status().isOk()), "$.cashReceipt.rowVersion");
-        long oldPlan = version(putPlan(mvc, owner, 2026, plan(null, 101)).andExpect(status().isOk()), "$.plan.rowVersion");
         mvc.perform(delete(URL + "/2026").param("rowVersion", Long.toString(yearVersion))
                 .header("Authorization", owner.bearer())).andExpect(status().isNoContent());
         long newYear = createYear(mvc, owner, 2026);
         long newCash = version(putCash(mvc, owner, 2026, cash(null, 999)).andExpect(status().isOk()), "$.cashReceipt.rowVersion");
-        long newPlan = version(putPlan(mvc, owner, 2026, plan(null, 999)).andExpect(status().isOk()), "$.plan.rowVersion");
         assertThat(newYear).isNotEqualTo(yearVersion);
         assertThat(newCash).isNotEqualTo(oldCash);
-        assertThat(newPlan).isNotEqualTo(oldPlan);
 
         putYear(mvc, owner, 2026, yearBody(41_000_000L, 1, 12, 0, yearVersion))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CONFLICT"));
         putCash(mvc, owner, 2026, cash(oldCash, 101))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CONFLICT"));
-        putPlan(mvc, owner, 2026, plan(oldPlan, 101))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CONFLICT"));
         mvc.perform(delete(URL + "/2026").param("rowVersion", Long.toString(yearVersion))
                 .header("Authorization", owner.bearer()))
@@ -62,9 +53,7 @@ class TaxRecordRevisionApiTest extends IntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.rowVersion").value(newYear))
                 .andExpect(jsonPath("$.totalSalary").value(40_000_000))
                 .andExpect(jsonPath("$.cashReceipt.amounts.general").value(999))
-                .andExpect(jsonPath("$.cashReceipt.rowVersion").value(newCash))
-                .andExpect(jsonPath("$.plan.general.creditFixed").value(999))
-                .andExpect(jsonPath("$.plan.rowVersion").value(newPlan));
+                .andExpect(jsonPath("$.cashReceipt.rowVersion").value(newCash));
     }
 
     @Test
@@ -89,11 +78,8 @@ class TaxRecordRevisionApiTest extends IntegrationTest {
                 .andExpect(status().isOk()), "$.rowVersion");
         long firstCash = version(putCash(mvc, owner, 2026, cash(null, 101)).andExpect(status().isOk()), "$.cashReceipt.rowVersion");
         long nextCash = version(putCash(mvc, owner, 2026, cash(firstCash, 101)).andExpect(status().isOk()), "$.cashReceipt.rowVersion");
-        long firstPlan = version(putPlan(mvc, owner, 2026, plan(null, 101)).andExpect(status().isOk()), "$.plan.rowVersion");
-        long nextPlan = version(putPlan(mvc, owner, 2026, plan(firstPlan, 101)).andExpect(status().isOk()), "$.plan.rowVersion");
         assertThat(nextYear).isNotEqualTo(yearVersion);
         assertThat(nextCash).isNotEqualTo(firstCash);
-        assertThat(nextPlan).isNotEqualTo(firstPlan);
     }
 
     @Test

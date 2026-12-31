@@ -2,8 +2,6 @@ import type { Category, Deduction } from '../taxApi'
 
 /** 소비구분 이름. 응답의 category 값과 같은 순서(일반 → 전통시장 → 대중교통 → 문화체육)다. */
 export const CATEGORY_LABEL: Record<Category, string> = { GENERAL: '일반', MARKET: '전통시장', TRANSIT: '대중교통', CULTURE: '문화체육' }
-/** 응답의 ByCategory 키와 소비구분. */
-export const CATEGORY_KEYS = [['general', 'GENERAL'], ['market', 'MARKET'], ['transit', 'TRANSIT'], ['culture', 'CULTURE']] as const
 
 type ByMethod = Pick<Deduction, 'cultureByMethod' | 'transitByMethod'>
 const join = (...names: (string | false)[]) => names.filter(Boolean).join('·')
@@ -19,13 +17,18 @@ export function generalCategories(d: ByMethod): string {
 }
 
 /**
- * 표시용 비율(part ÷ whole × 100), 소수 첫째 자리 반올림(HALF_UP). 서버 methodShare와 같은 규칙이다.
+ * 표시용 비율(part ÷ whole × 100), 소수 첫째 자리 반올림(HALF_UP).
  * 금액은 최대 약 10^14원이라 Number 곱셈이 안전 정수를 넘을 수 있어 BigInt로 셈한다. whole이 0이면 null.
  */
 export function percent(part: number, whole: number): string | null {
   if (whole <= 0) return null
   const tenths = (BigInt(part) * 2000n + BigInt(whole)) / (2n * BigInt(whole))
   return `${tenths / 10n}.${tenths % 10n}%`
+}
+
+/** 달성률(정수 %). 99.9%가 100%로 보이지 않게 내림한다. */
+export function achieved(part: number, whole: number): string {
+  return whole <= 0 ? '0%' : `${BigInt(part) * 100n / BigInt(whole)}%`
 }
 
 /** 자료 기준일. 서로 다르면 범위로 쓴다(TAX-27). */

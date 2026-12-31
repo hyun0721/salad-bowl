@@ -1,12 +1,15 @@
 package com.saladbowl.api.tax.calc;
 
 import com.saladbowl.api.tax.record.SpendingTotals;
-import com.saladbowl.api.tax.record.TaxRecordDtos.PlanView;
 
 import java.math.BigInteger;
 
 /** 현재 계획: 지출계획의 "바꿀 수 있는 금액"을 지금까지의 결제수단 비율대로 나눈 배분(PRD 7.2절, TAX-69). */
 public final class PlanAllocator {
+
+    /** 한 소비구분의 계획. 결제수단을 정한 금액과 미정이라 "바꿀 수 있는 금액"이다. */
+    public record PlanRow(long creditFixed, long debitFixed, long flexible) {
+    }
 
     /** 한 소비구분의 "바꿀 수 있는 금액"을 결제수단에 나눈 금액. 세 값의 합은 그 금액과 같다. */
     public record Split(long credit, long debit, long cash) {
@@ -15,7 +18,7 @@ public final class PlanAllocator {
     private PlanAllocator() {
     }
 
-    public static ByCategory<Split> currentPlan(SpendingTotals t, PlanView plan) {
+    public static ByCategory<Split> currentPlan(SpendingTotals t, ByCategory<PlanRow> plan) {
         long[] year = {
                 t.creditGeneral() + t.creditMarket() + t.creditTransit() + t.creditCulture(),
                 t.debitGeneral() + t.debitMarket() + t.debitTransit() + t.debitCulture(),
