@@ -150,7 +150,8 @@ Salad Bowl 앱 전체의 화면 정책이며, 새 화면과 수정하는 화면�
 ## 도움말
 
 - PWA에서는 마우스 호버나 HTML `title`에만 의존하지 않는다. `?`를 눌러 여는 팝오버를 쓴다.
-- 다시 누르기·바깥 터치·닫기 버튼·Esc로 닫을 수 있게 한다.
+- 보이는 닫기 버튼은 두지 않는다. 다시 누르기·바깥 터치·Esc로 닫을 수 있게 한다.
+- 배경은 `--brand-tint`, 글자는 `--ink`, 테두리는 `--brand`를 25% 섞은 `--brand-tint`로 두어 카드 바탕(`--surface-000`)과 구분한다.
 - 키보드로 열고 읽고 닫을 수 있어야 한다. 닫을 때 포커스가 사라지지 않도록 복귀를 확인한다.
 - 버튼과 도움말에는 `내 거래 그룹 공개 도움말`처럼 대상을 구별할 수 있는 접근성 이름을 붙인다.
 - 도움말을 열거나 닫아도 토글 값이 바뀌거나 저장 요청이 발생하지 않아야 한다.
@@ -338,13 +339,13 @@ Salad Bowl 앱 전체의 화면 정책이며, 새 화면과 수정하는 화면�
 
 - 색·간격·글자·모서리·컨트롤 높이는 기존 디자인 토큰을 우선한다. 이 문서에 토큰 값을 복제하지 않는다.
 - 스타일은 CSS Modules, 아이콘은 `common/Icon.tsx`의 Phosphor Icons core 2.1.1(MIT) 경로를 쓴다. 기존 이름과 장식용 접근성 처리를 유지하고 기본은 regular, `filled`는 제공된 fill 경로, 선택한 하단 탭은 fill이다. `funnel-filled` 이름도 유지한다.
-- 분류 아이콘은 `common/CategoryIcon.tsx`의 대분류 이름 매핑과 duotone을 쓴다. 승인된 짧은 이름(쇼핑·주거·문화·의료)도 지원하며, 그 밖의 별칭은 추가하지 않는다. 모르는 이름·null·직접 만든 분류는 tag다. 아이콘은 `aria-hidden`으로 두고 duotone의 불투명도는 원문을 유지한다.
+- 분류 아이콘은 `common/CategoryIcon.tsx`의 대분류 이름 매핑과 duotone을 쓴다. 승인된 짧은 이름(쇼핑·주거·문화·의료)과 새 대분류 이름(모임/약속·통신/구독·주거/공과금·의료/건강/보험·쇼핑/미용)도 지원하며, 그 밖의 별칭은 추가하지 않는다. 모르는 이름·null·직접 만든 분류는 tag다. 아이콘은 `aria-hidden`으로 두고 duotone의 불투명도는 원문을 유지한다.
 - `apps/web/src/common/`의 부품을 먼저 확인한다. 창·선택·입력·목록은 [공용 부품 선택표](#공용-부품-선택표)를 따른다.
 - 라벨 옆 별도 도움말처럼 공용 부품만으로 구성하기 어려운 경우, 기존 React Aria 부품과
   공용 스타일로 조합하고 라벨 연결·포커스·오류 처리를 유지한다.
 - 화면별 요구를 해결하려고 공용 부품의 기본 동작을 임의로 바꾸지 않는다.
   여러 화면에서 같은 구성이 필요해질 때 실제 사용처를 확인해 공용화한다.
-- 터치 영역·주 버튼 높이·선택 조각·그림자는 `--touch-target`, `--control-height-primary`, `--segment-height`, `--tab-height`, `--shadow-raised`를 쓴다.
+- 터치 영역·주 버튼 높이·선택 조각·그림자는 `--touch-target`, `--control-height-primary`, `--segment-height`, `--tab-height`, `--shadow-raised`(선택 조각)·`--shadow-popover`(도움말 창)를 쓴다.
 - `apps/web/src/styles/designTokens.test.ts`가 `tokens.css` 밖의 CSS에서 색 리터럴, 숫자 `font-size`, `44px`/`48px` 리터럴을 막는다.
   `44px`은 모든 곳에서, `48px`은 `height`·`min-height`·`max-height`에서만 막는다(열 너비는 허용). 예외가 필요하면 토큰을 먼저 추가한다.
 
