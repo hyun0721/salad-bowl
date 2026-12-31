@@ -97,6 +97,10 @@ public class TaxPlanItem {
         return paymentMethod;
     }
 
+    public int getPlannedMonth() {
+        return plannedMonth;
+    }
+
     public LocalDate getCompletedOn() {
         return completedOn;
     }

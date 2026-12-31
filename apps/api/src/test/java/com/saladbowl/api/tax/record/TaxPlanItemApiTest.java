@@ -29,6 +29,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import static com.saladbowl.api.support.TestTaxRecords.URL;
+import static com.saladbowl.api.support.TestTaxRecords.putCash;
+import static com.saladbowl.api.support.TestTaxRecords.cashBody;
+import static com.saladbowl.api.support.TestTaxRecords.cardBody;
+import static com.saladbowl.api.support.TestTaxRecords.postCard;
 import static com.saladbowl.api.support.TestTaxRecords.createYear;
 import static com.saladbowl.api.support.TestTaxRecords.planBody;
 import static com.saladbowl.api.support.TestTaxRecords.putPlan;
@@ -224,6 +228,21 @@ class TaxPlanItemApiTest extends IntegrationTest {
         send(post(item(2027, next) + "/complete"), owner, "{\"rowVersion\": 0, \"paymentMethod\": \"CREDIT\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.planItems[0].completedOn").value("2027-01-01"));
+    }
+
+    /** 예정한 달이 자료에 다 들어온 뒤 체크한 계획만 그 달 말일에 쓴 것으로 둔다. 오늘은 6월 15일이다. */
+    @Test
+    void completingAPlanWhoseMonthIsAlreadyInTheStatementsUsesThatMonthsEnd() throws Exception {
+        long before = addId(owner, 2026, body("GENERAL", "CREDIT", 1_000, 5, null));
+        long after = addId(owner, 2026, body("GENERAL", "CREDIT", 1_000, 5, null));
+        long june = addId(owner, 2026, body("GENERAL", "CREDIT", 1_000, 6, null));
+        postCard(mvc, owner, 2026, cardBody("가나카드", "2026-05-30", null, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L))
+                .andExpect(status().isCreated());
+        complete(before, "{\"rowVersion\": 0}").andExpect(status().isOk());
+        putCash(mvc, owner, 2026, cashBody("2026-05-31", null, 0L, 0L, 0L, 0L)).andExpect(status().isOk());
+        complete(after, "{\"rowVersion\": 0}").andExpect(status().isOk());
+        complete(june, "{\"rowVersion\": 0}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.planItems[*].completedOn", contains("2026-06-15", "2026-05-31", "2026-06-15")));
     }
 
     @Test

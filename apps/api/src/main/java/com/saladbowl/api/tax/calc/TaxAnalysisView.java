@@ -4,6 +4,7 @@ import com.saladbowl.api.tax.record.SpendingTotals;
 import com.saladbowl.api.tax.record.TaxRecordDtos.LawVersionRef;
 
 import java.time.LocalDate;
+import java.util.List;
 
 /**
  * 분석 조회 응답. 저장하지 않고 조회할 때마다 입력·세법 버전으로 다시 계산한다(TAX-44).
@@ -18,7 +19,9 @@ import java.time.LocalDate;
  * @param planSaved       저장된 지출계획이 있다
  * @param deduction       READY일 때만 있다
  * @param guide           READY일 때만 있다. 지출계획이 없어도 현재 누계만으로 나온다
- * @param recommendation  READY이고 저장된 지출계획이 있을 때만 있다
+ * @param recommendation  READY이고 저장된 옛 12칸 지출계획이 있을 때만 있다
+ * @param overduePlanItemIds 예정한 달이 자료 기준일 안에 다 지났는데 완료하지 않은 계획 항목. 예상에서 뺀다
+ * @param forecast        READY이거나 입력자료가 하나도 없을 때, 세법 버전과 예상에 넣을 계획 항목이 있으면 있다
  */
 public record TaxAnalysisView(
         int taxYear,
@@ -36,7 +39,9 @@ public record TaxAnalysisView(
         boolean planSaved,
         DeductionResult deduction,
         CurrentGuide guide,
-        Recommendation recommendation) {
+        Recommendation recommendation,
+        List<Long> overduePlanItemIds,
+        PlanForecast forecast) {
 
     /** rateTransitPct는 대중교통 구분이 없는 세법(계산 규칙 버전 2)에서 null이다. */
     public record LawRates(int minSpendRatePct, long bracketBoundary, int rateCreditPct,

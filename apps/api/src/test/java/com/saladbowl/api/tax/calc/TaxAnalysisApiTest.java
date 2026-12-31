@@ -84,13 +84,14 @@ class TaxAnalysisApiTest extends IntegrationTest {
                 100_000L, 0L, 0L, 0L, 0L, 100_000L);
     }
 
-    /** 네 테이블 모든 행의 xmin(마지막으로 쓴 트랜잭션). 읽기만 했다면 그대로다. */
+    /** 다섯 테이블 모든 행의 xmin(마지막으로 쓴 트랜잭션). 읽기만 했다면 그대로다. */
     private List<String> rowStamps() {
         return jdbc.queryForList("""
                 SELECT 'year' || id || ':' || xmin FROM tax_year_records
                 UNION ALL SELECT 'card' || id || ':' || xmin FROM tax_card_statements
                 UNION ALL SELECT 'cash' || record_id || ':' || xmin FROM tax_cash_receipts
                 UNION ALL SELECT 'plan' || record_id || ':' || xmin FROM tax_spending_plans
+                UNION ALL SELECT 'item' || id || ':' || xmin FROM tax_plan_items
                 ORDER BY 1""", String.class);
     }
 
@@ -379,5 +380,51 @@ class TaxAnalysisApiTest extends IntegrationTest {
         assertThat(rowStamps()).isEqualTo(stampsBefore);
         assertThat(mvc.perform(get(URL + "/2026").header("Authorization", owner.bearer()))
                 .andReturn().getResponse().getContentAsString()).isEqualTo(yearBefore);
+    }
+
+    private void addPlanItem(int year, String category, String method, long amount, int month) throws Exception {
+        mvc.perform(post(URL + "/" + year + "/plan-items").header("Authorization", owner.bearer())
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"categoryMajor": "생활", "deductionCategory": "%s", "paymentMethod": "%s",
+                         "amount": %d, "plannedMonth": %d}
+                        """.formatted(category, method, amount, month))).andExpect(status().isCreated());
+    }
+
+    @Test
+    void planItemsGiveAForecastWithOrWithoutStatements() throws Exception {
+        putYear(mvc, owner, 2026, yearBody(50_000_000L, 1, 12, 0, null)).andExpect(status().isCreated());
+        addPlanItem(2026, "GENERAL", "UNDECIDED", 2_000_000, 10);
+        addPlanItem(2026, "GENERAL", "CREDIT", 100_000, 6);
+        // 세법이 없으면 예상도 없다.
+        analysis(owner, 2026).andExpect(jsonPath("$.status").value("NO_INPUT"))
+                .andExpect(jsonPath("$.forecast").value(nullValue()));
+
+        TestTaxLaws.createApplied(mvc, admin, 2026);
+        analysis(owner, 2026).andExpect(jsonPath("$.status").value("NO_INPUT"))
+                .andExpect(jsonPath("$.deduction").value(nullValue()))
+                .andExpect(jsonPath("$.forecast.deduction.total").value(2_100_000))
+                .andExpect(jsonPath("$.forecast.deduction.amount").value(0))
+                .andExpect(jsonPath("$.forecast.creditRoom").value(2_000_000))
+                .andExpect(jsonPath("$.overduePlanItemIds.length()").value(0));
+
+        addCard(mvc, owner, 2026, cardBody("가나카드", "2026-05-31", null,
+                14_000_000L, 300_000L, 200_000L, 100_000L, 2_000_000L, 200_000L, 300_000L, 100_000L));
+        // 빈 칸이 있으면 계산하지 않는다.
+        analysis(owner, 2026).andExpect(jsonPath("$.status").value("INCOMPLETE"))
+                .andExpect(jsonPath("$.forecast").value(nullValue()));
+
+        // 가장 늦은 기준일(6월 30일)로 6월 계획을 뺀다.
+        putCash(mvc, owner, 2026, cashBody("2026-06-30", null, 500_000L, 100_000L, 0L, 0L)).andExpect(status().isOk());
+        analysis(owner, 2026).andExpect(jsonPath("$.status").value("READY"))
+                .andExpect(jsonPath("$.estimated").value(true))
+                .andExpect(jsonPath("$.deduction.amount").value(1_475_000))
+                // 체크카드로 200만 원을 더 쓰면 60만 원이 늘어난다.
+                .andExpect(jsonPath("$.forecast.deduction.amount").value(2_075_000))
+                .andExpect(jsonPath("$.forecast.advice.length()").value(1))
+                .andExpect(jsonPath("$.forecast.advice[0].code").value("DEBIT_CASH"))
+                .andExpect(jsonPath("$.overduePlanItemIds.length()").value(1))
+                // 옛 화면이 쓰는 값은 그대로다.
+                .andExpect(jsonPath("$.planSaved").value(false))
+                .andExpect(jsonPath("$.recommendation").value(nullValue()));
     }
 }
