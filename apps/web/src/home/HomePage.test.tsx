@@ -1,14 +1,20 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { Route, Routes, useLocation } from 'react-router'
 import { server } from '../test/server'
-import { renderPage } from '../test/renderPage'
+import { renderPage as renderSignedIn } from '../test/renderPage'
+import { serveAnalysisByYear } from '../test/taxFixtures'
+import { TaxYearProvider } from '../tax/TaxYearProvider'
 import { AmountMaskProvider } from '../common/AmountMask'
 import type { TransactionView } from '../transactions/transactionsApi'
 import HomePage from './HomePage'
 
 const today = new Date(2026, 9, 19) // 2026-10-19
+
+beforeEach(() => { serveAnalysisByYear({}) })
+
+const renderPage: typeof renderSignedIn = (ui, options) => renderSignedIn(<TaxYearProvider today={today}>{ui}</TaxYearProvider>, options)
 
 let nextId = 1
 function tx(categoryMajor: string, amount: number, extra: Partial<TransactionView> = {}): TransactionView {
@@ -55,9 +61,9 @@ describe('HomePage', () => {
     expect(await within(coverage).findByRole('button', { name: '2026년 9월 등록됨 168건, 데이터 관리' })).toBeInTheDocument()
     expect(within(coverage).getByRole('button', { name: '2026년 8월 미등록, 올리기' })).toBeInTheDocument()
     expect(within(coverage).getByRole('button', { name: '업로드 이력' })).toBeInTheDocument()
-    // 좁은 화면은 문서 순서대로 쌓인다: 지난달 요약이 위, 월별 등록 현황이 아래.
+    // 좁은 화면은 문서 순서대로 쌓인다: 지난달 요약, 소득공제, 월별 등록 현황.
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent))
-      .toEqual(['지난달 내 요약 (2026년 9월)', '월별 등록 현황'])
+      .toEqual(['지난달 내 요약 (2026년 9월)', '소득공제 추천', '월별 등록 현황'])
     expect(screen.queryByRole('region', { name: '지난달 업로드' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '업로드하기' })).not.toBeInTheDocument()
     expect(screen.queryByText('파일 올리기')).not.toBeInTheDocument()
@@ -254,7 +260,7 @@ describe('HomePage', () => {
     expect(rows[3]).toHaveTextContent('전월과 같음')
     // 문서 순서가 좁은 화면 순서다.
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent))
-      .toEqual(['지난달 내 요약 (2026년 9월)', '지난달 지출 랭킹', '월별 등록 현황'])
+      .toEqual(['지난달 내 요약 (2026년 9월)', '지난달 지출 랭킹', '소득공제 추천', '월별 등록 현황'])
   })
 
   it('ranks single transactions without refunds and opens the picked one', async () => {

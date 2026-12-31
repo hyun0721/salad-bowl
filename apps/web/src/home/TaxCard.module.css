@@ -1,0 +1,8 @@
+.card { line-height: 1.5; }
+.card p { margin: 0; }
+.title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-4); min-width: 0; }
+/* 누르는 영역(44px)은 두고 줄 높이만 제목에 맞춘다. */
+.more { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--touch-target); margin-block: -12px; margin-left: auto; font-size: var(--text-button); font-weight: 500; text-decoration: none; }
+.next { display: flex; flex-direction: column; gap: var(--space-3); }
+.result + .next { padding-top: var(--space-5); border-top: 1px solid var(--line); }
+.next > a { align-self: flex-end; }

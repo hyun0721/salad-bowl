@@ -5,6 +5,7 @@ import { itemName, METHOD_LABEL } from '../plan/planItem'
 import plan from '../plan/plan.module.css'
 import type { AdviceCode, Deduction, Forecast, PlanItem, TaxAnalysisView } from '../taxApi'
 import CurrentGuideCard from './CurrentGuideCard'
+import { planGuide } from './conclusion'
 import { generalCategories } from './format'
 import PendingNotice from './PendingNotice'
 import styles from './analysis.module.css'
@@ -22,16 +23,11 @@ export default function RecommendStep({ analysis: a, items }: { analysis: TaxAna
   )
 }
 
-const CONCLUSION: Partial<Record<AdviceCode, string>> = {
-  SAME_NOW: '어느 결제수단이든 같아요', DEBIT_CASH: '체크카드·현금영수증이 유리해요', CREDIT: '신용카드가 유리해요',
-}
-
 /** compare는 지금까지의 결제수단 비율이 있을 때(입력자료가 있을 때)만 참이다. */
 function Result({ f, d, compare }: { f: Forecast; d: Deduction; compare: boolean }) {
   const won = useAmountText('expense')
   const text = useAmountFormatter('expense')
-  // 미정 항목의 추천은 모두 같은 코드다. 미정이 없으면 비교할 것이 없다.
-  const conclusion = f.advice.map(({ code }) => CONCLUSION[code]).find(Boolean)
+  const conclusion = planGuide(f, compare, text)
   return (
     <section aria-labelledby="tax-reco-title" className={ui.card}>
       <h2 id="tax-reco-title">남은 계획 추천</h2>
@@ -39,8 +35,8 @@ function Result({ f, d, compare }: { f: Forecast; d: Deduction; compare: boolean
         {conclusion ? (
           <>
             <p>아직 안 정한 {generalCategories(d)} 지출은</p>
-            <p className={styles.big}>{conclusion}</p>
-            {compare && f.difference > 0 && <p className={styles.sub}><AmountText>{`지금 비율대로 쓸 때보다 소득공제액이 ${text(f.difference)} 늘어나요.`}</AmountText></p>}
+            <p className={styles.big}>{conclusion.method}</p>
+            {conclusion.note && <p className={styles.sub}><AmountText>{conclusion.note}</AmountText></p>}
           </>
         ) : (
           <>

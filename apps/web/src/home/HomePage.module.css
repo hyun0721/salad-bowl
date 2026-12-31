@@ -1,10 +1,12 @@
-.twoColumns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: var(--space-3); align-items: start; }
-.coverage { grid-column: 1; grid-row: 1 / span 2; }
-.summary { grid-column: 2; grid-row: 1; }
-.ranking { grid-column: 2; grid-row: 2; min-width: 0; }
+.twoColumns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--space-3); align-items: start; }
+.main, .side { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.main { grid-area: 1 / 1; }
+.side { grid-area: 1 / 2; }
+.coverage { order: -1; }
 .comparison { margin: 0; padding-top: var(--space-3); border-top: 1px solid var(--line); }
 .upload { align-self: flex-end; }
 @media (max-width: 820px) {
-  .twoColumns { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
-  .coverage, .summary, .ranking { grid-column: auto; grid-row: auto; }
+  .twoColumns { grid-template-columns: minmax(0, 1fr); }
+  .main, .side { grid-area: auto; }
+  .coverage { order: 0; }
 }

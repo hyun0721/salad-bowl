@@ -136,8 +136,8 @@ export function useTaxYearView(year: number) {
  * 분석 결과. 연도 기록이 바뀌면 달라지므로 화면을 떠나면 캐시에 남기지 않는다(gcTime 0).
  * 입력자료 화면에서 고친 뒤 돌아왔을 때 지난 결과를 잠깐이라도 보이지 않게 하려는 것이다.
  */
-export function useTaxAnalysis(year: number) {
-  return useQuery({ queryKey: taxKeys.analysis(year), queryFn: () => taxApi.analysis(year), gcTime: 0 })
+export function useTaxAnalysis(year: number, enabled = true) {
+  return useQuery({ queryKey: taxKeys.analysis(year), queryFn: () => taxApi.analysis(year), gcTime: 0, enabled })
 }
 
 /**
