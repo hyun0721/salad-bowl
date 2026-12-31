@@ -6,7 +6,7 @@ import type { ChartTheme } from './chartTheme'
 const chart = vi.hoisted(() => ({ setOption: vi.fn(), clear: vi.fn(), on: vi.fn(), off: vi.fn(), resize: vi.fn(), dispose: vi.fn(), isDisposed: vi.fn(() => false), dispatchAction: vi.fn() }))
 vi.mock('./echarts', () => ({ echarts: { init: vi.fn(() => chart) } }))
 beforeEach(() => vi.clearAllMocks())
-const theme: ChartTheme = { chart: Array.from({ length: 8 }, (_, i) => `token-${i}`), surface: 'surface', ink: 'ink', inkMuted: 'muted', line: 'line', font: 'font' }
+const theme: ChartTheme = { chart: Array.from({ length: 8 }, (_, i) => `token-${i}`), surface: 'surface', ink: 'ink', inkMuted: 'muted', line: 'line', font: 'font', income: 'income', expense: 'expense' }
 const slices: DonutSlice[] = [
   { id: '식비', label: '음식', value: 120000, detail: '48%' },
   { id: '교통', label: '교통', value: 80000, detail: '32%' },

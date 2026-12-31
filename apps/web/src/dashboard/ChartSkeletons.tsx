@@ -42,11 +42,11 @@ export function CategoryShareSkeleton({ compact }: { compact: boolean }) {
   )
 }
 
-export function TrendSkeleton({ compact }: { compact: boolean }) {
+export function TrendSkeleton({ compact, chips = CHIPS.length }: { compact: boolean; chips?: number }) {
   return (
     <>
       <div className={trendStyles.chips}>
-        {CHIPS.map((width, i) => <Skeleton key={i} width={width} height="var(--control-height)" />)}
+        {CHIPS.slice(0, chips).map((width, i) => <Skeleton key={i} width={width} height="var(--control-height)" />)}
       </div>
       <Skeleton height={compact ? 240 : 300} />
     </>

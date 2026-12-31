@@ -11,6 +11,10 @@
 .chip:hover, .chip:focus-visible { background: var(--surface-100); }
 .chip:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .marker { width: 18px; flex: 0 0 18px; border-top: 3px var(--marker-style) var(--marker-color); }
+/* 선 위에 차트와 같은 점 모양(수입 동그라미, 지출 네모)을 겹친다. */
+.point { position: relative; }
+.point::after { content: ''; position: absolute; top: -1.5px; left: 50%; width: 8px; height: 8px; background: var(--marker-color); transform: translate(-50%, -50%); }
+.point[data-tone="income"]::after { border-radius: 50%; }
 .chart { width: 100%; min-width: 0; }
 .stale { opacity: 0.5; }
 .tableScroll { max-width: 100%; overflow-x: auto; }
@@ -28,7 +32,7 @@
 }
 
 /* 칸 전체가 눌리도록 여백을 버튼으로 옮긴다. */
-.table tbody th, .table tbody td:has(> .cellButton) { padding: 0; }
+.table tbody th:has(> .cellButton), .table tbody td:has(> .cellButton) { padding: 0; }
 .cellButton { width: 100%; min-height: var(--row-height); padding: var(--space-2) var(--space-3); border: 0; background: transparent; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
 .cellButton:hover { background: var(--brand-tint); }
 .cellButton:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }

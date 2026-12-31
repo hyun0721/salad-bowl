@@ -66,8 +66,9 @@ beforeEach(() => {
 
 it('opens the viewed period from a category name and restores the trend on back', async () => {
   const { user, router, back } = renderApp('/dashboard/major?month=2026-10')
-  await user.click(await screen.findByRole('radio', { name: '6개월' }))
-  await user.click(screen.getByRole('radio', { name: '표로 보기' }))
+  const card = await screen.findByRole('region', { name: '대분류 추이' })
+  await user.click(within(card).getByRole('radio', { name: '6개월' }))
+  await user.click(within(card).getByRole('radio', { name: '표로 보기' }))
   await user.click(await screen.findByRole('button', { name: '주거/공과금 거래 보기' }))
 
   const chip = await screen.findByRole('button', { name: '주거/공과금 조건 지우기' })
@@ -86,7 +87,7 @@ it('opens the viewed period from a category name and restores the trend on back'
 
   back()
   expect(await screen.findByRole('table', { name: '대분류별 전월 대비 증감액' })).toBeInTheDocument()
-  expect(screen.getByRole('radio', { name: '6개월' })).toBeChecked()
+  expect(within(screen.getByRole('region', { name: '대분류 추이' })).getByRole('radio', { name: '6개월' })).toBeChecked()
   expect(router.url).toBe('/dashboard/major/trend?month=2026-10')
 })
 
@@ -169,7 +170,7 @@ it('ignores a trend saved for another group', async () => {
   const { router } = renderApp('/transactions')
   await screen.findByRole('radio', { name: '내 거래' })
   act(() => { void router.navigate?.('/dashboard/major', { state: { trend: saved } }) })
-  expect(await screen.findByRole('radio', { name: '3개월' })).toBeChecked()
+  expect(within(await screen.findByRole('region', { name: '대분류 추이' })).getByRole('radio', { name: '3개월' })).toBeChecked()
 })
 
 const groupCategories = [

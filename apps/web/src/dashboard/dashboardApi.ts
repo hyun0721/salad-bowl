@@ -17,6 +17,9 @@ export type CategoryTrend = {
   categories: { category: string; expenses: number[]; total: number }[]
 }
 
+/** 월별 합계. 지출은 양수이고, 환불이 더 큰 달은 음수다. */
+export type TotalsTrend = { months: string[]; incomes: number[]; expenses: number[] }
+
 export type MemberCategoryExpense = { major: string; minor: string; userId: number; expense: number }
 
 export type SubcategoryMonth = { month: string; major: string; minor: string; expense: number }
@@ -35,4 +38,6 @@ export const dashboardApi = {
   },
   trend: (groupId: number, from: string, to: string) =>
     apiFetch<CategoryTrend>(`/groups/${groupId}/summary/trend?${new URLSearchParams({ from, to })}`),
+  totals: (groupId: number, from: string, to: string) =>
+    apiFetch<TotalsTrend>(`/groups/${groupId}/summary/totals?${new URLSearchParams({ from, to })}`),
 }

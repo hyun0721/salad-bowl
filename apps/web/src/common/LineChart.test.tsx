@@ -6,7 +6,7 @@ import type { ChartTheme } from './chartTheme'
 const chart = vi.hoisted(() => ({ setOption: vi.fn(), on: vi.fn(), off: vi.fn(), resize: vi.fn(), dispose: vi.fn(), isDisposed: vi.fn(() => false) }))
 vi.mock('./echarts', () => ({ echarts: { init: vi.fn(() => chart) } }))
 beforeEach(() => vi.clearAllMocks())
-const theme: ChartTheme = { chart: Array.from({ length: 8 }, (_, i) => `token-${i}`), surface: 'surface', ink: 'ink', inkMuted: 'muted', line: 'line', font: 'font' }
+const theme: ChartTheme = { chart: Array.from({ length: 8 }, (_, i) => `token-${i}`), surface: 'surface', ink: 'ink', inkMuted: 'muted', line: 'line', font: 'font', income: 'income', expense: 'expense' }
 const months = ['2026-09', '2026-10']
 const series: LineSeries[] = [{ id: 'food', label: '식비', values: [100000, 300000] }]
 const opts = { theme, compact: false }
@@ -92,4 +92,32 @@ it('refreshes chart options when formatting changes while mounted', () => {
   const option = chart.setOption.mock.calls.at(-1)![0]
   expect(option.yAxis.axisLabel.show).toBe(false)
   expect(option.tooltip.formatter([{ dataIndex: 0, value: 12345 }])).not.toContain('12,345')
+})
+
+it.each([false, true])('keeps the full legacy option unchanged (compact %s)', (compact) => {
+  expect(buildLineOption(series, months, { ...opts, compact })).toMatchSnapshot()
+})
+
+describe('income and expense series', () => {
+  const totals: LineSeries[] = [
+    { id: 'INCOME', label: '수입', values: [0, 3000], tone: 'income', formatValue: () => '₩ •••••' },
+    { id: 'EXPENSE', label: '지출', values: [0, -1000], tone: 'expense', formatValue: (value) => `지출 ${value}` },
+  ]
+  it('uses the amount colors, distinct point shapes and solid lines with ink end labels', () => {
+    const option = buildLineOption(totals, months, opts)
+    expect(option.series[0]).toMatchObject({ symbol: 'circle', itemStyle: { color: 'income' }, lineStyle: { type: 'solid', color: 'income' }, label: { show: true, position: 'right', color: theme.ink } })
+    expect(option.series[1]).toMatchObject({ symbol: 'rect', itemStyle: { color: 'expense' }, lineStyle: { type: 'solid', color: 'expense' }, label: { show: true, position: 'right', color: theme.ink } })
+  })
+  it('names each line at its last point only', () => {
+    const [income, expense] = buildLineOption(totals, months, opts).series.map((item) => item.label!.formatter)
+    expect([income({ dataIndex: 0 }), income({ dataIndex: 1 })]).toEqual(['', '수입'])
+    expect([expense({ dataIndex: 0 }), expense({ dataIndex: 1 })]).toEqual(['', '지출'])
+  })
+  it('formats each tooltip row with its own series formatter', () => {
+    const text = buildLineOption(totals, months, opts).tooltip.formatter([
+      { dataIndex: 1, seriesIndex: 0, seriesName: '수입', value: 3000 },
+      { dataIndex: 1, seriesIndex: 1, seriesName: '지출', value: -1000 },
+    ])
+    expect(text).toBe('2026년 10월<br/>수입 ₩ •••••<br/>지출 지출 -1000')
+  })
 })

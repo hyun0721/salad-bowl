@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { shiftMonth } from '../common/format'
 
 export type RangePreset = 'prev' | '3' | '6' | '12' | 'custom'
@@ -20,3 +21,22 @@ export function rangeError(from: string, to: string): string | null {
     ? '기간은 최대 12개월이고, 시작 월이 끝 월보다 늦을 수 없어요.'
     : null
 }
+
+/** 추이 카드 하나의 기간 선택. 직접 지정은 직전 프리셋의 범위에서 시작한다. */
+export function useTrendRange(month: string, saved?: { preset: RangePreset; customRange: MonthRange }) {
+  const [preset, setPreset] = useState<RangePreset>(saved?.preset ?? '3')
+  const [customRange, setCustomRange] = useState<MonthRange>(() => saved?.customRange ?? presetRange('3', month))
+  const range = preset === 'custom' ? customRange : presetRange(preset, month)
+  const error = preset === 'custom' ? rangeError(range.from, range.to) : null
+
+  function selectPreset(id: string) {
+    const next = id as RangePreset
+    if (next === 'custom' && preset !== 'custom') {
+      setCustomRange(presetRange(preset, month))
+    }
+    setPreset(next)
+  }
+
+  return { preset, customRange, range, error, selectPreset, setCustomRange }
+}
+export type TrendRange = ReturnType<typeof useTrendRange>
