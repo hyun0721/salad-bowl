@@ -258,7 +258,7 @@ describe('TaxInputsPage — 기본정보와 연도 기록', () => {
     await user.click(await screen.findByRole('button', { name: '2026년 기록 삭제' }))
     let dialog = await screen.findByRole('dialog', { name: '2026년 기록을 삭제할까요?' })
     expect(dialog.parentElement).toHaveClass('modal', 'pinned')
-    expect(dialog).toHaveTextContent('기본정보, 신용·체크 자료 0건, 현금영수증 자료, 지출계획이 모두 지워져요')
+    expect(dialog).toHaveTextContent('기본정보, 신용·체크 자료 0건, 현금영수증 자료가 모두 지워져요. 지출계획과 다른 연도의 기록은 남아요. 복구할 수 없어요.')
     const confirm = () => within(dialog).getByRole('button', { name: '삭제' })
     expect(confirm()).toBeDisabled()
     await user.type(within(dialog).getByLabelText('확인을 위해 귀속연도(2026)를 입력하세요'), '2025')
@@ -287,7 +287,7 @@ describe('TaxInputsPage — 기본정보와 연도 기록', () => {
     const wrapper = section.firstElementChild
     expect(wrapper).toHaveClass('split')
     expect(wrapper?.children).toHaveLength(2)
-    expect(wrapper?.firstElementChild).toHaveTextContent('이 연도의 기본정보·입력자료·금액·지출계획을 모두 지워요.')
+    expect(wrapper?.firstElementChild).toHaveTextContent('이 연도의 기본정보·입력자료·금액을 모두 지워요. 지출계획은 남아요.')
     expect(wrapper?.lastElementChild).toBe(within(section).getByRole('button', { name: '2026년 기록 삭제' }))
   })
 

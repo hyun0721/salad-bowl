@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { apiFetch } from '../api/client'
 import { ApiError } from '../api/errors'
 import { errorMessage } from '../common/errorMessage'
@@ -16,7 +16,7 @@ export type PaymentMethod = 'UNDECIDED' | 'CREDIT' | 'DEBIT_CASH'
 /** 지출계획 항목. completedOn이 null이면 남은 계획이고, 완료한 날짜는 서버가 정한다. */
 export type PlanItem = {
   id: number; rowVersion: number; categoryMajor: string; categoryMinor: string | null; description: string | null
-  deductionCategory: Category; paymentMethod: PaymentMethod; amount: number; plannedMonth: number; completedOn: string | null
+  deductionCategory: Category; paymentMethod: PaymentMethod; amount: number; plannedYear: number; plannedMonth: number; completedOn: string | null
 }
 export type LawVersionRef = { id: number; versionNo: number; appliedAt: string; childTiersApply: boolean }
 /** 연도 합계표 12칸. 서버가 그 연도 자료를 더한 값이고 웹은 자료에서 다시 더하지 않는다. */
@@ -106,17 +106,15 @@ export const taxApi = {
   saveCashReceipt: (year: number, body: CashInput) => apiFetch<TaxYearView>(`${yearPath(year)}/cash-receipt`, { method: 'PUT', json: body }),
   currentLaw: (year: number) => orNull(apiFetch<CurrentLaw>(`/tax/law-versions/current?year=${year}`)),
   analysis: (year: number) => orNull(apiFetch<TaxAnalysisView>(`${yearPath(year)}/analysis`)),
-  /** 지출계획 항목. 자료가 미완료이거나 세법이 없어도 저장된다(TAX-75). */
-  addPlanItem: (year: number, body: PlanItemInput) => apiFetch<TaxYearView>(`${yearPath(year)}/plan-items`, { method: 'POST', json: body }),
-  savePlanItem: (year: number, id: number, body: PlanItemInput) =>
-    apiFetch<TaxYearView>(`${yearPath(year)}/plan-items/${id}`, { method: 'PUT', json: body }),
-  deletePlanItem: (year: number, id: number, rowVersion: number) =>
-    apiFetch<void>(`${yearPath(year)}/plan-items/${id}?rowVersion=${rowVersion}`, { method: 'DELETE' }),
+  /** 지출계획 항목. 회원 소유라 연도 기록이 없어도 읽고 저장한다. 404는 "없음"이 아니라 실패다. */
+  planItems: (year: number) => apiFetch<PlanItem[]>(`/plan-items?year=${year}`),
+  addPlanItem: (body: PlanItemInput) => apiFetch<PlanItem>('/plan-items', { method: 'POST', json: body }),
+  savePlanItem: (id: number, body: PlanItemInput) => apiFetch<PlanItem>(`/plan-items/${id}`, { method: 'PUT', json: body }),
+  deletePlanItem: (id: number, rowVersion: number) => apiFetch<void>(`/plan-items/${id}?rowVersion=${rowVersion}`, { method: 'DELETE' }),
   /** paymentMethod는 미정이던 결제수단을 완료하면서 정할 때만 보낸다. */
-  completePlanItem: (year: number, id: number, body: { paymentMethod?: PaymentMethod; rowVersion: number }) =>
-    apiFetch<TaxYearView>(`${yearPath(year)}/plan-items/${id}/complete`, { method: 'POST', json: body }),
-  reopenPlanItem: (year: number, id: number, rowVersion: number) =>
-    apiFetch<TaxYearView>(`${yearPath(year)}/plan-items/${id}/reopen`, { method: 'POST', json: { rowVersion } }),
+  completePlanItem: (id: number, body: { paymentMethod?: PaymentMethod; rowVersion: number }) =>
+    apiFetch<PlanItem>(`/plan-items/${id}/complete`, { method: 'POST', json: body }),
+  reopenPlanItem: (id: number, rowVersion: number) => apiFetch<PlanItem>(`/plan-items/${id}/reopen`, { method: 'POST', json: { rowVersion } }),
   /** 연도 기록의 세법 버전을 그 연도의 현재 적용 버전으로 바꾼다(TAX-66). */
   refreshLawVersion: (year: number) => apiFetch<TaxYearView>(`${yearPath(year)}/law-version/refresh`, { method: 'POST' }),
 }
@@ -126,10 +124,15 @@ export const taxKeys = {
   year: (year: number) => ['tax', 'year', year] as const,
   currentLaw: (year: number) => ['tax', 'law', 'current', year] as const,
   analysis: (year: number) => ['tax', 'analysis', year] as const,
+  plans: (year: number) => ['tax', 'plans', year] as const,
 }
 
 export function useTaxYearView(year: number) {
   return useQuery({ queryKey: taxKeys.year(year), queryFn: () => taxApi.year(year) })
+}
+
+export function usePlanItems(year: number) {
+  return useQuery({ queryKey: taxKeys.plans(year), queryFn: () => taxApi.planItems(year) })
 }
 
 /**
@@ -153,6 +156,21 @@ export function useTaxSave<T>(save: (input: T) => Promise<TaxYearView>) {
       client.setQueryData(taxKeys.year(view.taxYear), view)
       return client.invalidateQueries({ queryKey: taxKeys.analysis(view.taxYear) })
     },
+  })
+}
+
+/** 그 해들의 계획 목록·연도 기록·분석을 새로 읽는다. 지금 화면에 없는 캐시도 읽어, 옮겨 간 화면이 지난 값을 그리지 않게 한다. */
+export function reloadYears(client: QueryClient, ...years: number[]) {
+  return Promise.all([...new Set(years)].flatMap((year) => [taxKeys.plans(year), taxKeys.year(year), taxKeys.analysis(year)])
+    .map((queryKey) => client.invalidateQueries({ queryKey, refetchType: 'all' })))
+}
+
+/** 지출계획 항목의 저장·완료·되돌리기. 저장한 해(previousYear에서 옮겼으면 두 해 모두)를 다 읽은 뒤에 끝난다. */
+export function usePlanSave<T>(save: (input: T) => Promise<PlanItem>, previousYear?: number) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: save,
+    onSuccess: (saved) => reloadYears(client, previousYear ?? saved.plannedYear, saved.plannedYear),
   })
 }
 

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { ApiError } from '../../api/errors'
 import ConfirmDialog from '../../common/ConfirmDialog'
 import Dialog from '../../common/Dialog'
 import MoneyField from '../../common/MoneyField'
@@ -7,16 +8,17 @@ import SegmentedControl from '../../common/SegmentedControl'
 import Select from '../../common/Select'
 import TextField from '../../common/TextField'
 import ui from '../../common/ui.module.css'
+import YearMonthField from '../../common/YearMonthField'
 import { majorOptions, minorOptions, useCategories } from '../../transactions/categoriesApi'
 import listStyles from '../../transactions/TransactionsPage.module.css'
 import { CATEGORY_LABEL } from '../analysis/format'
 import SaveError from '../inputs/SaveError'
-import { seoulYear, useTaxYear } from '../TaxYearProvider'
+import { seoulYear } from '../TaxYearProvider'
 import {
-  actionError, isStale, taxApi, taxKeys, useTaxSave,
-  type Category, type PaymentMethod, type PlanItem, type PlanItemInput, type TaxYearView,
+  actionError, isStale, reloadYears, taxApi, usePlanSave,
+  type Category, type PaymentMethod, type PlanItem, type PlanItemInput,
 } from '../taxApi'
-import { blockedReason, itemName, METHOD_LABEL, suggestedCategory } from './planItem'
+import { blockedReason, itemName, METHOD_LABEL, plannedYearMonth, suggestedCategory } from './planItem'
 import styles from './plan.module.css'
 
 const MAX_WON = 9_999_999_999_999
@@ -25,43 +27,48 @@ const METHODS = (['UNDECIDED', 'CREDIT', 'DEBIT_CASH'] as const).map((id) => ({ 
 
 const seoulMonth = (now: Date) => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', month: 'numeric' }).format(now))
 
-/** 고를 수 있는 예정한 달. 올해는 이번 달부터이고, 지난해와 다음 해는 모든 달이다. */
-function monthChoices(year: number, thisYear: number, now: Date) {
-  const current = year === thisYear && seoulYear(now) === thisYear ? seoulMonth(now) : null
-  const first = current ?? 1
-  return {
-    months: Array.from({ length: 13 - first }, (_, i) => first + i),
-    initial: current !== null ? Math.min(12, current + 1) : year < thisYear ? 12 : 1,
-  }
+/** 고를 수 있는 예정한 달은 한국 시각 이번 달부터 다음 해 12월까지다. 첫 값은 다음 해를 보고 있으면 그해 1월, 아니면 올해의 다음 달이다. */
+function monthChoices(year: number, now: Date) {
+  const thisYear = seoulYear(now)
+  const month = seoulMonth(now)
+  const of = (m: number) => `${thisYear}-${String(m).padStart(2, '0')}`
+  return { min: of(month), max: `${thisYear + 1}-12`, initial: year > thisYear ? `${thisYear + 1}-01` : of(Math.min(12, month + 1)) }
 }
 
-type Props = { view: TaxYearView; item: PlanItem | null; onClose: () => void; onRowGone: () => void }
+/** 한 해 100건을 넘을 때의 서버 문구(`planItems: …`). 보고 있지 않은 해일 수 있어 화면이 미리 막지 못한다. */
+function limitMessage(error: unknown): Record<string, string> | undefined {
+  const text = error instanceof ApiError ? /^planItems: (.+)$/.exec(error.message)?.[1] : undefined
+  return text ? { VALIDATION_FAILED: `${text}.` } : undefined
+}
+
+type Props = { year: number; item: PlanItem | null; onClose: () => void; onRowGone: () => void; onSaved: (saved: PlanItem) => void }
 
 /** 지출계획 항목 추가(item이 null)·수정·삭제. 분류는 거래에서 쓰는 지출 분류만 고른다. onRowGone은 이 창을 연 행이 사라질 때(삭제, 달 변경) 창을 닫기 전에 부른다. */
-export default function PlanItemDialog({ view, item, onClose, onRowGone }: Props) {
+export default function PlanItemDialog({ year, item, onClose, onRowGone, onSaved }: Props) {
   const formId = useId()
-  const year = view.taxYear
-  const { choices } = useTaxYear()
   const categories = useCategories()
   const list = (categories.data ?? []).filter((c) => c.type === 'EXPENSE')
-  const [{ months, initial }] = useState(() => monthChoices(year, choices[1], new Date()))
+  const [{ min, max, initial }] = useState(() => monthChoices(year, new Date()))
   const [major, setMajor] = useState(item?.categoryMajor ?? '')
   const [minor, setMinor] = useState(item?.categoryMinor ?? '')
   const [category, setCategory] = useState<Category>(item?.deductionCategory ?? 'GENERAL')
   const [choosing, setChoosing] = useState(false)
   const [amount, setAmount] = useState<number | null>(item?.amount ?? null)
-  const [month, setMonth] = useState(item?.plannedMonth ?? initial)
+  const [month, setMonth] = useState(item ? plannedYearMonth(item) : initial)
   const [description, setDescription] = useState(item?.description ?? '')
   const [method, setMethod] = useState<PaymentMethod>(item?.paymentMethod ?? 'UNDECIDED')
-  const save = useTaxSave((body: PlanItemInput) => (item
-    ? taxApi.savePlanItem(year, item.id, { ...body, rowVersion: item.rowVersion }) : taxApi.addPlanItem(year, body)))
+  const save = usePlanSave((body: PlanItemInput) => (item
+    ? taxApi.savePlanItem(item.id, { ...body, rowVersion: item.rowVersion }) : taxApi.addPlanItem(body)), item?.plannedYear)
   const categoryRef = useRef<HTMLDivElement>(null)
   // [바꾸기]를 누르면 그 버튼이 사라지므로 새로 나온 선택지로 포커스를 옮긴다.
   useEffect(() => { if (choosing) categoryRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus() }, [choosing])
   const blocked = blockedReason(major, minor)
-  const monthItems = [...new Set([...months, month])].sort((a, b) => a - b).map((m) => ({ id: m, label: `${year}년 ${m}월` }))
-  // 2027년 귀속부터는 대중교통 구분이 없다.
-  const categoryItems = (['GENERAL', 'MARKET', 'TRANSIT', 'CULTURE'] as const).filter((id) => id !== 'TRANSIT' || year <= 2026)
+  const [plannedYear, plannedMonth] = month.split('-').map(Number)
+  // 2027년 귀속부터는 대중교통 구분이 없다. 고른 값(category)은 남겨 두어 2026년으로 되돌리면 대중교통으로 돌아온다.
+  const hasTransit = plannedYear <= 2026
+  const noTransit = category === 'TRANSIT' && !hasTransit
+  const savedCategory = noTransit ? 'GENERAL' : category
+  const categoryItems = (['GENERAL', 'MARKET', 'TRANSIT', 'CULTURE'] as const).filter((id) => id !== 'TRANSIT' || hasTransit)
     .map((id) => ({ id, label: CATEGORY_LABEL[id] }))
 
   function onSubmit(event: FormEvent) {
@@ -69,8 +76,8 @@ export default function PlanItemDialog({ view, item, onClose, onRowGone }: Props
     if (!major || blocked || amount === null) return
     save.mutate({
       categoryMajor: major, categoryMinor: minor || null, description: description.trim() || null,
-      deductionCategory: category, paymentMethod: method, amount, plannedMonth: month,
-    }, { onSuccess: () => { if (item && item.plannedMonth !== month) onRowGone(); onClose() } })
+      deductionCategory: savedCategory, paymentMethod: method, amount, plannedYear, plannedMonth,
+    }, { onSuccess: (saved) => { if (item && plannedYearMonth(item) !== month) onRowGone(); onSaved(saved); onClose() } })
   }
 
   const submit = (
@@ -79,9 +86,9 @@ export default function PlanItemDialog({ view, item, onClose, onRowGone }: Props
   )
   return (
     <Dialog title={item ? '지출계획 수정' : '지출계획 추가'} onClose={onClose} closeDisabled={save.isPending} centered
-      footer={item ? <div className={ui.confirmActions}><DeleteItem year={year} item={item} onDeleted={() => { onRowGone(); onClose() }} />{submit}</div> : submit}>
+      footer={item ? <div className={ui.confirmActions}><DeleteItem item={item} onDeleted={() => { onRowGone(); onClose() }} />{submit}</div> : submit}>
       <form id={formId} className={ui.stack} onSubmit={onSubmit}>
-        <SaveError error={save.error} year={year} onReload={onClose} />
+        <SaveError error={save.error} year={year} onReload={onClose} overrides={limitMessage(save.error)} />
         <div className={listStyles.categoryFields}>
           <Select variant="field" label="대분류" placeholder="선택" requiredMessage="대분류를 선택하세요." selectedKey={major ? `major:${major}` : null}
             isDisabled={!major && list.length === 0}
@@ -105,11 +112,11 @@ export default function PlanItemDialog({ view, item, onClose, onRowGone }: Props
         {blocked ? <p role="alert" className={ui.alert}>{blocked} 적어도 공제액이 늘지 않아 추가하지 않아요.</p>
           : choosing ? (
             <div ref={categoryRef}>
-              <SegmentedControl label="공제 구분" fullWidth items={categoryItems} selectedKey={category} onSelectionChange={(id) => setCategory(id as Category)} />
+              <SegmentedControl label="공제 구분" fullWidth items={categoryItems} selectedKey={savedCategory} onSelectionChange={(id) => setCategory(id as Category)} />
             </div>
           ) : (
             <div className={styles.suggestion}>
-              <p>공제 구분: {CATEGORY_LABEL[category]}{major && category === suggestedCategory(major) && <span className={styles.sub}> (분류에 맞춘 제안)</span>}</p>
+              <p>공제 구분: {CATEGORY_LABEL[savedCategory]}{major && category === suggestedCategory(major) && <span className={styles.sub}> (분류에 맞춘 제안)</span>}</p>
               <button type="button" className={ui.button} aria-label="공제 구분 바꾸기" onClick={() => setChoosing(true)}>바꾸기</button>
             </div>
           )}
@@ -120,7 +127,10 @@ export default function PlanItemDialog({ view, item, onClose, onRowGone }: Props
               onClick={() => setAmount(Math.min(MAX_WON, (amount ?? 0) + add))}>+{add / 10_000}만</button>
           ))}
         </div>
-        <Select variant="field" label="예정한 달" items={monthItems} selectedKey={month} onSelectionChange={(key) => { if (key != null) setMonth(Number(key)) }} />
+        <div>
+          <YearMonthField label="예정한 달" value={month} onChange={setMonth} minValue={min} maxValue={max} />
+          <p role="status" className={`${ui.muted} ${styles.monthNote}`}>{noTransit && '2027년부터는 대중교통 구분이 없어 일반으로 저장해요.'}</p>
+        </div>
         <TextField label="내용 (선택)" value={description} onChange={setDescription} maxLength={50} />
         <div className={ui.field}>
           <span aria-hidden="true">결제수단</span>
@@ -131,13 +141,11 @@ export default function PlanItemDialog({ view, item, onClose, onRowGone }: Props
   )
 }
 
-function DeleteItem({ year, item, onDeleted }: { year: number; item: PlanItem; onDeleted: () => void }) {
+function DeleteItem({ item, onDeleted }: { item: PlanItem; onDeleted: () => void }) {
   const client = useQueryClient()
-  const reload = () => Promise.all([
-    client.invalidateQueries({ queryKey: taxKeys.year(year) }), client.invalidateQueries({ queryKey: taxKeys.analysis(year) }),
-  ])
+  const reload = () => reloadYears(client, item.plannedYear)
   const remove = useMutation({
-    mutationFn: () => taxApi.deletePlanItem(year, item.id, item.rowVersion),
+    mutationFn: () => taxApi.deletePlanItem(item.id, item.rowVersion),
     onSuccess: reload,
     onError: (error) => { if (isStale(error)) void reload() },
   })
