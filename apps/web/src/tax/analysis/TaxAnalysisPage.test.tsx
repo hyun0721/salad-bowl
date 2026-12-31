@@ -27,13 +27,14 @@ describe('TaxAnalysisPage — 단계 틀과 상태 알림', () => {
     expect(screen.getByRole('tabpanel', { name: '추천' })).toBeInTheDocument()
   })
 
-  it('shows the applied law, data date and salary as labelled values under the personal-data note', async () => {
+  it('shows only the data date and salary as facts under the personal-data note', async () => {
     serveAnalysis(analysisView())
     renderTaxAnalysis()
 
-    expect(await fact('세법')).toHaveTextContent('2026년 귀속 v1 · 적용일 2026-01-15')
     expect(await fact('기준일')).toHaveTextContent('2026-06-30')
     expect(await fact('총급여')).toHaveTextContent('₩ 50,000,000')
+    expect(screen.queryByText('세법')).not.toBeInTheDocument()
+    expect(screen.queryByText(/적용일/)).not.toBeInTheDocument()
     expect(screen.getByText('개인 자료 · 그룹과 무관')).toBeInTheDocument()
     expect(screen.queryByText(/자료의 기준일이 서로 달라요/)).not.toBeInTheDocument()
     expect(screen.queryByText(/근로기간이/)).not.toBeInTheDocument()
@@ -58,17 +59,17 @@ describe('TaxAnalysisPage — 단계 틀과 상태 알림', () => {
     let refreshed = 0
     server.use(http.post('*/api/tax/years/2026/law-version/refresh', () => {
       refreshed++
-      serveAnalysis(analysisView({ law: v2 }), readyYearView({ lawVersion: v2 }))
+      serveAnalysis(analysisView({ law: v2, deduction: { ...analysisView().deduction!, amount: 1_600_000 } }), readyYearView({ lawVersion: v2 }))
       return HttpResponse.json(readyYearView({ lawVersion: v2 }))
     }))
     const { user } = renderTaxAnalysis()
 
     expect(await screen.findByText(/새 세법 버전이 적용됐어요/)).toHaveTextContent('지금 결과는 v1 기준이며, 누르기 전에는 그대로예요.')
-    expect(await fact('세법')).toHaveTextContent('v1 · 적용일 2026-01-15')
+    expect((await screen.findByText(/^현재 소득공제액/)).nextElementSibling).toHaveTextContent('₩ 1,475,000')
     expect(refreshed).toBe(0)
     await user.click(screen.getByRole('button', { name: '새 버전으로 다시 계산' }))
 
-    await waitFor(async () => expect(await fact('세법')).toHaveTextContent('v2 · 적용일 2026-03-02'))
+    await waitFor(async () => expect((await screen.findByText(/^현재 소득공제액/)).nextElementSibling).toHaveTextContent('₩ 1,600,000'))
     expect(refreshed).toBe(1)
     expect(screen.queryByText(/새 세법 버전이 적용됐어요/)).not.toBeInTheDocument()
   })

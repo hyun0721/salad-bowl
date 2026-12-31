@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asOfText, extraCategories, generalCategories, percent, seoulDate } from './format'
+import { asOfText, extraCategories, generalCategories, percent } from './format'
 
 describe('analysis format', () => {
   it('rounds a share half up to one decimal with integer arithmetic', () => {
@@ -26,10 +26,5 @@ describe('analysis format', () => {
     expect(asOfText('2026-06-30', '2026-06-30')).toBe('2026-06-30')
     expect(asOfText('2026-05-31', '2026-06-30')).toBe('2026-05-31 ~ 2026-06-30')
     expect(asOfText(null, null)).toBe('자료 없음')
-  })
-
-  it('reads the applied day in Korean time', () => {
-    expect(seoulDate('2026-01-15T01:00:00Z')).toBe('2026-01-15')
-    expect(seoulDate('2026-12-31T15:30:00Z')).toBe('2027-01-01')
   })
 })

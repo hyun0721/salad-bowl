@@ -38,13 +38,13 @@ describe('StatusStep — 현황', () => {
     const summary = step.getByRole('region', { name: '소득공제 요약' })
     expect(summary).toHaveTextContent(/현재 소득공제액\?₩ 1,475,000계획 반영 예상₩ 2,150,000/)
     expect(summary).toHaveTextContent('평소 생활비는 들어 있지 않고, 환급액이 아니에요.')
-    expect(summary).toHaveTextContent(/최저사용금액\?현재 142% → , 예상 158%현재 ₩ 17,800,000기준 ₩ 12,500,000예상 ₩ 19,800,000/)
-    // 49.17%와 71.67%를 내림한다.
-    expect(summary).toHaveTextContent(/기본한도 사용\?현재 49% → , 예상 71%현재 ₩ 1,475,000기준 ₩ 3,000,000예상 ₩ 2,150,000/)
-    expect(summary).toHaveTextContent(/추가한도 사용\?현재 0% → , 예상 0%/)
+    expect(summary).toHaveTextContent(/최저사용금액\?충족현재 ₩ 17,800,000기준 ₩ 12,500,000/)
+    expect(summary).not.toHaveTextContent('예상 ₩ 19,800,000')
+    expect(summary).toHaveTextContent(/인정공제액\?현재 ₩ 1,475,000한도의 49%한도 ₩ 3,000,000예상 ₩ 2,150,000 \(한도의 71%\)/)
+    expect(summary).toHaveTextContent(/추가인정공제액\?전통시장·대중교통·문화체육현재 ₩ 0한도의 0%한도 ₩ 3,000,000/)
     const meters = [...summary.querySelectorAll<HTMLElement>('[data-meter]')]
     expect(meters.map((m) => m.getAttribute('aria-hidden'))).toEqual(['true', 'true', 'true'])
-    expect(meters.map((m) => [...m.children].map((bar) => (bar as HTMLElement).style.width))).toEqual([['158%', '142%'], ['71%', '49%'], ['0%', '0%']])
+    expect(meters.map((m) => [...m.children].map((bar) => (bar as HTMLElement).style.width))).toEqual([['100%'], ['71%', '49%'], ['0%', '0%']])
     expect(step.getByText(/^참고:/)).toHaveTextContent('참고: 기본한도까지 남은 공제 여유 ₩ 1,525,000')
     expect(step.queryByRole('link', { name: '지출계획 적기' })).not.toBeInTheDocument()
     expect(summary).not.toHaveTextContent('추정')
@@ -56,7 +56,7 @@ describe('StatusStep — 현황', () => {
     const step = await status()
 
     const summary = step.getByRole('region', { name: '소득공제 요약' })
-    expect(summary).toHaveTextContent(/최저사용금액\?142%현재/)
+    expect(summary).toHaveTextContent(/최저사용금액\?충족현재/)
     expect(summary).not.toHaveTextContent('예상')
     expect(summary).toHaveTextContent('환급액이 아니에요.')
     expect(step.getAllByRole('region').at(-1)).toHaveAccessibleName('지출계획 (선택)')
@@ -88,7 +88,7 @@ describe('StatusStep — 현황', () => {
     const { user } = renderTaxAnalysis()
     const step = await status()
 
-    for (const [name, text] of [['소득공제액', '환급액과는 달라요'], ['최저사용금액', '총급여의 20%예요.'], ['기본한도 사용', '공제액 기준'], ['추가한도 사용', '가운데 전통시장·대중교통에서']]) {
+    for (const [name, text] of [['소득공제액', '환급액과는 달라요'], ['최저사용금액', '총급여의 20%예요.'], ['인정공제액', '기본한도 안에서 인정'], ['추가인정공제액', '전통시장·대중교통에서']]) {
       await user.click(step.getByRole('button', { name: `${name} 도움말` }))
       expect(await screen.findByRole('dialog', { name: `${name} 도움말` })).toHaveTextContent(text)
       await user.keyboard('{Escape}')
@@ -165,8 +165,8 @@ describe('StatusStep — 현황', () => {
     expect(calc.getByText(/^차감액/).nextElementSibling).toHaveTextContent('− ₩ 1,875,000')
     expect(calc.getAllByRole('listitem').map((li) => li.textContent)).toContain('신용카드 ₩ 14,000,000 × 15%')
     expect(calc.getByText(/^공제 가능 금액/).nextElementSibling).toHaveTextContent('₩ 1,475,000')
-    expect(calc.getByText(/^추가 인정액/).nextElementSibling).toHaveTextContent('₩ 0')
-    const last = calc.getByText('소득공제액 = 기본한도 안에서 인정 + 추가 인정액').nextElementSibling
+    expect(calc.getByText(/^추가인정공제액/).nextElementSibling).toHaveTextContent('₩ 0')
+    const last = calc.getByText('소득공제액 = 인정공제액 + 추가인정공제액').nextElementSibling
     expect(last).toHaveTextContent('₩ 1,475,000')
     expect(step.getByRole('region', { name: '소득공제 요약' })).toHaveTextContent(/소득공제액\?₩ 1,475,000/)
   })
@@ -219,6 +219,32 @@ describe('StatusStep — 현황', () => {
 
     expect(step.getByRole('region', { name: '소득공제 요약' })).toHaveTextContent(/소득공제액\?₩ •••••/)
     expect(step.getByRole('region', { name: '소득공제 요약' })).not.toHaveTextContent('1,475,000')
+    expect(step.getByRole('region', { name: '소득공제 요약' })).not.toHaveTextContent('3,000,000')
+    expect(step.getByRole('region', { name: '소득공제 요약' })).toHaveTextContent('한도의 49%')
+    expect(step.getByRole('region', { name: '소득공제 요약' })).toHaveTextContent('충족')
     expect(screen.getByText('총급여').nextElementSibling).toHaveTextContent('₩ 50,000,000')
+  })
+
+  it.each([
+    ['2026년 7천만원 이하', false, false, '전통시장·대중교통·문화체육'],
+    ['2026년 7천만원 초과', true, false, '전통시장·대중교통'],
+    ['2027년', false, true, '전통시장·문화체육'],
+  ])('shows extra categories for %s', async (_, cultureByMethod, transitByMethod, categories) => {
+    const base = analysisView()
+    serveAnalysis(analysisView({ deduction: { ...base.deduction!, cultureByMethod, transitByMethod } }))
+    renderTaxAnalysis()
+    const summary = (await status()).getByRole('region', { name: '소득공제 요약' })
+    expect(summary).toHaveTextContent(`추가인정공제액?${categories}`)
+  })
+
+  it.each([false, true])('shows current threshold progress when unreached with plan=%s', async (withPlan) => {
+    const base = analysisView()
+    serveAnalysis(analysisView({ ...belowThreshold(9_300_000), forecast: withPlan ? {
+      ...base.forecast!, deduction: { ...base.forecast!.deduction!, total: 13_750_000 },
+    } : null }))
+    renderTaxAnalysis()
+    const summary = (await status()).getByRole('region', { name: '소득공제 요약' })
+    expect(summary).toHaveTextContent(withPlan ? /최저사용금액\?현재 74% → , 예상 110%/ : /최저사용금액\?74%/)
+    expect(summary).toHaveTextContent(withPlan ? '예상 ₩ 13,750,000' : '현재 ₩ 9,300,000')
   })
 })
