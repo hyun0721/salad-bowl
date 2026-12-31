@@ -9,6 +9,7 @@ import com.saladbowl.api.support.TestClock;
 import com.saladbowl.api.tax.record.TaxPlanItemDtos.DeductionCategory;
 import com.saladbowl.api.tax.record.TaxPlanItemDtos.PaymentMethod;
 import com.saladbowl.api.tax.record.TaxPlanItemDtos.PlanItemRequest;
+import com.saladbowl.api.tax.record.TaxPlanItemDtos.OwnedPlanItemRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -101,6 +102,17 @@ class TaxPlanItemApiTest extends IntegrationTest {
 
     private static String item(int year, long id) {
         return URL + "/" + year + "/plan-items/" + id;
+    }
+
+    private static String ownedBody(int year, int month, String category, long amount, Long version) {
+        return body(category, "CREDIT", amount, month, version)
+                .replace("\"plannedMonth\"", "\"plannedYear\": " + year + ", \"plannedMonth\"");
+    }
+
+    private long addOwnedId(int year, int month, String category, long amount) throws Exception {
+        String response = send(post("/plan-items"), owner, ownedBody(year, month, category, amount, null))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(response, "$.id")).longValue();
     }
 
     private ResultActions complete(long id, String json) throws Exception {
@@ -366,7 +378,7 @@ class TaxPlanItemApiTest extends IntegrationTest {
     }
 
     @Test
-    void deletingTheYearDeletesItsItemsOnly() throws Exception {
+    void deletingTheYearKeepsItsItemsAndRecreatedRecordShowsThem() throws Exception {
         createYear(mvc, owner, 2025);
         addId(owner, 2025, WASHER);
         addId(owner, 2026, WASHER);
@@ -374,8 +386,170 @@ class TaxPlanItemApiTest extends IntegrationTest {
         mvc.perform(delete(URL + "/2026").param("rowVersion", Long.toString(yearVersion))
                 .header("Authorization", owner.bearer())).andExpect(status().isNoContent());
 
-        assertThat(count()).isEqualTo(1);
+        assertThat(count()).isEqualTo(2);
         read(2025).andExpect(jsonPath("$.planItems", hasSize(1)));
+        createYear(mvc, owner, 2026);
+        read(2026).andExpect(jsonPath("$.planItems", hasSize(1)));
+    }
+
+    @Test
+    void newApiWorksWithoutARecordAndMovesPlansAcrossYears() throws Exception {
+        String next = WASHER.replace("\"plannedMonth\"", "\"plannedYear\": 2027, \"plannedMonth\"");
+        String response = send(post("/plan-items"), owner, next).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.plannedYear").value(2027))
+                .andReturn().getResponse().getContentAsString();
+        long id = ((Number) JsonPath.read(response, "$.id")).longValue();
+        mvc.perform(get("/plan-items?year=2027").header("Authorization", owner.bearer()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)));
+        String moved = next.replace("2027", "2026").replace("\"rowVersion\": null", "\"rowVersion\": 0");
+        send(put("/plan-items/" + id), owner, moved).andExpect(status().isOk())
+                .andExpect(jsonPath("$.plannedYear").value(2026));
+        mvc.perform(get("/plan-items?year=2027").header("Authorization", owner.bearer()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void newApiValidatesMonthRangeAndAllowsEditingAnOldMonth() throws Exception {
+        send(post("/plan-items"), owner, ownedBody(2026, 5, "GENERAL", 100, null))
+                .andExpect(status().isBadRequest());
+        addOwnedId(2026, 6, "GENERAL", 100);
+        addOwnedId(2027, 12, "GENERAL", 100);
+        send(post("/plan-items"), owner, ownedBody(2028, 1, "GENERAL", 100, null))
+                .andExpect(status().isBadRequest());
+        long ownerId = jdbc.queryForObject("SELECT owner_id FROM tax_year_records WHERE tax_year = 2026", Long.class);
+        long oldId = jdbc.queryForObject("""
+                INSERT INTO tax_plan_items (owner_id, planned_year, category_major, deduction_category,
+                    payment_method, amount, planned_month)
+                VALUES (?, 2026, '생활', 'GENERAL', 'CREDIT', 100, 5) RETURNING id
+                """, Long.class, ownerId);
+        send(put("/plan-items/" + oldId), owner, ownedBody(2026, 5, "GENERAL", 200, 0L))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.amount").value(200));
+        send(put("/plan-items/" + oldId), owner, ownedBody(2026, 4, "GENERAL", 200, 1L))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void newApiConvertsTransitAndChecksOwnershipAndVersions() throws Exception {
+        long id = addOwnedId(2027, 8, "TRANSIT", 100);
+        mvc.perform(get("/plan-items?year=2027").header("Authorization", owner.bearer()))
+                .andExpect(jsonPath("$[0].deductionCategory").value("GENERAL"));
+        send(put("/plan-items/" + id), owner, ownedBody(2027, 8, "TRANSIT", 200, 0L))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.deductionCategory").value("GENERAL"));
+        send(put("/plan-items/" + id), owner, ownedBody(2027, 8, "GENERAL", 300, 0L))
+                .andExpect(status().isConflict());
+        send(post("/plan-items/" + id + "/complete"), owner, "{\"rowVersion\": 0}")
+                .andExpect(status().isConflict());
+        send(post("/plan-items/" + id + "/complete"), owner, "{\"rowVersion\": 1}")
+                .andExpect(status().isBadRequest());
+
+        AuthedUser stranger = TestAuth.signupAndLogin(mvc, "other-owned@example.test", "다른 회원");
+        String other = send(put("/plan-items/" + id), stranger, ownedBody(2027, 8, "GENERAL", 1, 1L))
+                .andExpect(status().isNotFound()).andReturn().getResponse().getContentAsString();
+        assertThat(send(put("/plan-items/999999999"), stranger, ownedBody(2027, 8, "GENERAL", 1, 1L))
+                .andExpect(status().isNotFound()).andReturn().getResponse().getContentAsString()).isEqualTo(other);
+        send(post("/plan-items/" + id + "/complete"), stranger, "{\"rowVersion\": 1}")
+                .andExpect(status().isNotFound());
+        send(post("/plan-items/" + id + "/reopen"), stranger, "{\"rowVersion\": 1}")
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/plan-items/" + id).param("rowVersion", "1").header("Authorization", stranger.bearer()))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/plan-items?year=2027").header("Authorization", stranger.bearer()))
+                .andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void newApiCompletesReopensAndDeletesWithoutARecord() throws Exception {
+        mvc.perform(delete(URL + "/2026").param("rowVersion", Long.toString(yearVersion))
+                .header("Authorization", owner.bearer())).andExpect(status().isNoContent());
+        long id = addOwnedId(2026, 6, "GENERAL", 100);
+        send(post("/plan-items/" + id + "/complete"), owner, "{\"rowVersion\": 0}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.completedOn").value("2026-06-15"));
+        send(post("/plan-items/" + id + "/reopen"), owner, "{\"rowVersion\": 0}")
+                .andExpect(status().isConflict());
+        send(post("/plan-items/" + id + "/reopen"), owner, "{\"rowVersion\": 1}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.completedOn").value(nullValue()));
+        mvc.perform(delete("/plan-items/" + id).param("rowVersion", "1").header("Authorization", owner.bearer()))
+                .andExpect(status().isConflict());
+        mvc.perform(delete("/plan-items/" + id).param("rowVersion", "2").header("Authorization", owner.bearer()))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void movingChecksDestinationLimitsAndAllowsEditingAFullYear() throws Exception {
+        long id = addOwnedId(2026, 8, "GENERAL", 1);
+        long ownerId = jdbc.queryForObject("SELECT owner_id FROM tax_year_records WHERE tax_year = 2026", Long.class);
+        jdbc.update("""
+                INSERT INTO tax_plan_items (owner_id, planned_year, category_major, deduction_category,
+                    payment_method, amount, planned_month)
+                SELECT ?, 2027, '생활', 'GENERAL', 'CREDIT', 1, 8 FROM generate_series(1, 100)
+                """, ownerId);
+        send(put("/plan-items/" + id), owner, ownedBody(2027, 8, "GENERAL", 1, 0L))
+                .andExpect(status().isBadRequest());
+        long target = jdbc.queryForObject("SELECT min(id) FROM tax_plan_items WHERE planned_year = 2027", Long.class);
+        send(put("/plan-items/" + target), owner, ownedBody(2027, 8, "GENERAL", 2, 0L))
+                .andExpect(status().isOk());
+        jdbc.update("DELETE FROM tax_plan_items WHERE planned_year = 2027");
+        jdbc.update("""
+                INSERT INTO tax_plan_items (owner_id, planned_year, category_major, deduction_category,
+                    payment_method, amount, planned_month)
+                VALUES (?, 2027, '생활', 'GENERAL', 'CREDIT', ?, 8)
+                """, ownerId, MAX);
+        send(put("/plan-items/" + id), owner, ownedBody(2027, 8, "GENERAL", 1, 0L))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/plan-items?year=2026").header("Authorization", owner.bearer()))
+                .andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @Test
+    void concurrentMoveAndAddRespectTheDestinationLimit() throws Exception {
+        long ownerId = jdbc.queryForObject("SELECT owner_id FROM tax_year_records WHERE tax_year = 2026", Long.class);
+        long id = addOwnedId(2026, 8, "GENERAL", 1);
+        jdbc.update("""
+                INSERT INTO tax_plan_items (owner_id, planned_year, category_major, deduction_category,
+                    payment_method, amount, planned_month)
+                SELECT ?, 2027, '생활', 'GENERAL', 'CREDIT', 1, 8 FROM generate_series(1, 99)
+                """, ownerId);
+        OwnedPlanItemRequest moved = new OwnedPlanItemRequest("생활", null, null, DeductionCategory.GENERAL,
+                PaymentMethod.CREDIT, 1L, 2027, 8, 0L);
+        OwnedPlanItemRequest added = new OwnedPlanItemRequest("생활", null, null, DeductionCategory.GENERAL,
+                PaymentMethod.CREDIT, 1L, 2027, 8, null);
+        CountDownLatch start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            Future<String> move = pool.submit(() -> {
+                start.await();
+                try { service.updateOwned(ownerId, id, moved); return "OK"; }
+                catch (ApiException e) { return e.code().name(); }
+            });
+            Future<String> add = pool.submit(() -> {
+                start.await();
+                try { service.addOwned(ownerId, added); return "OK"; }
+                catch (ApiException e) { return e.code().name(); }
+            });
+            start.countDown();
+            assertThat(List.of(move.get(), add.get())).containsExactlyInAnyOrder("OK", "VALIDATION_FAILED");
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM tax_plan_items WHERE planned_year = 2027", Integer.class))
+                .isEqualTo(100);
+    }
+
+    @Test
+    void concurrentUpdatesWithOneVersionHaveOneWinner() throws Exception {
+        long ownerId = jdbc.queryForObject("SELECT owner_id FROM tax_year_records WHERE tax_year = 2026", Long.class);
+        long id = addOwnedId(2026, 8, "GENERAL", 1);
+        OwnedPlanItemRequest change = new OwnedPlanItemRequest("생활", null, null, DeductionCategory.GENERAL,
+                PaymentMethod.CREDIT, 2L, 2026, 8, 0L);
+        CountDownLatch start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            Callable<String> call = () -> {
+                start.await();
+                try { service.updateOwned(ownerId, id, change); return "OK"; }
+                catch (ApiException e) { return e.code().name(); }
+            };
+            Future<String> first = pool.submit(call);
+            Future<String> second = pool.submit(call);
+            start.countDown();
+            assertThat(List.of(first.get(), second.get())).containsExactlyInAnyOrder("OK", "CONFLICT");
+        }
     }
 
     @Test
@@ -403,5 +577,12 @@ class TaxPlanItemApiTest extends IntegrationTest {
                     .andExpect(status().isUnauthorized());
         }
         mvc.perform(delete(item(2026, 1)).param("rowVersion", "0")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/plan-items?year=2026")).andExpect(status().isUnauthorized());
+        for (MockHttpServletRequestBuilder request : List.of(post("/plan-items"), put("/plan-items/1"),
+                post("/plan-items/1/complete"), post("/plan-items/1/reopen"))) {
+            mvc.perform(request.contentType(MediaType.APPLICATION_JSON).content(ownedBody(2026, 6, "GENERAL", 1, null)))
+                    .andExpect(status().isUnauthorized());
+        }
+        mvc.perform(delete("/plan-items/1").param("rowVersion", "0")).andExpect(status().isUnauthorized());
     }
 }

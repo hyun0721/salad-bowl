@@ -5,23 +5,26 @@ import com.saladbowl.api.tax.record.TaxPlanItemDtos.CompleteRequest;
 import com.saladbowl.api.tax.record.TaxPlanItemDtos.DeductionCategory;
 import com.saladbowl.api.tax.record.TaxPlanItemDtos.PaymentMethod;
 import com.saladbowl.api.tax.record.TaxPlanItemDtos.PlanItemRequest;
+import com.saladbowl.api.tax.record.TaxPlanItemDtos.OwnedPlanItemRequest;
+import com.saladbowl.api.tax.record.TaxPlanItemDtos.PlanItemView;
 import com.saladbowl.api.tax.record.TaxRecordDtos.CardView;
 import com.saladbowl.api.tax.record.TaxRecordDtos.CashView;
 import com.saladbowl.api.tax.record.TaxRecordDtos.TaxYearView;
 import org.springframework.stereotype.Service;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.List;
 import java.util.stream.Stream;
 
 import static com.saladbowl.api.tax.record.TaxRecordService.invalid;
 import static com.saladbowl.api.tax.record.TaxRecordService.requireRowVersion;
 
 /**
- * 지출계획 항목. 모든 쓰기는 요청자의 연도 기록 행을 잠근 뒤 그 기록에 딸린 항목만 다룬다.
- * 그래서 남의 항목과 없는 항목은 같은 404이고, 동시에 추가해도 건수와 합계 상한을 넘지 않는다.
+ * 지출계획 항목. 소유자 행 잠금으로 기록이 없는 해의 계획과 건수·합계 상한을 보호한다.
  */
 @Service
 public class TaxPlanItemService {
@@ -29,41 +32,55 @@ public class TaxPlanItemService {
     private final TaxRecordService records;
     private final TaxPlanItemRepository items;
     private final Clock clock;
+    private final JdbcTemplate jdbc;
 
-    public TaxPlanItemService(TaxRecordService records, TaxPlanItemRepository items, Clock clock) {
+    public TaxPlanItemService(TaxRecordService records, TaxPlanItemRepository items, Clock clock, JdbcTemplate jdbc) {
         this.records = records;
         this.items = items;
         this.clock = clock;
+        this.jdbc = jdbc;
     }
 
     @Transactional
     public TaxYearView add(long userId, int year, PlanItemRequest request) {
-        TaxYearRecord record = records.lockOwned(userId, year);
-        if (items.countByRecordId(record.getId()) >= TaxPlanItemDtos.MAX_ITEMS) {
-            throw invalid("planItems: 한 해에 " + TaxPlanItemDtos.MAX_ITEMS + "건까지만 저장할 수 있어요");
-        }
-        return save(userId, record, new TaxPlanItem(record.getId()), request);
+        lockOwner(userId);
+        records.lockOwned(userId, year);
+        save(userId, year, new TaxPlanItem(userId, year), request, true, true);
+        return records.get(userId, year);
     }
 
     @Transactional
     public TaxYearView update(long userId, int year, long itemId, PlanItemRequest request) {
-        TaxYearRecord record = records.lockOwned(userId, year);
-        TaxPlanItem item = requireItem(record, itemId);
+        lockOwner(userId);
+        records.lockOwned(userId, year);
+        TaxPlanItem item = requireItem(userId, year, itemId);
         requireRowVersion(item.getRowVersion(), request.rowVersion());
         requireRemaining(item);
-        return save(userId, record, item, request);
+        save(userId, year, item, request, true, true);
+        return records.get(userId, year);
     }
 
     @Transactional
     public void delete(long userId, int year, long itemId, long rowVersion) {
-        TaxPlanItem item = requireItem(records.lockOwned(userId, year), itemId);
+        lockOwner(userId);
+        records.lockOwned(userId, year);
+        deleteItem(requireItem(userId, year, itemId), rowVersion);
+    }
+
+    private void deleteItem(TaxPlanItem item, long rowVersion) {
         requireRowVersion(item.getRowVersion(), rowVersion);
         items.delete(item);
     }
 
     @Transactional
     public TaxYearView complete(long userId, int year, long itemId, CompleteRequest request) {
-        TaxPlanItem item = requireItem(records.lockOwned(userId, year), itemId);
+        lockOwner(userId);
+        records.lockOwned(userId, year);
+        completeItem(userId, year, requireItem(userId, year, itemId), request);
+        return records.get(userId, year);
+    }
+
+    private PlanItemView completeItem(long userId, int year, TaxPlanItem item, CompleteRequest request) {
         requireRowVersion(item.getRowVersion(), request.rowVersion());
         requireRemaining(item);
         // 이미 정한 결제수단은 요청 값으로 바꾸지 않는다.
@@ -72,42 +89,134 @@ public class TaxPlanItemService {
         if (method == PaymentMethod.UNDECIDED && item.getDeductionCategory() == DeductionCategory.GENERAL) {
             throw invalid("paymentMethod: 무엇으로 결제했는지 골라 주세요");
         }
-        item.complete(method, completionDate(year, item, records.get(userId, year)));
+        TaxYearView view = records.findOwned(userId, year).map(r -> records.get(userId, year)).orElse(null);
+        item.complete(method, completionDate(year, item, view));
         items.saveAndFlush(item);
-        return records.get(userId, year);
+        return item.toView();
     }
 
     /** 완료를 되돌린다. 완료하면서 정한 결제수단은 그대로 두고, 바꾸려면 항목을 수정한다. */
     @Transactional
     public TaxYearView reopen(long userId, int year, long itemId, long rowVersion) {
-        TaxPlanItem item = requireItem(records.lockOwned(userId, year), itemId);
-        requireRowVersion(item.getRowVersion(), rowVersion);
-        item.reopen();
-        items.saveAndFlush(item);
+        lockOwner(userId);
+        records.lockOwned(userId, year);
+        reopenItem(requireItem(userId, year, itemId), rowVersion);
         return records.get(userId, year);
     }
 
-    private TaxYearView save(long userId, TaxYearRecord record, TaxPlanItem item, PlanItemRequest request) {
-        int year = record.getTaxYear();
+    private PlanItemView reopenItem(TaxPlanItem item, long rowVersion) {
+        requireRowVersion(item.getRowVersion(), rowVersion);
+        item.reopen();
+        items.saveAndFlush(item);
+        return item.toView();
+    }
+
+    @Transactional(readOnly = true)
+    public List<PlanItemView> list(long userId, int year) {
+        return items.findByOwnerIdAndPlannedYearOrderByPlannedMonthAscIdAsc(userId, year).stream()
+                .map(TaxPlanItem::toView).toList();
+    }
+
+    @Transactional
+    public PlanItemView addOwned(long userId, OwnedPlanItemRequest request) {
+        lockOwner(userId);
+        lockYearIfPresent(userId, request.plannedYear());
+        return save(userId, request.plannedYear(), new TaxPlanItem(userId, request.plannedYear()),
+                request.item(), false, true);
+    }
+
+    @Transactional
+    public PlanItemView updateOwned(long userId, long itemId, OwnedPlanItemRequest request) {
+        lockOwner(userId);
+        TaxPlanItem item = requireItem(userId, itemId);
+        lockYearIfPresent(userId, item.getPlannedYear());
+        if (request.plannedYear() != item.getPlannedYear()) {
+            lockYearIfPresent(userId, request.plannedYear());
+        }
+        requireRowVersion(item.getRowVersion(), request.rowVersion());
+        requireRemaining(item);
+        boolean changedMonth = request.plannedYear() != item.getPlannedYear()
+                || request.plannedMonth() != item.getPlannedMonth();
+        return save(userId, request.plannedYear(), item, request.item(), false, changedMonth);
+    }
+
+    @Transactional
+    public void deleteOwned(long userId, long itemId, long rowVersion) {
+        lockOwner(userId);
+        TaxPlanItem item = requireItem(userId, itemId);
+        lockYearIfPresent(userId, item.getPlannedYear());
+        deleteItem(item, rowVersion);
+    }
+
+    @Transactional
+    public PlanItemView completeOwned(long userId, long itemId, CompleteRequest request) {
+        lockOwner(userId);
+        TaxPlanItem item = requireItem(userId, itemId);
+        lockYearIfPresent(userId, item.getPlannedYear());
+        return completeItem(userId, item.getPlannedYear(), item, request);
+    }
+
+    @Transactional
+    public PlanItemView reopenOwned(long userId, long itemId, long rowVersion) {
+        lockOwner(userId);
+        TaxPlanItem item = requireItem(userId, itemId);
+        lockYearIfPresent(userId, item.getPlannedYear());
+        return reopenItem(item, rowVersion);
+    }
+
+    private PlanItemView save(long userId, int year, TaxPlanItem item, PlanItemRequest request,
+                              boolean legacy, boolean changedMonth) {
         if (request.deductionCategory() == DeductionCategory.TRANSIT && TaxLawVersion.algorithmVersionFor(year) >= 2) {
-            throw invalid("deductionCategory: 2027년 귀속부터는 대중교통 구분이 없어요");
+            if (legacy) {
+                throw invalid("deductionCategory: 2027년 귀속부터는 대중교통 구분이 없어요");
+            }
+        }
+        if (!legacy && changedMonth) {
+            YearMonth chosen = YearMonth.of(year, request.plannedMonth());
+            YearMonth now = YearMonth.now(clock.withZone(TaxRecordService.KST));
+            if (chosen.isBefore(now) || chosen.isAfter(YearMonth.of(now.getYear() + 1, 12))) {
+                throw invalid("plannedMonth: 이번 달부터 다음 해 12월까지만 고를 수 있어요");
+            }
         }
         String major = text("categoryMajor", request.categoryMajor(), 100);
         if (major == null) {
             throw invalid("categoryMajor: 대분류를 골라 주세요");
         }
+        item.moveTo(year);
         item.edit(major, text("categoryMinor", request.categoryMinor(), 100),
-                text("description", request.description(), 50), request.deductionCategory(),
+                text("description", request.description(), 50),
+                !legacy && year >= 2027 && request.deductionCategory() == DeductionCategory.TRANSIT
+                        ? DeductionCategory.GENERAL : request.deductionCategory(),
                 request.paymentMethod(), request.amount(), request.plannedMonth());
         items.saveAndFlush(item);
-        if (items.sumAmount(record.getId()) > TaxRecordDtos.MAX_AMOUNT) {
+        if (items.countByOwnerIdAndPlannedYear(userId, year) > TaxPlanItemDtos.MAX_ITEMS) {
+            throw invalid("planItems: 한 해에 " + TaxPlanItemDtos.MAX_ITEMS + "건까지만 저장할 수 있어요");
+        }
+        if (items.sumAmount(userId, year) > TaxRecordDtos.MAX_AMOUNT) {
             throw invalid("amount: 계획 합계가 9,999,999,999,999원을 넘어요");
         }
-        return records.get(userId, year);
+        return item.toView();
     }
 
-    private TaxPlanItem requireItem(TaxYearRecord record, long itemId) {
-        return items.findByIdAndRecordId(itemId, record.getId()).orElseThrow(TaxRecordService::notFound);
+    private TaxPlanItem requireItem(long userId, int year, long itemId) {
+        TaxPlanItem item = requireItem(userId, itemId);
+        if (item.getPlannedYear() != year) {
+            throw TaxRecordService.notFound();
+        }
+        return item;
+    }
+
+    private TaxPlanItem requireItem(long userId, long itemId) {
+        return items.findByIdAndOwnerId(itemId, userId).orElseThrow(TaxRecordService::notFound);
+    }
+
+    private void lockOwner(long userId) {
+        // 잠금 순서는 늘 소유자 → 연도 기록이다. 입력자료 저장은 연도 기록만 잠근다.
+        jdbc.queryForObject("SELECT id FROM users WHERE id = ? FOR NO KEY UPDATE", Long.class, userId);
+    }
+
+    private void lockYearIfPresent(long userId, int year) {
+        records.lockOwnedIfPresent(userId, year);
     }
 
     private static void requireRemaining(TaxPlanItem item) {
@@ -129,7 +238,7 @@ public class TaxPlanItemService {
         }
         LocalDate date = today.getYear() > year ? LocalDate.of(year, 12, 31) : today;
         LocalDate monthEnd = YearMonth.of(year, item.getPlannedMonth()).atEndOfMonth();
-        boolean covered = Stream.concat(view.cards().stream().map(CardView::asOfDate),
+        boolean covered = view != null && Stream.concat(view.cards().stream().map(CardView::asOfDate),
                 Stream.ofNullable(view.cashReceipt()).map(CashView::asOfDate)).anyMatch(asOf -> !asOf.isBefore(monthEnd));
         return covered && monthEnd.isBefore(date) ? monthEnd : date;
     }

@@ -13,6 +13,7 @@
 
 - **소득공제 후속**: ① 그룹 합산(부부·가족의 공제 대상 합산 판단), ② 가계부 거래에서 공제대상액 자동 합산(지금은 카드사·국세청 누계를 직접 입력), ③ 법령 미확인 항목 확인 — D03 중도 입퇴사의 합산 기간, D08 원 단위 처리, D09 취소분의 귀속 시점(지금은 임시 규칙, [구현 계획](superpowers/plans/2026-11-11-tax-implementation.md) "알려진 제약" 12), ④ 연도 목록 API(선택지 3개 밖의 기존 기록 진입).
 - **소득공제 옛 지출계획 정리**: V12가 `tax_spending_plans`의 값을 `tax_plan_items`로 옮기고 옛 표에는 쓰기를 막았다. 옛 웹 화면이 남아 있지 않다고 볼 수 있을 때 옛 표·트리거·`PUT /tax/years/{year}/plan`(410)·`ErrorCode.FORBIDDEN_ORIGIN`을 지운다. 완료한 항목도 100건 한도에 들어가므로, 한도에 닿는 회원이 생기면 완료한 항목을 볼 수 있는 화면이나 한도 조정을 검토한다.
+- **지출계획 호환 열 정리**: V13은 옛 서버의 INSERT를 위해 `tax_plan_items.record_id`와 호환 트리거를 남긴다. 회원 소유 API의 운영 배포를 확인한 뒤 계획 공유 작업에서 둘을 지운다.
 
 ## 인프라
 - **개인 도메인(B안)**: 1차는 Cloudflare Pages 프록시(A안)로 간다. 전환할 때는 쿠키 Path와 SameSite 설정, `VITE_API_BASE_URL`, `CORS_ALLOWED_ORIGINS` 값만 바꾼다.

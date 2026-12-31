@@ -86,7 +86,7 @@ public class TaxRecordService {
         return new SavedYear(false, view(records.saveAndFlush(record)));
     }
 
-    /** 연도 기록과 딸린 카드 자료·현금영수증 자료·지출계획·계획 항목을 지운다(딸린 행은 DB의 ON DELETE CASCADE). */
+    /** 연도 기록과 딸린 입력자료를 지운다. 회원 소유 지출계획은 남는다. */
     @Transactional
     public void deleteYear(long userId, int year, long rowVersion) {
         TaxYearRecord record = lockOwned(userId, year);
@@ -157,9 +157,17 @@ public class TaxRecordService {
         return records.findByOwnerIdAndTaxYear(userId, year).orElseThrow(TaxRecordService::notFound);
     }
 
+    Optional<TaxYearRecord> findOwned(long userId, int year) {
+        return records.findByOwnerIdAndTaxYear(userId, year);
+    }
+
     /** 쓰기용. 연도 기록 행을 잠근다. 딸린 자료의 쓰기도 이 잠금 뒤에서 하므로 한 연도의 쓰기는 차례로 실행된다. */
     TaxYearRecord lockOwned(long userId, int year) {
         return records.findOwnedForUpdate(userId, year).orElseThrow(TaxRecordService::notFound);
+    }
+
+    void lockOwnedIfPresent(long userId, int year) {
+        records.findOwnedForUpdate(userId, year);
     }
 
     private TaxCardStatement requireCard(TaxYearRecord record, long cardId) {
@@ -226,7 +234,7 @@ public class TaxRecordService {
                 record.getWorkStartMonth(), record.getWorkEndMonth(), record.getChildCount(), lawVersion,
                 !Objects.equals(record.getLawVersionId(), currentLawVersionId),
                 cardViews, cashView,
-                planItems.findByRecordIdOrderByPlannedMonthAscIdAsc(record.getId()).stream()
+                planItems.findByOwnerIdAndPlannedYearOrderByPlannedMonthAscIdAsc(record.getOwnerId(), record.getTaxYear()).stream()
                         .map(TaxPlanItem::toView).toList(), SpendingTotals.of(cardRows, cash), blankCount,
                 !cardRows.isEmpty() || cash != null, asOfDates > 1);
     }

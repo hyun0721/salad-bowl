@@ -123,4 +123,26 @@ class SpendingPlanMigrationTest extends IntegrationTest {
         assertThat(jdbc.queryForList("SELECT DISTINCT record_id FROM plan_migration.tax_plan_items", Long.class))
                 .containsExactly(12L);
     }
+
+    @Test
+    void v13RetainsPlansWhenARecordIsDeletedAndSupportsOldInserts() {
+        flyway().load().migrate();
+        assertThat(jdbc.queryForMap("SELECT owner_id, planned_year FROM plan_migration.tax_plan_items WHERE record_id = 12 AND category_major = '생활'"))
+                .containsEntry("owner_id", 2L).containsEntry("planned_year", 2026);
+        jdbc.update("""
+                INSERT INTO plan_migration.tax_plan_items
+                    (record_id, category_major, deduction_category, payment_method, amount, planned_month)
+                VALUES (12, '옛서버', 'GENERAL', 'CREDIT', 100, 9)""");
+        assertThat(jdbc.queryForMap("SELECT owner_id, planned_year FROM plan_migration.tax_plan_items WHERE category_major = '옛서버'"))
+                .containsEntry("owner_id", 2L).containsEntry("planned_year", 2026);
+        jdbc.update("UPDATE plan_migration.tax_plan_items SET planned_year = 2027 WHERE category_major = '옛서버'");
+        assertThat(jdbc.queryForObject("SELECT record_id FROM plan_migration.tax_plan_items WHERE category_major = '옛서버'", Long.class))
+                .isNull();
+        jdbc.update("DELETE FROM plan_migration.tax_year_records WHERE id = 12");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM plan_migration.tax_plan_items WHERE owner_id = 2", Integer.class))
+                .isGreaterThan(0);
+        jdbc.update("DELETE FROM plan_migration.users WHERE id = 2");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM plan_migration.tax_plan_items WHERE owner_id = 2", Integer.class))
+                .isZero();
+    }
 }

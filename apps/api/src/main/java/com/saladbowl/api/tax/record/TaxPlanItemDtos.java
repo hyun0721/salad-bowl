@@ -33,6 +33,23 @@ public final class TaxPlanItemDtos {
             @WholeNumber Long rowVersion) {
     }
 
+    /** 새 경로는 연도를 본문으로 받고 기록이 없어도 저장한다. */
+    public record OwnedPlanItemRequest(
+            @NotNull String categoryMajor,
+            String categoryMinor,
+            String description,
+            @NotNull DeductionCategory deductionCategory,
+            @NotNull PaymentMethod paymentMethod,
+            @NotNull @Min(1) @Max(TaxRecordDtos.MAX_AMOUNT) @WholeNumber Long amount,
+            @NotNull @Min(1000) @Max(9999) @JsonDeserialize(using = WholeIntegerDeserializer.class) Integer plannedYear,
+            @NotNull @Min(1) @Max(12) @JsonDeserialize(using = WholeIntegerDeserializer.class) Integer plannedMonth,
+            @WholeNumber Long rowVersion) {
+        PlanItemRequest item() {
+            return new PlanItemRequest(categoryMajor, categoryMinor, description, deductionCategory,
+                    paymentMethod, amount, plannedMonth, rowVersion);
+        }
+    }
+
     /** paymentMethod는 미정이던 결제수단을 완료하면서 정할 때만 쓴다. 완료한 날짜는 서버가 정하므로 받지 않는다. */
     public record CompleteRequest(PaymentMethod paymentMethod, @NotNull @WholeNumber Long rowVersion) {
     }
@@ -43,6 +60,6 @@ public final class TaxPlanItemDtos {
     /** completedOn이 null이면 남은 계획이다. */
     public record PlanItemView(long id, long rowVersion, String categoryMajor, String categoryMinor,
                                String description, DeductionCategory deductionCategory, PaymentMethod paymentMethod,
-                               long amount, int plannedMonth, LocalDate completedOn) {
+                               long amount, int plannedYear, int plannedMonth, LocalDate completedOn) {
     }
 }
