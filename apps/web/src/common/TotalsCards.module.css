@@ -1,11 +1,11 @@
 .totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
 .embedded { padding: 0; }
-.action { composes: press from './Press.module.css'; }
-.total { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); min-width: 0; min-height: var(--control-height); padding: var(--space-3) 0; border: 0; background: transparent; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.action { composes: press from './Press.module.css'; cursor: pointer; }
+.total { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); min-width: 0; min-height: var(--control-height); padding: var(--space-3) 0; border: 0; background: transparent; font: inherit; color: var(--ink); text-align: left; }
 .total + .total { border-left: 1px solid var(--line); padding-left: var(--space-6); }
 .total:first-child { padding-right: var(--space-6); }
-.total:hover { background: var(--surface-100); }
-.total:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.action:hover { background: var(--surface-100); }
+.action:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .label { font-size: var(--text-sub); font-weight: 500; color: var(--ink-muted); }
 /* 숫자를 가리지 않고, 확대/아주 큰 금액에서는 다음 줄까지 모두 보여 준다. */
 .value { max-width: 100%; overflow-wrap: anywhere; font-size: var(--text-page-title); line-height: 26px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }

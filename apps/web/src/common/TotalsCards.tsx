@@ -7,21 +7,24 @@ export type TotalKind = 'income' | 'expense'
 
 const KINDS: [TotalKind, string][] = [['income', '수입'], ['expense', '지출']]
 
-type Props = { income: number; expense: number; onSelect: (kind: TotalKind) => void; opensDialog?: boolean; embedded?: boolean }
+type Props = { income: number; expense: number; onSelect?: (kind: TotalKind) => void; opensDialog?: boolean; embedded?: boolean }
 
 export default function TotalsCards({ income, expense, onSelect, opensDialog, embedded = false }: Props) {
   const formatters = { income: useAmountFormatter('INCOME'), expense: useAmountFormatter('EXPENSE') }
   const amounts: Record<TotalKind, number> = { income, expense }
   return (
     <div className={`${embedded ? styles.embedded : ui.card} ${styles.totals}`}>
-      {KINDS.map(([kind, label]) => (
-        <button key={kind} type="button" aria-haspopup={opensDialog ? 'dialog' : undefined}
-          aria-label={spokenAmount(`${label} ${formatters[kind](amounts[kind])}`)}
-          className={`${styles.total} ${styles.action}`} onClick={() => onSelect(kind)}>
+      {KINDS.map(([kind, label]) => {
+        const content = <>
           <span className={styles.label}>{label}</span>
           <span className={`${styles.value} ${styles[kind]}`}><AmountText>{formatters[kind](amounts[kind])}</AmountText></span>
-        </button>
-      ))}
+        </>
+        return onSelect ? (
+          <button key={kind} type="button" aria-haspopup={opensDialog ? 'dialog' : undefined}
+            aria-label={spokenAmount(`${label} ${formatters[kind](amounts[kind])}`)}
+            className={`${styles.total} ${styles.action}`} onClick={() => onSelect(kind)}>{content}</button>
+        ) : <div key={kind} className={styles.total}>{content}</div>
+      })}
     </div>
   )
 }
