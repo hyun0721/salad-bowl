@@ -12,7 +12,7 @@ import jakarta.persistence.Table;
 
 import java.time.OffsetDateTime;
 
-/** 회원 x 귀속연도마다 하나인 소득공제 연도 기록. 카드 자료·현금영수증 자료·지출계획이 이 행에 딸린다. */
+/** 회원 x 귀속연도마다 하나인 소득공제 연도 기록. 카드·현금영수증 자료가 딸리며 지출계획은 회원과 연도에 속한다. */
 @Entity
 @Table(name = "tax_year_records")
 public class TaxYearRecord {

@@ -24,8 +24,11 @@ public class TaxPlanItem {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "record_id", nullable = false, updatable = false)
-    private long recordId;
+    @Column(name = "owner_id", nullable = false, updatable = false)
+    private long ownerId;
+
+    @Column(name = "planned_year", nullable = false)
+    private int plannedYear;
 
     @Column(name = "category_major", nullable = false, length = 100)
     private String categoryMajor;
@@ -60,8 +63,9 @@ public class TaxPlanItem {
     protected TaxPlanItem() {
     }
 
-    TaxPlanItem(long recordId) {
-        this.recordId = recordId;
+    TaxPlanItem(long ownerId, int plannedYear) {
+        this.ownerId = ownerId;
+        this.plannedYear = plannedYear;
     }
 
     void edit(String categoryMajor, String categoryMinor, String description, DeductionCategory deductionCategory,
@@ -84,9 +88,13 @@ public class TaxPlanItem {
         completedOn = null;
     }
 
+    void moveTo(int year) {
+        plannedYear = year;
+    }
+
     PlanItemView toView() {
         return new PlanItemView(id, rowVersion, categoryMajor, categoryMinor, description, deductionCategory,
-                paymentMethod, amount, plannedMonth, completedOn);
+                paymentMethod, amount, plannedYear, plannedMonth, completedOn);
     }
 
     public DeductionCategory getDeductionCategory() {
@@ -99,6 +107,14 @@ public class TaxPlanItem {
 
     public int getPlannedMonth() {
         return plannedMonth;
+    }
+
+    public int getPlannedYear() {
+        return plannedYear;
+    }
+
+    boolean isNew() {
+        return id == null;
     }
 
     public LocalDate getCompletedOn() {
