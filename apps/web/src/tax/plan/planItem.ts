@@ -7,6 +7,11 @@ export function itemName(item: PlanItem): string {
   return item.description || item.categoryMinor || item.categoryMajor
 }
 
+/** 예정한 연·월을 `YYYY-MM`으로. */
+export function plannedYearMonth(item: PlanItem): string {
+  return `${item.plannedYear}-${String(item.plannedMonth).padStart(2, '0')}`
+}
+
 /** 분류에 맞춘 공제 구분 제안. */
 export function suggestedCategory(major: string): Category {
   return major === '문화/여가' || major === '문화' ? 'CULTURE' : 'GENERAL'

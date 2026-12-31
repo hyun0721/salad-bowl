@@ -72,7 +72,7 @@ export const sampleTotals = {
 export function planItem(overrides: Partial<PlanItem> = {}): PlanItem {
   return {
     id: 1, rowVersion: 0, categoryMajor: '생활', categoryMinor: '가구/가전', description: '세탁기 교체',
-    deductionCategory: 'GENERAL', paymentMethod: 'UNDECIDED', amount: 1_200_000, plannedMonth: 11, completedOn: null, ...overrides,
+    deductionCategory: 'GENERAL', paymentMethod: 'UNDECIDED', amount: 1_200_000, plannedYear: 2026, plannedMonth: 11, completedOn: null, ...overrides,
   }
 }
 
@@ -118,8 +118,9 @@ export function analysisView(overrides: Partial<TaxAnalysisView> = {}): TaxAnaly
 
 /** GET 분석과 GET 연도 기록. null이면 404(연도 기록 없음)다. 요청 횟수를 센다. */
 export function serveAnalysis(analysis: TaxAnalysisView | null, view: TaxYearView | null = analysis && readyYearView()) {
-  const calls = { analysis: 0, year: 0 }
+  const calls = { analysis: 0, year: 0, plans: 0 }
   server.use(
+    http.get('*/api/plan-items', () => { calls.plans++; return HttpResponse.json(view?.planItems ?? []) }),
     http.get('*/api/tax/years/:year/analysis', () => {
       calls.analysis++
       return analysis ? HttpResponse.json(analysis) : notFound()
