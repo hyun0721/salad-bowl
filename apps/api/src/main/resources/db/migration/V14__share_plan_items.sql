@@ -1,5 +1,24 @@
--- V13과 같은 순서로 먼저 함께 잠근다. 배포 중의 옛 서버(연도 기록→계획 순서)와 교착하지 않는다.
-LOCK TABLE tax_year_records, tax_plan_items IN ACCESS EXCLUSIVE MODE;
+-- 배포 중의 서버는 계획 행→연도 기록(새 경로)과 연도 기록→계획(옛 연도 경로) 두 순서로 잠근다.
+-- 어느 순서로 기다려도 교착할 수 있어, 한 표를 쥔 채 기다리지 않고 둘 다 바로 얻을 때까지 다시 시도한다.
+DO
+$$
+DECLARE
+    deadline TIMESTAMPTZ := clock_timestamp() + INTERVAL '30 seconds';
+BEGIN
+    LOOP
+        BEGIN
+            LOCK TABLE tax_year_records, tax_plan_items IN ACCESS EXCLUSIVE MODE NOWAIT;
+            EXIT;
+        EXCEPTION WHEN lock_not_available THEN
+            -- 블록이 롤백되며 먼저 얻은 잠금도 놓는다.
+            IF clock_timestamp() > deadline THEN
+                RAISE EXCEPTION 'V14: could not lock tax_year_records and tax_plan_items within 30 seconds; another transaction is using them';
+            END IF;
+        END;
+        PERFORM pg_sleep(0.05);
+    END LOOP;
+END
+$$;
 
 -- V13이 남긴 호환 장치를 지운다. 배포돼 있는 서버는 record_id를 쓰지 않는다.
 DROP TRIGGER tax_plan_items_compatibility ON tax_plan_items;

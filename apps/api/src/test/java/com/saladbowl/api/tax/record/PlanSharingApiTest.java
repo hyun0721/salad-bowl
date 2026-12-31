@@ -16,6 +16,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -44,6 +47,8 @@ class PlanSharingApiTest extends IntegrationTest {
     MockMvc mvc;
     @Autowired
     JdbcTemplate jdbc;
+    @Autowired
+    DataSource dataSource;
 
     AuthedUser admin;
     AuthedUser owner;
@@ -161,6 +166,8 @@ class PlanSharingApiTest extends IntegrationTest {
             add(invalid).andExpect(status().isBadRequest());
             update(id, 0, invalid).andExpect(status().isBadRequest());
         }
+        // 상한인 100개는 길이 검사를 지나 멤버십 검사에서 걸린다.
+        add(LongStream.rangeClosed(1001, 1100).boxed().toList().toString()).andExpect(status().isNotFound());
         assertThat(count("tax_plan_items")).isEqualTo(1);
         assertThat(shared(id)).containsExactly(first);
     }
@@ -258,6 +265,33 @@ class PlanSharingApiTest extends IntegrationTest {
             assertThat(shared(id)).hasSize(1);
             assertThat(storedVersion(id)).isEqualTo(1);
         }
+    }
+
+    @Test
+    void savingWaitsForAnUncommittedRemovalAndThenReturnsNotFound() throws Exception {
+        long id = addId(null);
+        try (var pool = Executors.newSingleThreadExecutor(); Connection removal = dataSource.getConnection()) {
+            removal.setAutoCommit(false);
+            int removerPid;
+            try (var statement = removal.createStatement()) {
+                statement.executeUpdate("DELETE FROM group_members WHERE group_id = " + first + " AND user_id = " + owner.id());
+                var rs = statement.executeQuery("SELECT pg_backend_pid()");
+                rs.next();
+                removerPid = rs.getInt(1);
+            }
+            Future<Integer> save = pool.submit(() -> update(id, 0, "[" + first + "]").andReturn().getResponse().getStatus());
+            long deadline = System.nanoTime() + Duration.ofSeconds(20).toNanos();
+            while (jdbc.queryForObject("SELECT count(*) FROM pg_stat_activity WHERE ? = ANY(pg_blocking_pids(pid))",
+                    Integer.class, removerPid) == 0) {
+                assertThat(save.isDone()).as("save finished without waiting").isFalse();
+                assertThat(System.nanoTime()).as("save never waited for the removal").isLessThan(deadline);
+                Thread.onSpinWait();
+            }
+            removal.commit();
+            assertThat(save.get(20, TimeUnit.SECONDS)).isEqualTo(404);
+        }
+        assertThat(shared(id)).isEmpty();
+        assertThat(storedVersion(id)).isZero();
     }
 
     @Test

@@ -11,6 +11,12 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import javax.sql.DataSource;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.time.Duration;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -112,6 +118,50 @@ class PlanSharingMigrationTest extends IntegrationTest {
         jdbc.update("DELETE FROM plan_sharing.tax_year_records WHERE id = 11");
         assertThat(jdbc.update("DELETE FROM plan_sharing.tax_plan_items WHERE category_major = '옛서버' AND row_version = 1"))
                 .isEqualTo(1);
+    }
+
+    /** #148 서버의 새 경로는 계획 행을 먼저, 옛 연도 경로는 연도 기록을 먼저 잠근다. 어느 쪽이 걸쳐 있어도 교착하지 않아야 한다. */
+    @Test
+    void doesNotDeadlockWithAWriterThatLockedThePlanFirst() throws Exception {
+        migrateWhileWriting("tax_plan_items WHERE id = 100", "tax_year_records WHERE id = 10");
+    }
+
+    @Test
+    void doesNotDeadlockWithAWriterThatLockedTheYearFirst() throws Exception {
+        migrateWhileWriting("tax_year_records WHERE id = 10", "tax_plan_items WHERE id = 100");
+    }
+
+    private void migrateWhileWriting(String first, String second) throws Exception {
+        // 풀을 먼저 닫아야 실패했을 때 쓰기 쪽 트랜잭션이 풀려 마이그레이션 스레드가 끝난다.
+        try (var pool = Executors.newSingleThreadExecutor(); Connection writer = dataSource.getConnection()) {
+            writer.setAutoCommit(false);
+            lockRow(writer, first);
+            Future<?> migration = pool.submit(() -> flyway().load().migrate());
+            awaitMigrationLocking(migration);
+            lockRow(writer, second);
+            writer.commit();
+            migration.get(60, TimeUnit.SECONDS);
+        }
+        assertThat(count("SELECT count(*) FROM plan_sharing.flyway_schema_history WHERE version = '14' AND success")).isEqualTo(1);
+    }
+
+    private void lockRow(Connection connection, String row) throws SQLException {
+        try (var statement = connection.createStatement()) {
+            statement.execute("SELECT 1 FROM plan_sharing." + row + " FOR UPDATE");
+        }
+    }
+
+    /** 마이그레이션이 표 잠금에서 기다리거나 다시 시도하려고 쉬는 상태가 보일 때까지 기다린다. */
+    private void awaitMigrationLocking(Future<?> migration) throws InterruptedException {
+        long deadline = System.nanoTime() + Duration.ofSeconds(20).toNanos();
+        while (count("""
+                SELECT count(*) FROM pg_stat_activity
+                WHERE pid <> pg_backend_pid() AND query LIKE '%LOCK TABLE tax_year_records, tax_plan_items%'
+                  AND (wait_event_type = 'Lock' OR wait_event = 'PgSleep')""") == 0) {
+            assertThat(migration.isDone()).as("migration finished before waiting").isFalse();
+            assertThat(System.nanoTime()).as("migration never tried to lock").isLessThan(deadline);
+            Thread.onSpinWait();
+        }
     }
 
     @Test
