@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { Route, Routes, useLocation } from 'react-router'
@@ -7,6 +7,7 @@ import { renderPage as renderSignedIn } from '../test/renderPage'
 import { serveAnalysisByYear } from '../test/taxFixtures'
 import { TaxYearProvider } from '../tax/TaxYearProvider'
 import { AmountMaskProvider } from '../common/AmountMask'
+import { useGroups } from '../groups/GroupProvider'
 import type { TransactionView } from '../transactions/transactionsApi'
 import HomePage from './HomePage'
 
@@ -449,6 +450,10 @@ describe('HomePage', () => {
 
 const groups = [{ groupId: 1, name: '우리집', role: 'ADMIN' }, { groupId: 2, name: '친구', role: 'MEMBER' }]
 const groupSummary = (byCategory = [{ category: '식비', expense: 300 }], income = 0) => ({ month: '2026-09', income, expense: byCategory.reduce((sum, row) => sum + row.expense, 0), byCategory, byMember: [] })
+function GroupSwitch() {
+  const { groups, selectGroup } = useGroups()
+  return groups.map(({ groupId, name }) => <button key={groupId} type="button" onClick={() => selectGroup(groupId)}>{name} 선택</button>)
+}
 async function groupCard(user: ReturnType<typeof renderPage>['user']) {
   await user.click(await screen.findByRole('radio', { name: '그룹' }))
   return screen.getByRole('region', { name: '지난달 지출 랭킹' })
@@ -558,17 +563,61 @@ describe('home group ranking', () => {
       }),
       http.get('*/api/groups/:id/summary/transactions', () => HttpResponse.json([])),
     )
-    const { user, client } = renderPage(<HomePage today={today} />, { groups })
+    const { user } = renderPage(<><GroupSwitch /><HomePage today={today} /></>, { groups })
     const card = await groupCard(user)
     await user.click(await within(card).findByRole('button', { name: /^식비/ }))
     await screen.findByRole('dialog', { name: '식비' })
-    // 그룹 컨텍스트가 바뀌는 경우를 열린 모달 밖 조작 없이 재현한다.
-    client.setQueryData(['groups'], [groups[1]])
+    // user.click은 창 바깥 누르기로 창을 닫을 수 있어 click 이벤트만 보낸다.
+    fireEvent.click(screen.getByRole('button', { name: '친구 선택', hidden: true }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(within(card).getByRole('radio', { name: '그룹' })).toBeChecked()
     expect(within(card).queryByRole('button', { name: /^식비/ })).not.toBeInTheDocument()
     await within(card).findByRole('button', { name: /^교통 ₩ 900/ })
     expect(within(card).getByText(/친구 그룹 합계예요/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '우리집 선택' }))
+    await within(card).findByRole('button', { name: /^식비 ₩ 300/ })
+    expect(within(card).getByText(/우리집 그룹 합계예요/)).toBeInTheDocument()
+    expect(within(card).getByRole('radio', { name: '그룹' })).toBeChecked()
+    expect(within(card).queryByRole('button', { name: /^교통/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('keeps the ranking and the open category when refetching the group list fails', async () => {
+    server.use(
+      http.get('*/api/groups/:id/summary', () => HttpResponse.json(groupSummary())),
+      http.get('*/api/groups/:id/summary/transactions', () => HttpResponse.json([])),
+    )
+    const { user, client } = renderPage(<HomePage today={today} />, { groups })
+    const card = await groupCard(user)
+    await user.click(await within(card).findByRole('button', { name: /^식비/ }))
+    await screen.findByRole('dialog', { name: '식비' })
+    server.use(http.get('*/api/groups', () => new HttpResponse(null, { status: 500 })))
+    await client.invalidateQueries({ queryKey: ['groups'] })
+    await waitFor(() => expect(client.getQueryState(['groups'])?.status).toBe('error'))
+    expect(screen.getByRole('dialog', { name: '식비' })).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: /^식비 ₩ 300/, hidden: true })).toBeInTheDocument()
+    expect(within(card).queryByRole('alert', { hidden: true })).not.toBeInTheDocument()
+  })
+
+  it('refreshes the group ranking after an upload', async () => {
+    let expense = 300
+    server.use(
+      http.get('*/api/groups/:id/summary', () => HttpResponse.json(groupSummary([{ category: '식비', expense }]))),
+      http.post('*/api/imports', () => {
+        expense = 700
+        return HttpResponse.json({ batchId: 1, totalRows: 1, createdRows: 1, updatedRows: 0, unchangedRows: 0 })
+      }),
+    )
+    const { user } = renderPage(<HomePage today={today} />, { groups })
+    const card = await groupCard(user)
+    await within(card).findByRole('button', { name: /^식비 ₩ 300/ })
+    await user.click(screen.getByRole('button', { name: '2026년 9월 미등록, 올리기' }))
+    const upload = await screen.findByRole('dialog', { name: '2026년 9월 데이터 업로드' })
+    await user.upload(upload.querySelector<HTMLInputElement>('input[type="file"]')!, new File(['x'], 'a.xlsx'))
+    await user.click(within(upload).getByRole('button', { name: '업로드' }))
+    await within(upload).findByText('업로드가 끝났어요.')
+    await user.click(within(upload).getByRole('button', { name: '닫기' }))
+    await within(card).findByRole('button', { name: /^식비 ₩ 700/ })
   })
 
   it('opens group category transactions, keeps the empty dialog after deletion and restores fallback focus', async () => {

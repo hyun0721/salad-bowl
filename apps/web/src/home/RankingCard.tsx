@@ -1,17 +1,17 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router'
-import { shiftMonth } from '../common/format'
-import Icon from '../common/Icon'
-import CategoryTransactionsDialog from '../dashboard/CategoryTransactionsDialog'
-import { dashboardApi } from '../dashboard/dashboardApi'
-import { useGroups } from '../groups/GroupProvider'
 import { AmountText, spokenAmount, useAmountFormatter } from '../common/AmountMask'
 import CategoryIcon from '../common/CategoryIcon'
+import { shiftMonth } from '../common/format'
+import Icon from '../common/Icon'
 import SegmentedControl from '../common/SegmentedControl'
 import Skeleton, { SkeletonRegion } from '../common/Skeleton'
 import ui from '../common/ui.module.css'
+import CategoryTransactionsDialog from '../dashboard/CategoryTransactionsDialog'
+import { dashboardApi } from '../dashboard/dashboardApi'
 import { expenseChange } from '../dashboard/expenseChange'
+import { useGroups } from '../groups/GroupProvider'
 import type { TransactionView } from '../transactions/transactionsApi'
 import { MyCategoryDialog, TransactionDetailDialog } from './MonthTransactionDialogs'
 import { categoryTotals, majorName, topCategories, topTransactions } from './ranking'
@@ -75,8 +75,7 @@ function GroupRanking({ groupId, name, month, fallbackFocus }: {
   const summary = useQuery({ queryKey: ['summary', groupId, month], queryFn: () => dashboardApi.summary(groupId, month) })
   const previousMonth = shiftMonth(month, -1)
   const previous = useQuery({ queryKey: ['summary', groupId, previousMonth], queryFn: () => dashboardApi.summary(groupId, previousMonth) })
-  const categories = (summary.data?.byCategory ?? []).map(({ category: name, expense: amount }) => ({ name, amount }))
-    .filter(({ amount }) => amount > 0).sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name, 'ko')).slice(0, 5)
+  const categories = topCategories((summary.data?.byCategory ?? []).map(({ category, expense }) => [category, expense]))
   const before = !previous.isError && previous.data && (previous.data.income !== 0 || previous.data.byCategory.length > 0)
     ? new Map(previous.data.byCategory.map(({ category, expense }) => [category, expense])) : null
   return <>
@@ -95,11 +94,11 @@ function GroupRanking({ groupId, name, month, fallbackFocus }: {
 function GroupRankingContent({ month, fallbackFocus }: Pick<Props, 'month' | 'fallbackFocus'>) {
   const { groups, selectedGroupId, isLoading, isError, retry } = useGroups()
   if (isLoading) return <RankingRowsSkeleton />
-  if (isError) return <GroupError retry={retry} />
   const group = groups.find(({ groupId }) => groupId === selectedGroupId)
+  if (!group && isError) return <GroupError retry={retry} />
   if (!group) return <div className={ui.pageHeader}>
     <p className={ui.status}>그룹에 속하면 그룹 지출 랭킹을 볼 수 있어요.</p>
-    <Link to="/groups" className={ui.button}>그룹 만들기</Link>
+    <Link to="/groups" className={`${ui.button} ${ui.linkButton}`}>그룹 만들기</Link>
   </div>
   return <GroupRanking key={group.groupId} groupId={group.groupId} name={group.name} month={month} fallbackFocus={fallbackFocus} />
 }
@@ -118,7 +117,7 @@ export default function RankingCard({ month, transactions, previous, fallbackFoc
   const [mode, setMode] = useState('category')
   const [category, setCategory] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<number | null>(null)
-  const categories = useMemo(() => topCategories(transactions), [transactions])
+  const categories = useMemo(() => topCategories(categoryTotals(transactions)), [transactions])
   const expenses = useMemo(() => topTransactions(transactions), [transactions])
   const before = useMemo(() => previous?.length ? categoryTotals(previous) : null, [previous])
   const byCategory = mode === 'category'
