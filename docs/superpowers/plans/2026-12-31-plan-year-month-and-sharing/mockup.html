@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>예정한 달 선택과 계획 공유 DB</title>
+<meta name="claude:search" content="가계부 앱 지출계획의 수정 시안. 예정한 달을 연도와 월로 고르는 두 가지 입력 방식을 눌러 비교하고, 지출계획을 그룹과 공유하기 위한 논리 ERD와 속성표, 공유 단위 비교를 본다. UI mockup, database design.">
+<style>
+:root{color-scheme:light dark;--s1:light-dark(#f4f4f0,#151815);--s0:light-dark(#fff,#1e221f);--ink:light-dark(#1e2420,#eceeeb);--mut:light-dark(#555b56,#a9afaa);--line:light-dark(#dcdcd5,#353b36);--brand:light-dark(#2f6b4f,#6fbf94);--tint:light-dark(#e6efe9,#22352a);--on:light-dark(#fff,#0f1a13);--pend:light-dark(#8a5420,#e3a560);--soft:light-dark(#a9c8b8,#3f6b55);--page:light-dark(#fff,#0e100e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.6 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+.wrap{max-width:1240px;margin:auto;padding:32px 20px}
+.wrap>h1{font-size:34px;line-height:1.2;margin:0 0 10px}
+.wrap h2.sec{font-size:24px;line-height:1.3;margin:48px 0 6px}
+.lead{max-width:70ch;margin:0 0 8px}.small{font-size:14px;color:var(--mut)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,343px),1fr));gap:28px 24px;margin-top:20px;align-items:start}
+figure{margin:0;max-width:390px;width:100%}
+figcaption{margin-bottom:10px}figcaption b{display:block;font-size:17px}figcaption span{font-size:14px;color:var(--mut);display:block}
+figcaption i{font-style:normal;font-size:13px;font-weight:700;color:var(--on);background:var(--brand);border-radius:6px;padding:1px 7px;margin-left:6px}
+/* 앱 화면: 앱의 토큰 값을 그대로 쓴다 */
+.ph{border:1px solid var(--line);border-radius:26px;overflow:hidden;background:var(--s1);font-size:13px;line-height:19px;display:flex;flex-direction:column}
+.ph .in{padding:12px 8px 14px;display:flex;flex-direction:column;gap:6px}
+.ph .hd{display:flex;justify-content:space-between;align-items:center;padding:12px 12px 0;font-size:18px;font-weight:700}
+.yr{font-size:16px;font-weight:600;display:flex;align-items:center;gap:12px;min-height:36px;padding-left:8px}
+.tabs{display:flex;gap:20px;border-bottom:1px solid var(--line)}.tabs span{padding:12px 0;color:var(--mut);font-weight:500}.tabs .on{color:var(--ink);font-weight:700;box-shadow:inset 0 -2px var(--brand)}
+.seg{display:flex;gap:2px;padding:2px;background:var(--line);border-radius:8px}
+.seg>*{flex:1;min-height:40px;display:grid;place-items:center;border:0;border-radius:6px;background:none;color:var(--ink);font:inherit;padding:0 4px;cursor:pointer;text-align:center}
+.seg>span{cursor:default}.seg .on,.seg [aria-checked=true]{background:var(--s0);font-weight:700;box-shadow:0 1px 2px #0003}
+.card{background:var(--s0);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.card h3{margin:0;font-size:16px;line-height:24px}
+.ph p{margin:0}.m{color:var(--mut);font-size:12px;line-height:18px}
+.btn{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--s0);color:var(--ink);font:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.pri{border:0;background:var(--brand);color:var(--on);font-weight:700}.cta{min-height:48px;width:100%}
+.btw{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.big{font-size:18px;line-height:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.mon{padding:12px 8px 4px;font-size:12px;color:var(--mut);display:flex;justify-content:space-between}.mon b{color:var(--ink);font-weight:600}
+.li{background:var(--s0);border-radius:14px;overflow:hidden}
+.it{display:grid;grid-template-columns:38px 1fr auto;gap:0 10px;padding:9px 12px;align-items:center;border-top:1px solid var(--line)}.it:first-child{border:0}
+.ic{width:38px;height:38px;border-radius:12px;background:var(--tint);color:var(--brand);display:grid;place-items:center}
+.it b{display:block;font-size:14px}.it .amt{font-size:15px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.it .x{border:0;background:none;color:var(--mut);font:inherit;font-size:12px;min-height:28px;cursor:pointer;padding:0}
+.rec{grid-column:2/-1;margin-top:3px;font-size:12px;color:var(--brand);font-weight:600}.rec.n{color:var(--mut);font-weight:400}
+.past{opacity:.65}
+label.f,.f{display:flex;flex-direction:column;gap:3px}.f>span{font-size:12px;color:var(--mut);font-weight:500}
+.f input,.f select{min-height:44px;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--s0);color:var(--ink);font:16px/1.3 inherit;font-family:inherit;padding:0 8px}
+.f input.won{text-align:right;font-variant-numeric:tabular-nums}
+.sheet{background:var(--s0);padding:4px 16px 16px;display:flex;flex-direction:column;gap:12px}
+.sheet .btw{min-height:44px}.sheet h3{margin:0;font-size:16px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.chips button{min-height:56px;border:1px solid var(--line);border-radius:8px;background:var(--s0);color:var(--ink);font:inherit;cursor:pointer;padding:4px}
+.chips button small{display:block;font-size:11px;color:var(--mut)}
+.chips [aria-pressed=true]{border-color:var(--brand);background:var(--tint);font-weight:700}
+.q{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+:is(button,input,select):focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.st{padding:10px 0;border-top:1px solid var(--line)}.st:first-of-type{border:0}
+.st dt,.st .t{font-weight:700}.r{text-align:right;font-variant-numeric:tabular-nums}
+.bar{position:relative;height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:6px 0 4px}.bar i{position:absolute;inset:0 auto 0 0;background:var(--brand)}.bar i.e{background:var(--soft)}
+.key{display:flex;gap:14px;font-size:12px;color:var(--mut)}.key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;background:var(--brand)}.key .e{background:var(--soft)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:9px 0 9px 6px;border-top:1px solid var(--line);text-align:right;vertical-align:top}th:first-child,td:first-child{text-align:left;font-weight:700;padding-left:0}thead th{border:0;color:var(--mut);font-size:12px;font-weight:500}td small{display:block;color:var(--mut);font-size:12px}
+.con{background:var(--tint);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:3px}.con .big{color:var(--brand)}
+.bot{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);background:var(--s0);margin-top:auto;font-size:11px;color:var(--mut);text-align:center}.bot span{padding:18px 0}.bot .on{color:var(--brand);font-weight:700;box-shadow:inset 0 3px var(--brand)}
+.est{font-size:12px;font-weight:600;color:var(--pend)}
+@media(max-width:480px){.wrap{padding:24px 16px}.wrap>h1{font-size:28px}}
+.ck{width:44px;height:44px;border:0;background:none;color:var(--brand);display:grid;place-items:center;cursor:pointer;padding:0;margin-left:-8px}.ck i{width:22px;height:22px;border:2px solid var(--mut);border-radius:6px}
+.ck:hover i{border-color:var(--brand);background:var(--tint)}
+.it.k{grid-template-columns:36px 1fr auto}.ask{grid-column:1/-1;background:var(--tint);border-radius:8px;padding:8px 10px;margin:4px 0 2px;display:flex;flex-direction:column;gap:6px}.ask div{display:grid;grid-template-columns:1fr 1fr auto;gap:6px}
+.g{border:1px dashed var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}.g .btn{align-self:flex-end}
+.warn{color:var(--pend);font-weight:600}.lnk{border:0;background:none;color:var(--brand);font:inherit;font-weight:600;min-height:44px;cursor:pointer;padding:0 4px}
+.erd{overflow-x:auto;margin-top:20px;border:1px solid var(--line);border-radius:14px;background:var(--s1)}.erd svg{display:block;width:100%;min-width:1000px}
+.erd text{fill:var(--ink);font-size:14px}.erd .k{fill:var(--mut);font-size:12px}.erd .h{font-weight:700;font-size:15px}.erd .bx{fill:var(--s0);stroke:var(--mut)}.erd .new .bx{stroke:var(--brand);stroke-width:2.5}.erd .hb{fill:var(--line)}.erd .new .hb{fill:var(--brand)}.erd .new .h{fill:var(--on)}.erd .old .bx{stroke-dasharray:6 5}.erd .rl{fill:none;stroke:var(--ink);stroke-width:1.5}.erd .o{fill:var(--s1);stroke:var(--ink);stroke-width:1.5}
+.tw{overflow-x:auto;margin-top:20px}.tw table{min-width:680px;font-size:15px}.tw :is(td,th),.tw :is(td,th):first-child{text-align:left;padding:9px 12px 9px 0;font-weight:400}.tw th,.tw th:first-child{font-size:14px}.tw td:first-child{font-weight:700}
+
+.erd .chg .bx{stroke:var(--ink);stroke-width:2.5}
+.ph{position:relative}.fld{min-height:44px;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--s0);color:var(--ink);font:16px/1.3 inherit;font-family:inherit;padding:0 12px;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+.fld svg,.nv svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.fld svg{color:var(--mut)}
+.fake{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 12px;display:flex;align-items:center;font-size:16px}
+.dim{position:absolute;inset:0;background:#0006;display:flex;align-items:flex-end}.dim[hidden]{display:none}.dim .sheet{width:100%;border-radius:20px 20px 0 0;padding-top:12px}
+.nv{width:44px;height:44px;border:0;background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer;border-radius:8px}.nv:disabled{opacity:.3;cursor:default}
+.mg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.mg button{min-height:48px;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:15px;cursor:pointer}.mg button:hover:enabled{background:var(--s1)}.mg [aria-pressed=true]{background:var(--brand)!important;color:var(--on);font-weight:700}.mg button:disabled{color:var(--mut);opacity:.45;cursor:default}
+.stp{display:grid;grid-template-columns:44px 1fr 44px;gap:6px;align-items:center}.stp .nv{border:1px solid var(--line)}
+.note{background:var(--tint);border-radius:8px;padding:6px 6px 6px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+ul.pt{max-width:75ch;padding-left:20px;margin:12px 0}ul.pt li{margin:5px 0}
+@media(max-width:600px){.tw table{min-width:0}.tw thead{display:none}.tw tr{display:block;border-top:1px solid var(--line);padding:10px 0}.tw td,.tw td:first-child{display:block;border:0;padding:2px 0!important}.tw td[data-l]::before{content:attr(data-l) ": ";color:var(--mut)}}
+</style></head><body><main class="wrap">
+<h1>예정한 달 선택과 계획 공유 DB</h1>
+<p class="lead">정할 것은 두 가지예요. 예정한 달을 고르는 방식과, 그룹에 공유하는 단위예요. 아직 앱과 DB는 바꾸지 않았어요.</p>
+<p class="small">화면의 금액과 내용은 가짜 자료예요. 오늘을 2026년 12월로 두었어요.</p>
+<h2 class="sec">1. 예정한 달을 연도까지 골라요</h2>
+<p class="lead">입력칸을 눌러 보세요. 두 안 모두 이번 달부터 다음 해 12월까지 고를 수 있어요.</p>
+<div class="row">
+<figure><figcaption><b>A안: 연·월 선택 창<i>추천</i></b><span>연도를 넘기고 열두 달 중 하나를 눌러요. 기준일을 고르는 달력과 같은 모양이고, 모든 기기에서 똑같이 보여요.</span></figcaption>
+<div class="ph"><div class="sheet" style="padding-top:12px"><div class="btw"><h3>지출계획 추가</h3><span class="m">닫기</span></div>
+<div class="f"><span>금액</span><div class="fake" style="justify-content:flex-end">450,000</div></div>
+<div class="f"><span id="la">예정한 달</span><button class="fld" id="fa" aria-labelledby="la va"><span id="va"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg></button></div>
+<div class="f"><span>내용</span><div class="fake">봄 여행 숙소</div></div><div class="f"><span>결제수단</span><div class="fake">신용카드</div></div>
+<button class="btn pri cta" id="sv">저장</button></div>
+<div class="dim" id="dm" hidden><div class="sheet" role="dialog" aria-label="예정한 달"><div class="btw"><h3>예정한 달</h3><button class="nv" id="cl" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="btw"><button class="nv" id="yp" aria-label="이전 해"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="yy" class="big" aria-live="polite"></b><button class="nv" id="yn" aria-label="다음 해"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+<div class="mg" id="mg"></div></div></div></div></figure>
+<figure><figcaption><b>B안: 기존 월 이동 부품</b><span>대시보드의 월 이동 단추를 그대로 써요. 가운데를 누르면 기기의 월 선택기가 열려요. 기기마다 모양이 다르고, 일부 브라우저에서는 2027-03처럼 직접 적어야 해요.</span></figcaption>
+<div class="ph"><div class="sheet" style="padding-top:12px"><div class="btw"><h3>지출계획 추가</h3><span class="m">닫기</span></div>
+<div class="f"><span>금액</span><div class="fake" style="justify-content:flex-end">450,000</div></div>
+<div class="f"><span>예정한 달</span><div class="stp"><button class="nv" id="mp" aria-label="이전 달"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><input type="month" id="mi" aria-label="예정한 달" min="2026-12" max="2027-12"><button class="nv" id="mn" aria-label="다음 달"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div></div>
+<div class="f"><span>내용</span><div class="fake">봄 여행 숙소</div></div><div class="f"><span>결제수단</span><div class="fake">신용카드</div></div>
+<button class="btn pri cta" id="sb">저장</button></div></div></figure>
+<figure><figcaption><b>다른 해로 저장한 뒤 (공통)</b><span>보고 있던 연도는 그대로 두고, 저장한 해로 가는 단추를 보여줘요. 왼쪽에서 달을 바꿔 저장하면 여기도 바뀌어요.</span></figcaption>
+<div class="ph"><div class="in" style="padding-top:14px"><div class="yr">2026년 귀속</div><div class="tabs"><span>분석</span><span>입력자료</span><span class="on">지출계획</span></div>
+<div id="nt" aria-live="polite"></div><div id="ls"></div></div></div></figure></div>
+<ul class="pt"><li>지금은 연도별 총급여를 입력해야 그 해의 계획을 저장할 수 있어요. 아래처럼 계획을 회원 소유로 옮기면 <b>총급여가 없는 해에도 계획을 적을 수 있어요.</b> 소득공제 예상과 추천은 지금처럼 총급여를 넣은 해에만 나와요.</li>
+<li>적어 둔 계획도 수정 창에서 다른 해로 옮길 수 있어요. 대중교통 공제 구분은 2026년까지만 있어서, 2027년으로 옮기면 일반으로 바꾸고 알려줘요.</li>
+<li>이미 지난 달은 새로 고를 수 없어요. 지금은 지난해 귀속을 볼 때 지난해의 달을 고를 수 있는데, 이 동작이 없어져요.</li></ul>
+<h2 class="sec">2. 그룹 공유 논리 ERD</h2>
+<p class="lead">추천은 계획을 하나씩 골라 공유하는 방식이에요. 새 표는 <b>계획 공유</b> 하나이고, 지출계획 항목은 연도 기록에서 떼어 회원에게 바로 연결해요.</p>
+<div class="erd" tabindex="0" role="region" aria-label="논리 ERD"><svg id="erd" viewBox="0 0 1180 665" role="img" aria-label="회원은 연도 기록, 지출계획 항목, 그룹 멤버를 여러 개 가진다. 그룹은 그룹 멤버를 여러 명 가진다. 지출계획 항목과 그룹 멤버는 각각 계획 공유를 여러 건 가진다."></svg></div>
+<p class="small">초록 테두리는 새 표, 굵은 테두리는 속성이 바뀌는 표예요. 선 끝의 갈래는 여러 건, 동그라미는 없을 수도 있다는 뜻이에요.</p>
+<div class="tw"><table><thead><tr><th>표</th><th>속성</th><th>규칙</th></tr></thead><tbody id="at"></tbody></table></div>
+<h2 class="sec">3. 공유 단위를 비교했어요</h2>
+<div class="tw"><table><thead><tr><th>방식</th><th>DB 변경</th><th>좋은 점</th><th>아쉬운 점</th></tr></thead><tbody id="op"></tbody></table></div>
+<h2 class="sec">4. 공유할 때 지키는 것</h2>
+<ul class="pt">
+<li><b>기본은 비공개예요.</b> 거래 공개 설정은 기본값이 켜짐이라 계획에 재사용하지 않아요. 지금 있는 계획도 모두 비공개로 남아요.</li>
+<li><b>멤버에게 보이는 것:</b> 작성자, 분류, 내용, 금액, 예정한 연·월, 완료 여부.</li>
+<li><b>보내지 않는 것:</b> 총급여, 공제 구분, 결제수단, 예상과 추천 결과. 화면에서 가리는 것이 아니라 서버 응답에서 빼요.</li>
+<li><b>수정, 완료, 삭제는 작성자만</b> 할 수 있어요. 그룹 관리자도 볼 수만 있어요.</li>
+<li><b>그룹을 나가거나 내보내지면 공유도 함께 지워져요.</b> 계획은 작성자에게 남고, 다시 들어와도 자동으로 공유되지 않아요.</li>
+<li>새 표에는 Supabase 외부 접속용 권한(anon, authenticated)을 주지 않아요. 지금은 Data API가 꺼져 있지만, 나중에 켜져도 새어 나가지 않게 해요.</li></ul>
+<p class="small">확인한 것: 가짜 자료를 넣은 로컬 PostgreSQL 16에서 기존 계획 이전, 남의 계획 공유 거절, 속하지 않은 그룹에 공유 거절, 그룹 탈퇴·계획 삭제·그룹 삭제·회원 탈퇴 때의 공유 정리를 시험했고 모두 설계대로 동작했어요. 서버 응답과 권한 회수는 아직 만들지 않아 시험하지 않았어요.</p>
+<h2 class="sec">5. 적용 순서</h2>
+<ul class="pt"><li><b>먼저:</b> 연·월 선택과 계획의 회원 소유 이전. 기존 계획의 회원과 연도는 연도 기록에서 채워요. 배포 중에 옛 서버가 잠시 함께 돌기 때문에, 연도 기록 연결은 다음 배포에서 지워요.</li>
+<li><b>공유 화면을 정할 때:</b> 계획 공유 표와 그룹 조회. 쓰는 화면이 없는 표를 운영에 미리 만들지 않아요.</li>
+<li><b>추후 과제:</b> 그룹 소득공제. 총급여처럼 민감한 자료가 필요해 별도 동의와 설계가 있어야 해요. 계획 공유가 그 동의를 대신하지 않아요.</li>
+<li><b>달라지는 동작:</b> 지금은 연도 기록을 지우면 그 해의 지출계획도 지워져요. 옮긴 뒤에는 계획이 남고, 삭제 안내 문구도 함께 고쳐요.</li></ul>
+</main><script>{
+const $=i=>document.getElementById(i),N=[2026,12],K=[2027,12];let v=[2027,3],y=2027,done=[2027,3];const t=([a,b])=>a+'년 '+b+'월',num=a=>a[0]*12+a[1],ok=a=>num(a)>=num(N)&&num(a)<=num(K);
+const draw=()=>{$('va').textContent=t(v);$('yy').textContent=y+'년';$('yp').disabled=y<=N[0];$('yn').disabled=y>=K[0];$('mi').value=v[0]+'-'+String(v[1]).padStart(2,'0');$('mp').disabled=num(v)<=num(N);$('mn').disabled=num(v)>=num(K);
+$('mg').innerHTML=[...Array(12)].map((_,i)=>`<button data-m="${i+1}" aria-pressed="${y===v[0]&&i+1===v[1]}" ${ok([y,i+1])?'':'disabled'}>${i+1}월</button>`).join('');
+const other=done[0]!==2026;$('nt').innerHTML=other?`<div class="note"><span>${t(done)} 계획으로 저장했어요.</span><span class="lnk" style="align-content:center">${done[0]}년 보기</span></div>`:'';
+const it=(a,b,c)=>`<div class="it k"><button class="ck" aria-label="${a} 지출 완료"><i></i></button><div><b>${a}</b><span class="m">${b}</span></div><span class="amt">${c}원</span></div>`;
+$('ls').innerHTML=`<div class="card"><div class="btw"><h3>남은 계획 ${other?1:2}건</h3><span class="btn pri">+ 추가</span></div><span class="big">${other?'180,000':'630,000'}원</span></div><div class="mon"><b>12월</b></div><div class="li">${it('겨울 코트','쇼핑 › 의류 · 신용카드','180,000')}${other?'':it('봄 여행 숙소','여행/숙박 › 숙박 · 신용카드','450,000')}</div>`};
+const shut=()=>{$('dm').hidden=true;$('fa').focus()};
+$('fa').onclick=()=>{y=v[0];$('dm').hidden=false;draw();$('mg').querySelector('[aria-pressed=true]').focus()};$('cl').onclick=shut;$('dm').onclick=e=>{if(e.target===$('dm'))shut()};$('dm').onkeydown=e=>{if(e.key==='Escape')shut()};
+$('yp').onclick=()=>{y--;draw()};$('yn').onclick=()=>{y++;draw()};$('mg').onclick=e=>{const m=e.target.dataset.m;if(m){v=[y,+m];draw();shut()}};
+const mv=d=>{const n=num(v)-1+d;v=[Math.floor(n/12),n%12+1];draw()};$('mp').onclick=()=>mv(-1);$('mn').onclick=()=>mv(1);$('mi').onchange=e=>{const a=e.target.value.split('-').map(Number);if(a.length===2&&ok(a))v=a;draw()};
+$('sv').onclick=$('sb').onclick=()=>{done=v;draw()};draw();
+const td=(r,h)=>r.map(a=>`<tr>${a.map((c,i)=>`<td${i?` data-l="${h[i]}"`:''}>${c}</td>`).join('')}</tr>`).join('');
+$('at').innerHTML=td([
+['지출계획 항목 (변경)','회원 번호, 예정 연도 추가. 연도 기록 번호 제거.','둘 다 필수. 회원당 한 해 100건 제한은 그대로예요.'],
+['계획 공유 (신규)','항목 번호, 그룹 번호, 작성자 회원 번호, 공유한 때','항목과 그룹이 함께 기본 키라 같은 그룹에 두 번 공유되지 않아요.'],
+['계획 공유 → 지출계획 항목','항목 번호 + 작성자 회원 번호','내 계획만 공유할 수 있어요. 계획을 지우면 공유도 지워져요.'],
+['계획 공유 → 그룹 멤버','그룹 번호 + 작성자 회원 번호','내가 속한 그룹에만 공유할 수 있어요. 그룹에서 빠지면 공유도 지워져요.'],
+['연도 기록','변경 없음','예상과 추천은 같은 회원, 같은 연도의 계획을 찾아 계산해요.']],['','속성','규칙']);
+$('op').innerHTML=td([
+['계획마다 고르기 (추천)','표 1개 추가','선물이나 개인 지출은 빼고 여행 계획만 보여줄 수 있어요. 그룹마다 다르게 공유할 수 있어요.','계획을 적을 때 공유할지 한 번 더 골라야 해요.'],
+['멤버별 전체 공개','그룹 멤버에 계획 공개 여부 추가 (기본 꺼짐)','한 번 켜면 끝이에요. 거래 공개와 방식이 같아요.','숨기고 싶은 계획까지 모두 보여요. 앞으로 적는 계획도 자동으로 공개돼요.'],
+['그룹이 함께 쓰는 계획','계획의 주인을 회원 또는 그룹으로 나눔','멤버가 같은 계획을 함께 고칠 수 있어요.','누구의 소득공제에 넣을지, 작성자가 나가면 어떻게 할지 규칙이 더 필요해요.']],['','DB 변경','좋은 점','아쉬운 점']);
+const T=[
+[20,190,240,'회원','',[['PK','회원 번호']]],
+[430,20,290,'연도 기록','',[['PK','연도 기록 번호'],['FK','회원 번호'],['','귀속연도'],['','총급여 등 기본정보']]],
+[430,190,290,'지출계획 항목 (변경)','chg',[['PK','항목 번호'],['FK','회원 번호 (추가)'],['','예정 연도 (추가)'],['','예정한 달'],['','대분류·소분류'],['','내용 (선택)'],['','예상 금액'],['','공제 구분·결제수단'],['','완료한 날짜 (선택)'],['','수정 버전']]],
+[430,500,290,'그룹 멤버','',[['PK','멤버 번호'],['FK','그룹 번호'],['FK','회원 번호'],['','역할·거래 공개 여부']]],
+[20,500,240,'그룹','',[['PK','그룹 번호'],['','그룹 이름']]],
+[880,300,280,'계획 공유 (신규)','new',[['PK·FK','항목 번호'],['PK·FK','그룹 번호'],['FK','작성자 회원 번호'],['','공유한 때']]]];
+ const box=([x,y,w,n,c,a])=>`<g class="${c}"><rect class="bx" x="${x}" y="${y}" width="${w}" height="${40+a.length*25}" rx="6"/><rect class="hb" x="${x+1}" y="${y+1}" width="${w-2}" height="31" rx="5"/><text class="h" x="${x+12}" y="${y+22}">${n}</text>${a.map(([k,t],i)=>`<text class="k" x="${x+12}" y="${y+54+i*25}">${k}</text><text x="${x+60}" y="${y+54+i*25}">${t}</text>`).join('')}</g>`;
+ const one=(x,y,d)=>`<path class="rl" d="M${x+d*10} ${y-7}v14M${x+d*15} ${y-7}v14"/>`,zo=(x,y,d)=>`<path class="rl" d="M${x+d*10} ${y-7}v14"/><circle class="o" cx="${x+d*21}" cy="${y}" r="5"/>`,many=(x,y,d)=>`<path class="rl" d="M${x+d*14} ${y}L${x} ${y-8}M${x+d*14} ${y}L${x} ${y+8}"/><circle class="o" cx="${x+d*20}" cy="${y}" r="5"/>`;
+ const ln=(x1,y1,m,x2,y2,a,b)=>`<path class="rl" d="M${x1} ${y1}H${m}V${y2}H${x2}"/>`+a(x1,y1,1)+b(x2,y2,-1);
+
+$('erd').innerHTML=ln(260,210,345,430,60,one,many)+ln(260,225,345,430,235,one,many)+ln(260,240,345,430,530,one,many)+ln(260,585,345,430,585,one,many)+ln(720,350,800,880,350,one,many)+ln(720,560,800,880,410,one,many)+T.map(box).join('');
+}</script></body></html>
