@@ -92,30 +92,13 @@ public final class TaxRecordDtos {
     public record CashView(long rowVersion, LocalDate asOfDate, String memo, CashAmounts amounts, int blankCount) {
     }
 
-    public record PlanRow(
-            @NotNull @Min(0) @Max(MAX_AMOUNT) @WholeNumber Long creditFixed,
-            @NotNull @Min(0) @Max(MAX_AMOUNT) @WholeNumber Long debitFixed,
-            @NotNull @Min(0) @Max(MAX_AMOUNT) @WholeNumber Long flexible) {
-    }
-
-    public record PlanRequest(
-            @NotNull @Valid PlanRow general,
-            @NotNull @Valid PlanRow market,
-            @NotNull @Valid PlanRow transit,
-            @NotNull @Valid PlanRow culture,
-            @WholeNumber Long rowVersion) {
-    }
-
-    public record PlanView(long rowVersion, PlanRow general, PlanRow market, PlanRow transit, PlanRow culture) {
-    }
-
     /** 연도 기록이 기억하는 세법 버전. childTiersApply는 웹이 자녀등 입력란을 보일지 판단하는 값이다. */
     public record LawVersionRef(long id, int versionNo, OffsetDateTime appliedAt, boolean childTiersApply) {
     }
 
     /** 연도 기록 묶음. 모든 조회·저장 응답이 이 모양이다.
      * newerLawVersion은 기록 버전과 현재 적용 버전이 다른지 나타낸다.
-     * plan은 옛 12칸 계획이고 null이면 저장된 것이 없다. planItems는 예정한 달 순서다. */
+     * planItems는 예정한 달 순서다. */
     public record TaxYearView(
             int taxYear,
             long rowVersion,
@@ -127,7 +110,6 @@ public final class TaxRecordDtos {
             boolean newerLawVersion,
             List<CardView> cards,
             CashView cashReceipt,
-            PlanView plan,
             List<PlanItemView> planItems,
             SpendingTotals totals,
             int blankCount,

@@ -56,11 +56,13 @@ tax_call() {
   cat "$response"
   rm -f "$response"
 }
+# 2027년 귀속부터는 대중교통 구분이 없어 공제율을 비운다.
+if (( tax_year <= 2026 )); then rate_transit=40; else rate_transit=null; fi
 law=$(tax_call -H "$auth" -H "$json" -d "{\"taxYear\":$tax_year}" "$WEB/api/tax/admin/law-versions")
 law_id=$(field id <<<"$law")
 law=$(tax_call -X PUT -H "$auth" -H "$json" "$WEB/api/tax/admin/law-versions/$law_id" -d "{
   \"rowVersion\":$(field rowVersion <<<"$law"), \"minSpendRatePct\":25, \"bracketBoundary\":70000000,
-  \"rateCreditPct\":15, \"rateDebitCashPct\":30, \"rateCulturePct\":30, \"rateMarketPct\":40, \"rateTransitPct\":40,
+  \"rateCreditPct\":15, \"rateDebitCashPct\":30, \"rateCulturePct\":30, \"rateMarketPct\":40, \"rateTransitPct\":$rate_transit,
   \"basicLimitLow\":[3000000,3500000,4000000], \"basicLimitHigh\":[2500000,2750000,3000000],
   \"extraLimitLow\":3000000, \"extraLimitHigh\":2000000,
   \"basisLawName\":\"조세특례제한법\", \"basisArticle\":\"제126조의2\", \"basisUrl\":\"https://www.law.go.kr\",
@@ -76,9 +78,15 @@ tax_call -H "$auth" -H "$json" "$tax/cards" -d "{\"issuerName\":\"B카드\",\"as
   \"debitGeneral\":2000000,\"debitMarket\":200000,\"debitTransit\":300000,\"debitCulture\":100000}}" >/dev/null
 tax_call -X PUT -H "$auth" -H "$json" "$tax/cash-receipt" \
   -d "{\"asOfDate\":\"$tax_year-06-30\",\"amounts\":{\"general\":500000,\"market\":100000,\"transit\":0,\"culture\":0}}" >/dev/null
-tax_call -X PUT -H "$auth" -H "$json" "$tax/plan" -d '{
-  "general":{"creditFixed":500000,"debitFixed":300000,"flexible":1200000},
-  "market":{"creditFixed":0,"debitFixed":100000,"flexible":100000},
-  "transit":{"creditFixed":100000,"debitFixed":0,"flexible":0},
-  "culture":{"creditFixed":0,"debitFixed":0,"flexible":100000}}' >/dev/null
+plan_item() { # 대분류 소분류 내용 공제구분 결제수단 금액 예정한달
+  tax_call -H "$auth" -H "$json" "$tax/plan-items" -d "{\"categoryMajor\":\"$1\",\"categoryMinor\":\"$2\",\"description\":\"$3\",
+    \"deductionCategory\":\"$4\",\"paymentMethod\":\"$5\",\"amount\":$6,\"plannedMonth\":$7}" >/dev/null
+}
+plan_item 쇼핑 의류 "가상 겨울옷" GENERAL CREDIT 500000 11
+plan_item 식비 외식 "가상 가족 모임" GENERAL DEBIT_CASH 300000 9
+plan_item 쇼핑 전자 "가상 세탁기" GENERAL UNDECIDED 1200000 12
+plan_item 식비 식자재 "가상 명절 장보기" MARKET DEBIT_CASH 100000 9
+plan_item 식비 식자재 "가상 김장" MARKET UNDECIDED 100000 11
+if (( tax_year <= 2026 )); then plan_item 교통 대중교통 "가상 기차표" TRANSIT CREDIT 100000 9; fi
+plan_item 문화 공연 "가상 연말 공연" CULTURE UNDECIDED 100000 12
 echo "SEEDED group=$gid tax_year=$tax_year"

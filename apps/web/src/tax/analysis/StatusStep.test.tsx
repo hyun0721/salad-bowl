@@ -29,23 +29,57 @@ async function status() {
   return within(await screen.findByRole('tabpanel', { name: '현황' }))
 }
 
-describe('StatusStep — ① 현황', () => {
-  it('summarizes the deduction, threshold and limits, saying it is not a refund', async () => {
+describe('StatusStep — 현황', () => {
+  it('overlaps the current values with the forecast in one bar each, saying it is not a refund', async () => {
     serveAnalysis(analysisView())
     renderTaxAnalysis()
     const step = await status()
 
-    const summary = step.getByRole('region', { name: '현재 요약' })
-    expect(summary).toHaveTextContent(/소득공제액\?₩ 1,475,000환급액 아님/)
-    expect(summary).toHaveTextContent(/최저사용금액\?달성 · 142\.4%₩ 17,800,000 \/ ₩ 12,500,000/)
-    expect(summary).toHaveTextContent(/기본한도 사용\?49\.2%₩ 1,475,000 \/ ₩ 3,000,000/)
-    expect(summary).toHaveTextContent(/추가한도 사용\?0\.0%₩ 0 \/ ₩ 3,000,000/)
-    // 막대는 장식이다. 100%를 넘는 값도 그대로 두고 화면에서만 가득 찬 길이로 자른다.
+    const summary = step.getByRole('region', { name: '소득공제 요약' })
+    expect(summary).toHaveTextContent(/현재 소득공제액\?₩ 1,475,000계획 반영 예상₩ 2,150,000/)
+    expect(summary).toHaveTextContent('평소 생활비는 들어 있지 않고, 환급액이 아니에요.')
+    expect(summary).toHaveTextContent(/최저사용금액\?현재 142% → , 예상 158%현재 ₩ 17,800,000기준 ₩ 12,500,000예상 ₩ 19,800,000/)
+    // 49.17%와 71.67%를 내림한다.
+    expect(summary).toHaveTextContent(/기본한도 사용\?현재 49% → , 예상 71%현재 ₩ 1,475,000기준 ₩ 3,000,000예상 ₩ 2,150,000/)
+    expect(summary).toHaveTextContent(/추가한도 사용\?현재 0% → , 예상 0%/)
     const meters = [...summary.querySelectorAll<HTMLElement>('[data-meter]')]
     expect(meters.map((m) => m.getAttribute('aria-hidden'))).toEqual(['true', 'true', 'true'])
-    expect(meters.map((m) => (m.firstElementChild as HTMLElement).style.width)).toEqual(['142.4%', '49.2%', '0%'])
+    expect(meters.map((m) => [...m.children].map((bar) => (bar as HTMLElement).style.width))).toEqual([['158%', '142%'], ['71%', '49%'], ['0%', '0%']])
     expect(step.getByText(/^참고:/)).toHaveTextContent('참고: 기본한도까지 남은 공제 여유 ₩ 1,525,000')
+    expect(step.queryByRole('link', { name: '지출계획 적기' })).not.toBeInTheDocument()
     expect(summary).not.toHaveTextContent('추정')
+  })
+
+  it('shows only the current values without a plan and offers the plan at the very end', async () => {
+    serveAnalysis(analysisView({ forecast: null }), readyYearView({ planItems: [] }))
+    renderTaxAnalysis()
+    const step = await status()
+
+    const summary = step.getByRole('region', { name: '소득공제 요약' })
+    expect(summary).toHaveTextContent(/최저사용금액\?142%현재/)
+    expect(summary).not.toHaveTextContent('예상')
+    expect(summary).toHaveTextContent('환급액이 아니에요.')
+    expect(step.getAllByRole('region').at(-1)).toHaveAccessibleName('지출계획 (선택)')
+    expect(step.getByRole('link', { name: '지출계획 적기' })).toHaveAttribute('href', '/tax/plan')
+  })
+
+  it('tells which plans the forecast leaves out and which completed ones it still counts', async () => {
+    serveAnalysis(analysisView({ overduePlanItemIds: [2], forecast: { ...analysisView().forecast!, completedAmount: 300_000 } }))
+    renderTaxAnalysis()
+    const step = await status()
+
+    expect(step.getByText('예정한 달이 지난 계획 1건은 예상에서 뺐어요.')).toBeInTheDocument()
+    expect(step.getByRole('link', { name: '지출계획 확인' })).toHaveAttribute('href', '/tax/plan')
+    expect(step.getByText(/^완료한 계획/)).toHaveTextContent('완료한 계획 ₩ 300,000은 입력자료에 아직 없어서 예상에 넣어 두었어요.')
+  })
+
+  it('does not offer to start a plan when every remaining plan waits for a check', async () => {
+    serveAnalysis(analysisView({ overduePlanItemIds: [2], forecast: null }))
+    renderTaxAnalysis()
+    const step = await status()
+
+    expect(step.getByRole('link', { name: '지출계획 확인' })).toBeInTheDocument()
+    expect(step.queryByRole('link', { name: '지출계획 적기' })).not.toBeInTheDocument()
   })
 
   it('explains each summary figure in its own help, following the law rate and the salary bracket', async () => {
@@ -93,24 +127,24 @@ describe('StatusStep — ① 현황', () => {
   })
 
   it('shows an empty chart state when the year total is 0', async () => {
-    serveAnalysis(analysisView({ ...belowThreshold(0), recommendation: null }))
+    serveAnalysis(analysisView({ ...belowThreshold(0), forecast: null }))
     renderTaxAnalysis()
     const step = await status()
 
     expect(step.getByText('입력 합계가 0원이라 비율을 계산하지 않아요.')).toBeInTheDocument()
     expect(step.queryByRole('table')).not.toBeInTheDocument()
-    expect(step.getByRole('region', { name: '현재 요약' })).toHaveTextContent(/최저사용금액\?미달 · 0\.0%/)
+    expect(step.getByRole('region', { name: '소득공제 요약' })).toHaveTextContent(/최저사용금액\?0%/)
   })
 
   it('states 0원 and the remaining amount below the threshold without urging more spending', async () => {
-    serveAnalysis(analysisView(belowThreshold(9_300_000)))
+    serveAnalysis(analysisView({ ...belowThreshold(9_300_000), forecast: null }))
     renderTaxAnalysis()
     const step = await status()
 
-    const summary = step.getByRole('region', { name: '현재 요약' })
+    const summary = step.getByRole('region', { name: '소득공제 요약' })
     expect(summary).toHaveTextContent(/소득공제액\?₩ 0/)
-    expect(summary).toHaveTextContent(/최저사용금액\?미달 · 74\.4%/)
-    expect(summary).toHaveTextContent('최저사용금액까지 ₩ 3,200,001 남았어요.')
+    expect(summary).toHaveTextContent(/최저사용금액\?74%/)
+    expect(step.getByRole('region', { name: '계산 과정' })).toHaveTextContent('최저사용금액까지 ₩ 3,200,001 남았어요.')
     expect(screen.getByRole('tabpanel').textContent).not.toMatch(/더 쓰|늘리|쓰세요/)
   })
 
@@ -134,11 +168,11 @@ describe('StatusStep — ① 현황', () => {
     expect(calc.getByText(/^추가 인정액/).nextElementSibling).toHaveTextContent('₩ 0')
     const last = calc.getByText('소득공제액 = 기본한도 안에서 인정 + 추가 인정액').nextElementSibling
     expect(last).toHaveTextContent('₩ 1,475,000')
-    expect(step.getByRole('region', { name: '현재 요약' })).toHaveTextContent(/소득공제액\?₩ 1,475,000/)
+    expect(step.getByRole('region', { name: '소득공제 요약' })).toHaveTextContent(/소득공제액\?₩ 1,475,000/)
   })
 
   it('stops the calculation at the threshold when it is not passed', async () => {
-    serveAnalysis(analysisView(belowThreshold(9_300_000)))
+    serveAnalysis(analysisView({ ...belowThreshold(9_300_000), forecast: null }))
     const { user } = renderTaxAnalysis()
     const step = await status()
     await user.click(step.getByRole('button', { name: '계산 과정 보기' }))
@@ -152,23 +186,23 @@ describe('StatusStep — ① 현황', () => {
     renderTaxAnalysis()
     const step = await status()
 
-    expect(step.getByRole('region', { name: '현재 요약' })).toHaveTextContent(/소득공제액\s*추정/)
+    expect(step.getByRole('region', { name: '소득공제 요약' })).toHaveTextContent(/현재 소득공제액\s*추정/)
   })
 
   it('shows the blank count and a way to the inputs instead of numbers while the data is incomplete', async () => {
-    serveAnalysis(analysisView({ status: 'INCOMPLETE', blankCount: 3, lawRates: null, deduction: null, recommendation: null }), readyYearView({ blankCount: 3 }))
+    serveAnalysis(analysisView({ status: 'INCOMPLETE', blankCount: 3, lawRates: null, deduction: null }), readyYearView({ blankCount: 3 }))
     renderTaxAnalysis()
     const step = await status()
 
     expect(step.getByRole('heading', { name: '자료를 완료하면 계산해요' })).toBeInTheDocument()
     expect(step.getByText('빈 칸 3개 · 저장하면 사용액이 없는 칸은 0원으로 채워져요.')).toBeInTheDocument()
     expect(step.getByRole('link', { name: '입력자료로 가기' })).toHaveAttribute('href', '/tax/inputs')
-    expect(step.queryByRole('region', { name: '현재 요약' })).not.toBeInTheDocument()
+    expect(step.queryByRole('region', { name: '소득공제 요약' })).not.toBeInTheDocument()
     expect(step.queryByText(/₩/)).not.toBeInTheDocument()
   })
 
   it('shows only that the law is not ready when the data is complete', async () => {
-    serveAnalysis(analysisView({ status: 'LAW_PENDING', law: null, lawRates: null, deduction: null, recommendation: null }), readyYearView({ lawVersion: null }))
+    serveAnalysis(analysisView({ status: 'LAW_PENDING', law: null, lawRates: null, deduction: null }), readyYearView({ lawVersion: null }))
     renderTaxAnalysis()
     const step = await status()
 
@@ -183,8 +217,8 @@ describe('StatusStep — ① 현황', () => {
     renderTaxAnalysis()
     const step = await status()
 
-    expect(step.getByRole('region', { name: '현재 요약' })).toHaveTextContent(/소득공제액\?₩ •••••/)
-    expect(step.getByRole('region', { name: '현재 요약' })).not.toHaveTextContent('1,475,000')
+    expect(step.getByRole('region', { name: '소득공제 요약' })).toHaveTextContent(/소득공제액\?₩ •••••/)
+    expect(step.getByRole('region', { name: '소득공제 요약' })).not.toHaveTextContent('1,475,000')
     expect(screen.getByText('총급여').nextElementSibling).toHaveTextContent('₩ 50,000,000')
   })
 })

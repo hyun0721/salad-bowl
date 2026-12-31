@@ -34,8 +34,6 @@ import static com.saladbowl.api.support.TestTaxRecords.cashBody;
 import static com.saladbowl.api.support.TestTaxRecords.cardBody;
 import static com.saladbowl.api.support.TestTaxRecords.postCard;
 import static com.saladbowl.api.support.TestTaxRecords.createYear;
-import static com.saladbowl.api.support.TestTaxRecords.planBody;
-import static com.saladbowl.api.support.TestTaxRecords.putPlan;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
@@ -387,13 +385,14 @@ class TaxPlanItemApiTest extends IntegrationTest {
         assertThat(count()).isZero();
     }
 
+    /** 옛 화면의 저장은 조용히 사라지지 않고, 옛 화면이 새로고침 안내로 보여 주는 코드를 받는다. */
     @Test
-    void oldPlanKeepsWorkingNextToItems() throws Exception {
-        addId(owner, 2026, WASHER);
-        putPlan(mvc, owner, 2026, planBody(null, 0L, 0L, 900_000L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.plan.general.flexible").value(900_000))
-                .andExpect(jsonPath("$.planItems", hasSize(1)));
+    void oldPlanSaveIsRefusedWithAReloadCode() throws Exception {
+        send(put(URL + "/2026/plan"), owner, "{\"general\": {\"creditFixed\": 1, \"debitFixed\": 0, \"flexible\": 0}}")
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN_ORIGIN"));
+        assertThat(count()).isZero();
+        mvc.perform(put(URL + "/2026/plan")).andExpect(status().isUnauthorized());
     }
 
     @Test

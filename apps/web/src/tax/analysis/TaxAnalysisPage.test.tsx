@@ -8,32 +8,23 @@ beforeEach(() => {
   try { localStorage.clear() } catch { /* storage may be unavailable */ }
 })
 
+const noInput = { status: 'NO_INPUT', asOfDateMin: null, asOfDateMax: null, guide: null } as const
+const zeroDeduction = { ...analysisView().deduction!, total: 0, thresholdReached: false, basicUsed: 0, extraUsed: 0, amount: 0 }
 const v2 = { id: 2, versionNo: 2, appliedAt: '2026-03-02T01:00:00Z', childTiersApply: true }
 
 const fact = async (name: string) => (await screen.findByText(name)).nextElementSibling as HTMLElement
 
 describe('TaxAnalysisPage — 단계 틀과 상태 알림', () => {
-  it('shows one step at a time, starting at ①, and moves with the step tabs and 이전/다음', async () => {
+  it('starts at 현황 and switches to 추천', async () => {
     serveAnalysis(analysisView())
     const { user } = renderTaxAnalysis()
 
-    const steps = await screen.findByRole('tablist', { name: '분석 단계' })
-    expect(within(steps).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['현황', '지출계획', '추천'])
-    expect(screen.getByRole('tab', { name: '현황' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getAllByRole('tabpanel')).toHaveLength(1)
+    const tabs = await screen.findByRole('tablist', { name: '분석 보기' })
+    expect(within(tabs).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['현황', '추천'])
     expect(screen.getByRole('tabpanel', { name: '현황' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '이전' })).not.toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: '다음' }))
-    expect(screen.getByRole('tab', { name: '지출계획' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('tab', { name: '지출계획' })).toHaveFocus()
-    expect(screen.getAllByRole('tabpanel')).toHaveLength(1)
-
     await user.click(screen.getByRole('tab', { name: '추천' }))
+    expect(screen.getAllByRole('tabpanel')).toHaveLength(1)
     expect(screen.getByRole('tabpanel', { name: '추천' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '다음' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '이전' }))
-    expect(screen.getByRole('tab', { name: '지출계획' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('shows the applied law, data date and salary as labelled values under the personal-data note', async () => {
@@ -59,14 +50,7 @@ describe('TaxAnalysisPage — 단계 틀과 상태 알림', () => {
     expect(screen.getByText(/근로기간이/))
       .toHaveTextContent('근로기간 확인 필요 근로기간이 4월~12월이에요. 이 기간에 쓴 금액만 입력했는지 확인하세요.')
     await user.click(screen.getByRole('button', { name: '근로기간 확인 도움말' }))
-    expect(await screen.findByRole('dialog', { name: '근로기간 확인 도움말' })).toHaveTextContent('입력한 금액 그대로 계산해요.')
-  })
-
-  it('says the law is not ready instead of a version', async () => {
-    serveAnalysis(analysisView({ status: 'LAW_PENDING', law: null, lawRates: null, deduction: null, recommendation: null }), readyYearView({ lawVersion: null }))
-    renderTaxAnalysis()
-
-    expect(await fact('세법')).toHaveTextContent('2026년 귀속 준비 중')
+    expect(await screen.findByRole('dialog', { name: '근로기간 확인 도움말' })).toHaveTextContent('입력한 금액과 적은 계획을 그대로 계산해요.')
   })
 
   it('keeps the old result until the member asks to recalculate with the newer law', async () => {
@@ -89,13 +73,35 @@ describe('TaxAnalysisPage — 단계 틀과 상태 알림', () => {
     expect(screen.queryByText(/새 세법 버전이 적용됐어요/)).not.toBeInTheDocument()
   })
 
-  it('guides a year without a record to the inputs page and shows no steps', async () => {
+  it('starts a year without a record with the two places to fill in', async () => {
     serveAnalysis(null)
     renderTaxAnalysis()
 
-    expect(await screen.findByRole('heading', { name: '2026년 귀속 기록이 없어요' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '입력자료로 가기' })).toHaveAttribute('href', '/tax/inputs')
+    expect(await screen.findByRole('heading', { name: '2026년 소득공제를 시작해요' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '입력자료 넣기' })).toHaveAttribute('href', '/tax/inputs')
+    expect(screen.getByRole('link', { name: '지출계획 적기' })).toHaveAttribute('href', '/tax/plan')
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+    expect(screen.queryByText(/세법은 준비 중/)).not.toBeInTheDocument()
+  })
+
+  it('shows the same start with a record but nothing to calculate, saying when the law is not ready', async () => {
+    serveAnalysis(analysisView({ ...noInput, forecast: null, law: null, lawRates: null, deduction: null }), readyYearView({ planItems: [], hasInputs: false }))
+    renderTaxAnalysis()
+
+    expect(await screen.findByRole('heading', { name: '2026년 소득공제를 시작해요' })).toBeInTheDocument()
+    expect(screen.getByText(/2026년 귀속 세법은 준비 중이에요/)).toBeInTheDocument()
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+  })
+
+  it('forecasts from the plans alone when there is no statement yet', async () => {
+    serveAnalysis(analysisView({ ...noInput, deduction: zeroDeduction }), readyYearView({ hasInputs: false }))
+    renderTaxAnalysis()
+
+    const step = within(await screen.findByRole('tabpanel', { name: '현황' }))
+    expect(step.getByText(/^현재 소득공제액/).nextElementSibling).toHaveTextContent('₩ 0')
+    expect(step.getByText('계획 반영 예상').nextElementSibling).toHaveTextContent('₩ 2,150,000')
+    expect(step.getByRole('link', { name: '입력자료 넣기' })).toBeInTheDocument()
+    expect(step.queryByRole('heading', { name: '사용 비율' })).not.toBeInTheDocument()
   })
 
   it('shows a retry when the analysis fails to load', async () => {
@@ -109,6 +115,6 @@ describe('TaxAnalysisPage — 단계 틀과 상태 알림', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('분석을 불러오지 못했어요.')
     fail = false
     await user.click(screen.getByRole('button', { name: '다시 시도' }))
-    expect(await screen.findByRole('tablist', { name: '분석 단계' })).toBeInTheDocument()
+    expect(await screen.findByRole('tablist', { name: '분석 보기' })).toBeInTheDocument()
   })
 })

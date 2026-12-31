@@ -78,6 +78,21 @@ class PlanForecastTest {
     }
 
     @Test
+    void higherCreditRateAdvisesCredit() {
+        TaxLawValues law = new TaxLawValues(1, 25, 70_000_000L, 30, 15, 30, 40, 40,
+                List.of(3_000_000L, 3_500_000L, 4_000_000L), List.of(2_500_000L, 2_750_000L, 3_000_000L),
+                3_000_000L, 2_000_000L);
+        // 최저사용금액 1,000만은 신용에서 차감. 신용 300만 × 30% + 체크 1,200만 × 15% = 270만.
+        PlanForecast f = PlanForecast.of(2026, 40_000_000L, 0, totals(12_000_000, 0, 0, 0, 12_000_000, 0, 0, 0, 0, 0, 0, 0),
+                List.of(item(1, GENERAL, UNDECIDED, 1_000_000, 12, null)), LocalDate.of(2026, 6, 30), law);
+
+        assertThat(f.advice()).containsExactly(new ItemAdvice(1, Advice.CREDIT));
+        assertThat(f.deduction().amount()).isEqualTo(2_700_000L);
+        assertThat(f.difference()).isEqualTo(75_000L);
+        assertThat(f.creditRoom()).isEqualTo(1_000_000L);
+    }
+
+    @Test
     void remainingPlanCountsUntilItsMonthIsFullyCovered() {
         assertThat(counted(LocalDate.of(YEAR, 5, 30), 5, null)).isTrue();
         assertThat(counted(MAY_31, 5, null)).isFalse();

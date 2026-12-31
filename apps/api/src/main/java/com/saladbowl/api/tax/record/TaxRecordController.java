@@ -1,9 +1,10 @@
 package com.saladbowl.api.tax.record;
 
 import com.saladbowl.api.auth.CurrentUser;
+import com.saladbowl.api.common.ApiException;
+import com.saladbowl.api.common.ErrorCode;
 import com.saladbowl.api.tax.record.TaxRecordDtos.CardRequest;
 import com.saladbowl.api.tax.record.TaxRecordDtos.CashRequest;
-import com.saladbowl.api.tax.record.TaxRecordDtos.PlanRequest;
 import com.saladbowl.api.tax.record.TaxRecordDtos.SavedYear;
 import com.saladbowl.api.tax.record.TaxRecordDtos.TaxYearView;
 import com.saladbowl.api.tax.record.TaxRecordDtos.YearRequest;
@@ -78,10 +79,12 @@ public class TaxRecordController {
         return service.saveCashReceipt(userId, year, request);
     }
 
+    /**
+     * 옛 12칸 지출계획 저장. 계획 항목(plan-items)으로 옮긴 뒤에도 열려 있던 옛 화면이 부를 수 있어, 저장하지 않고 새로고침을 안내한다.
+     */
     @PutMapping("/plan")
-    public TaxYearView savePlan(@CurrentUser Long userId, @PathVariable @Min(1000) @Max(9999) int year,
-                                @Valid @RequestBody PlanRequest request) {
-        return service.savePlan(userId, year, request);
+    public void savePlan() {
+        throw new ApiException(ErrorCode.FORBIDDEN_ORIGIN, "spending plan moved to plan-items; reload the app");
     }
 
     @PostMapping("/law-version/refresh")

@@ -1,11 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link } from 'react-router'
-import { useAmountText } from '../../common/AmountMask'
-import EmptyState from '../../common/EmptyState'
 import HelpButton from '../../common/HelpButton'
 import Icon from '../../common/Icon'
 import Skeleton, { SkeletonRegion } from '../../common/Skeleton'
+import Tabs from '../../common/Tabs'
 import ui from '../../common/ui.module.css'
 import { usePageTitle } from '../../common/usePageTitle'
 import inputs from '../inputs/inputs.module.css'
@@ -13,26 +11,26 @@ import TaxHeader from '../TaxHeader'
 import TaxTabs from '../TaxTabs'
 import { useTaxYear } from '../TaxYearProvider'
 import { actionError, isStale, taxApi, taxKeys, useTaxAnalysis, useTaxSave, useTaxYearView, type TaxAnalysisView, type TaxYearView } from '../taxApi'
-import { asOfText, seoulDate } from './format'
-import PlanStep, { usePlanEditor } from './PlanStep'
 import RecommendStep from './RecommendStep'
+import StartCard from './StartCard'
 import StatusStep from './StatusStep'
-import StepTabs, { type Step } from './StepTabs'
 import styles from './analysis.module.css'
 
+type View = 'status' | 'recommend'
+const VIEWS: { id: View; label: string }[] = [{ id: 'status', label: '현황' }, { id: 'recommend', label: '추천' }]
+
 /**
- * 소득공제 › 분석·지출계획. 서버가 계산한 분석(GET …/analysis)을 그리고, ②에서 지출계획을 저장한다.
- * 지출계획 값과 rowVersion은 연도 기록(TaxYearView)에서 읽는다. 그룹과 무관하다(useGroups를 쓰지 않는다).
+ * 소득공제 › 분석. 소득공제의 첫 화면이고 서버가 계산한 분석(GET …/analysis)을 그린다.
+ * 연도 기록이 없거나, 입력자료도 예상에 넣을 계획도 없으면 시작 안내를 보인다. 그룹과 무관하다(useGroups를 쓰지 않는다).
  */
 export default function TaxAnalysisPage() {
-  usePageTitle('분석·지출계획 · 소득공제')
+  usePageTitle('분석 · 소득공제')
   const { year } = useTaxYear()
   const analysis = useTaxAnalysis(year)
   const record = useTaxYearView(year)
-  const [step, setStep] = useState<Step>('status')
+  const [shown, setShown] = useState<View>('status')
   const result = analysis.data
   const view = record.data
-  const plan = usePlanEditor(year, view, () => setStep('recommend'))
 
   return (
     <div className={`${inputs.page} ${styles.page}`}>
@@ -50,33 +48,29 @@ export default function TaxAnalysisPage() {
       ) : result === undefined || view === undefined ? (
         <SkeletonRegion label="분석 불러오는 중"><Skeleton height={160} radius="var(--radius-md)" /></SkeletonRegion>
       ) : result === null || view === null ? (
-        <NoRecord year={year} />
+        <StartCard year={year} />
       ) : (
         <>
           <Notices analysis={result} view={view} />
-          <StepTabs step={step} onStepChange={setStep}>
-            {(id) => (id === 'status' ? <StatusStep analysis={result} />
-              : id === 'plan' ? <PlanStep editor={plan} ready={result.status === 'READY'} />
-                : <RecommendStep analysis={result} onPlan={() => setStep('plan')} />)}
-          </StepTabs>
+          {result.status === 'NO_INPUT' && !result.forecast ? <StartCard year={year} lawPending={!result.law} /> : (
+            <Tabs label="분석 보기" tabs={VIEWS} selectedKey={shown} onSelectionChange={(id) => setShown(id as View)} className={styles.steps}>
+              {(id) => (
+                <div className={styles.panel}>
+                  {id === 'status' ? <StatusStep analysis={result} /> : <RecommendStep analysis={result} items={view.planItems} />}
+                </div>
+              )}
+            </Tabs>
+          )}
         </>
       )}
     </div>
   )
 }
 
-/** 단계 위 공통: 적용 세법·자료 기준일·예상 총급여(TAX-36)과 상태 알림(새 세법 버전, 추정, 근로기간). */
+/** 탭 위 공통 알림(새 세법 버전, 추정, 근로기간). */
 function Notices({ analysis: a, view }: { analysis: TaxAnalysisView; view: TaxYearView }) {
-  const income = useAmountText('income')
-  const law = a.law ? `${a.taxYear}년 귀속 v${a.law.versionNo} · 적용일 ${seoulDate(a.law.appliedAt)}` : `${a.taxYear}년 귀속 준비 중`
-  const asOf = asOfText(a.asOfDateMin, a.asOfDateMax)
   return (
     <>
-      <dl className={styles.facts}>
-        <div><dt>기준일</dt><dd>{asOf}</dd></div>
-        <div><dt>총급여</dt><dd>{income(a.totalSalary)}</dd></div>
-        <div><dt>세법</dt><dd>{law}</dd></div>
-      </dl>
       {a.newerLawVersion && <NewerLaw year={a.taxYear} versionNo={a.law?.versionNo} />}
       {a.estimated && (
         <div className={`${styles.notice} ${styles.withHelp}`}>
@@ -87,7 +81,7 @@ function Notices({ analysis: a, view }: { analysis: TaxAnalysisView; view: TaxYe
       {a.partialYear && (
         <div className={`${styles.notice} ${styles.withHelp}`}>
           <p><span className={styles.badge}>근로기간 확인 필요</span> 근로기간이 {view.workStartMonth}월~{view.workEndMonth}월이에요. 이 기간에 쓴 금액만 입력했는지 확인하세요.</p>
-          <HelpButton title="근로기간 확인">근로기간에 맞춰 금액을 나누지 않고, 입력한 금액 그대로 계산해요.</HelpButton>
+          <HelpButton title="근로기간 확인">근로기간에 맞춰 금액을 나누지 않고, 입력한 금액과 적은 계획을 그대로 계산해요.</HelpButton>
         </div>
       )}
     </>
@@ -117,15 +111,5 @@ function NewerLaw({ year, versionNo }: { year: number; versionNo: number | undef
       </div>
       {refresh.error && <p role="alert" className={ui.alert}>{actionError(refresh.error)}</p>}
     </>
-  )
-}
-
-function NoRecord({ year }: { year: number }) {
-  return (
-    <section aria-labelledby="tax-analysis-empty-title" className={ui.card}>
-      <EmptyState icon="calculator" title={<h2 id="tax-analysis-empty-title">{year}년 귀속 기록이 없어요</h2>}
-        description="분석과 지출계획은 연도 기록이 있어야 볼 수 있어요. 입력자료에서 기본정보부터 입력하세요."
-        action={<Link to="/tax/inputs" className={`${ui.button} ${ui.primary} ${ui.linkButton}`}>입력자료로 가기</Link>} />
-    </section>
   )
 }

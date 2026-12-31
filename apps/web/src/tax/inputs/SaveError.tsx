@@ -14,11 +14,15 @@ export default function SaveError({ error, year, onReload }: Props) {
   const client = useQueryClient()
   if (!error) return null
   if (!isStale(error)) return <p role="alert" className={ui.alert}>{errorMessage(error)} 입력한 값은 그대로 있어요.</p>
+  function reload() {
+    void client.invalidateQueries({ queryKey: taxKeys.year(year) })
+    void client.invalidateQueries({ queryKey: taxKeys.analysis(year) })
+    onReload()
+  }
   return (
     <div className={styles.split}>
       <p role="alert" className={ui.alert}>다른 곳에서 수정되거나 삭제됐어요. 저장하지 않았어요.</p>
-      <button type="button" className={ui.button}
-        onClick={() => { void client.invalidateQueries({ queryKey: taxKeys.year(year) }); onReload() }}>다시 불러오기</button>
+      <button type="button" className={ui.button} onClick={reload}>다시 불러오기</button>
     </div>
   )
 }
