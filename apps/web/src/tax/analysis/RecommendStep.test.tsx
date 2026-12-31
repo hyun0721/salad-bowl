@@ -108,7 +108,7 @@ describe('RecommendStep — ③ 추천', () => {
     const d = analysisView().deduction!
     serveAnalysis(analysisView({
       planSaved: false, recommendation: null, guide: { code: 'CREDIT_ROOM_THEN_DEBIT_CASH', creditRoom: 3_500_000 },
-      deduction: { ...d, highBracket: true, thresholdReached: false, remainingToThreshold: 3_200_001 },
+      deduction: { ...d, highBracket: true, cultureByMethod: true, thresholdReached: false, remainingToThreshold: 3_200_001 },
     }), readyYearView({ plan: null }))
     const { step } = await openRecommend()
 

@@ -37,7 +37,7 @@ public class TaxLawVersion {
     private TaxLawStatus status;
 
     @Column(name = "algorithm_version", nullable = false)
-    private int algorithmVersion = 1;
+    private int algorithmVersion;
 
     @Column(name = "min_spend_rate_pct")
     private Integer minSpendRatePct;
@@ -127,21 +127,26 @@ public class TaxLawVersion {
     public static TaxLawVersion draft(int taxYear, int versionNo, long createdBy) {
         TaxLawVersion version = new TaxLawVersion();
         version.taxYear = taxYear;
+        version.algorithmVersion = algorithmVersionFor(taxYear);
         version.versionNo = versionNo;
         version.status = TaxLawStatus.DRAFT;
         version.createdBy = createdBy;
         return version;
     }
 
-    /** 새 초안의 시작값. 설정값·근거·적용 대상 기간을 복사한다. 메모는 그 버전에 대한 기록이라 복사하지 않는다. */
+    /** 귀속연도가 정하는 계산 규칙 버전. 2027.1.1. 이후 사용분부터 2다(법률 제22152호 부칙 제1조·제68조). */
+    static int algorithmVersionFor(int taxYear) {
+        return taxYear >= 2027 ? 2 : 1;
+    }
+
+    /** 새 초안의 시작값. 설정값·근거·적용 대상 기간을 복사한다. 계산 규칙은 귀속연도가 정하고, 메모는 그 버전에 대한 기록이라 복사하지 않는다. */
     public void copyValuesFrom(TaxLawVersion source) {
-        algorithmVersion = source.algorithmVersion;
         minSpendRatePct = source.minSpendRatePct;
         rateCreditPct = source.rateCreditPct;
         rateDebitCashPct = source.rateDebitCashPct;
         rateCulturePct = source.rateCulturePct;
         rateMarketPct = source.rateMarketPct;
-        rateTransitPct = source.rateTransitPct;
+        rateTransitPct = transitRate(source.rateTransitPct);
         bracketBoundary = source.bracketBoundary;
         basicLimitLow0 = source.basicLimitLow0;
         basicLimitLow1 = source.basicLimitLow1;
@@ -165,7 +170,7 @@ public class TaxLawVersion {
         rateDebitCashPct = request.rateDebitCashPct();
         rateCulturePct = request.rateCulturePct();
         rateMarketPct = request.rateMarketPct();
-        rateTransitPct = request.rateTransitPct();
+        rateTransitPct = transitRate(request.rateTransitPct());
         bracketBoundary = request.bracketBoundary();
         basicLimitLow0 = tier(request.basicLimitLow(), 0);
         basicLimitLow1 = tier(request.basicLimitLow(), 1);
@@ -188,6 +193,11 @@ public class TaxLawVersion {
         status = TaxLawStatus.APPLIED;
         appliedBy = adminId;
         appliedAt = now;
+    }
+
+    /** 대중교통 구분이 없는 계산 규칙(버전 2)에서는 받은 값을 저장하지 않는다. */
+    private Integer transitRate(Integer value) {
+        return algorithmVersion == 1 ? value : null;
     }
 
     private static Long tier(List<Long> tiers, int index) {

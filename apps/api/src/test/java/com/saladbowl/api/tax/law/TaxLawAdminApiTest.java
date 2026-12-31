@@ -262,7 +262,41 @@ class TaxLawAdminApiTest extends IntegrationTest {
         mvc.perform(post(URL).header("Authorization", second.bearer())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"taxYear\":2027}"))
                 .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.algorithmVersion").value(2))
                 .andExpect(jsonPath("$.minSpendRatePct").value(nullValue()));
+    }
+
+    @Test
+    void draftsFrom2027UseTheRuleWithoutATransitRate() throws Exception {
+        // 대중교통 공제율을 보내도 저장하지 않고, 없어도 적용할 수 있다.
+        long id = TestTaxLaws.createApplied(mvc, admin, 2027);
+        mvc.perform(get(URL + "/" + id).header("Authorization", admin.bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APPLIED"))
+                .andExpect(jsonPath("$.algorithmVersion").value(2))
+                .andExpect(jsonPath("$.rateMarketPct").value(40))
+                .andExpect(jsonPath("$.rateTransitPct").value(nullValue()));
+    }
+
+    @Test
+    void olderRuleVersionsOf2027CannotBeAppliedAndAreNotCopied() throws Exception {
+        long old = TestTaxLaws.createFilledDraft(mvc, admin, 2027);
+        jdbc.update("UPDATE tax_law_versions SET algorithm_version = 1, rate_transit_pct = 40 WHERE id = ?", old);
+        mvc.perform(post(URL + "/" + old + "/validate").header("Authorization", admin.bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(jsonPath("$.errors[0].field").value("algorithmVersion"));
+        mvc.perform(post(URL + "/" + old + "/apply").header("Authorization", admin.bearer())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"rowVersion\":1}"))
+                .andExpect(status().isBadRequest());
+
+        TestTaxLaws.markApplied(jdbc, old, admin.id());
+        mvc.perform(post(URL).header("Authorization", admin.bearer())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"taxYear\":2027}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.algorithmVersion").value(2))
+                .andExpect(jsonPath("$.minSpendRatePct").value(25))
+                .andExpect(jsonPath("$.rateTransitPct").value(nullValue()));
     }
 
     @Test

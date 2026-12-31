@@ -29,11 +29,11 @@ export function reasonText({ code, category, amount }: Reason, { deduction: d, r
         detail: `현재 누계와 지출계획을 더해도 전체 사용액이 최저사용금액 ${won(d.threshold)} 이하예요.`,
       }
     case 'LIMIT_REACHED':
-      return { text: '현재 계획으로 이미 공제 한도까지 공제돼요.', detail: `기본한도에, ${extraCategories(d.highBracket)}에서 나온 공제액만큼 인정되는 추가한도를 더한 한도예요.` }
+      return { text: '현재 계획으로 이미 공제 한도까지 공제돼요.', detail: `기본한도에, ${extraCategories(d)}에서 나온 공제액만큼 인정되는 추가한도를 더한 한도예요.` }
     case 'METHOD_NEUTRAL':
       return {
         text: '바꿀 수 있는 금액이 결제수단과 무관한 소비구분에만 있어요.',
-        detail: `${extraCategories(d.highBracket)} 지출은 어느 결제수단으로 써도 공제율이 같아요.`,
+        detail: `${extraCategories(d)} 지출은 어느 결제수단으로 써도 공제율이 같아요.`,
       }
     case 'ALREADY_BEST':
       return { text: '현재 계획보다 연말 예상 소득공제액이 큰 배분이 없어요.' }

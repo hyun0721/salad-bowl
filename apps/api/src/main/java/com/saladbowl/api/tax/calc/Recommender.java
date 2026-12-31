@@ -107,8 +107,9 @@ public final class Recommender {
         if (current.amount() == current.maxAmount()) {
             return new Reason(ReasonCode.LIMIT_REACHED, null, null);
         }
-        // 일반은 언제나, 문화체육은 높은 급여구간에서만 결제수단에 따라 공제율이 달라진다.
-        if (general == 0 && (culture == 0 || !current.highBracket())) {
+        // 일반은 언제나, 문화체육·대중교통은 일반으로 계산할 때만 결제수단에 따라 공제율이 달라진다.
+        if (general == 0 && (culture == 0 || !current.cultureByMethod())
+                && (rows.transit().flexible() == 0 || !current.transitByMethod())) {
             return new Reason(ReasonCode.METHOD_NEUTRAL, null, null);
         }
         return new Reason(ReasonCode.ALREADY_BEST, null, null);

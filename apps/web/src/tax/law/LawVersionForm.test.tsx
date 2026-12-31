@@ -75,6 +75,20 @@ describe('LawVersionForm — 초안 편집', () => {
     expect(field(form, '비율 (%)', '신용카드 공제율')).toHaveValue('20')
   })
 
+  it('has no transit rate from the 2027 rule on, in the draft and in the applied version', async () => {
+    const applied = lawVersion({ algorithmVersion: 2, rateTransitPct: null })
+    serveLaw([lawDraft({ ...applied, id: 2, versionNo: 2, status: 'DRAFT' }), applied])
+    const { user, list, form } = await openDraft(2)
+
+    const rates = within(form).getByRole('group', { name: '비율 (%)' })
+    expect(within(rates).queryByLabelText('대중교통 공제율')).not.toBeInTheDocument()
+    expect(within(rates).getByLabelText('전통시장 공제율')).toHaveValue('40')
+    await user.click(within(list).getByRole('button', { name: /^v1 · / }))
+    const facts = screen.getByRole('region', { name: /2026년 귀속 v1/ })
+    expect(within(facts).getByText('전통시장 공제율')).toBeInTheDocument()
+    expect(within(facts).queryByText('대중교통 공제율')).not.toBeInTheDocument()
+  })
+
   it('sends the next save with the rowVersion the server returned', async () => {
     serveLaw([v2, v1])
     const sent: unknown[] = []

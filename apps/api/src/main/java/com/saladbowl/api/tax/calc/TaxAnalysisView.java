@@ -38,8 +38,9 @@ public record TaxAnalysisView(
         CurrentGuide guide,
         Recommendation recommendation) {
 
+    /** rateTransitPct는 대중교통 구분이 없는 세법(계산 규칙 버전 2)에서 null이다. */
     public record LawRates(int minSpendRatePct, long bracketBoundary, int rateCreditPct,
-                           int rateDebitCashPct, int rateCulturePct, int rateMarketPct, int rateTransitPct) {
+                           int rateDebitCashPct, int rateCulturePct, int rateMarketPct, Integer rateTransitPct) {
         static LawRates from(TaxLawValues law) {
             return new LawRates(law.minSpendRatePct(), law.bracketBoundary(), law.rateCreditPct(),
                     law.rateDebitCashPct(), law.rateCulturePct(), law.rateMarketPct(), law.rateTransitPct());

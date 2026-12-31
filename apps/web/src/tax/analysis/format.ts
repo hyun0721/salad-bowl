@@ -1,13 +1,21 @@
-import type { Category } from '../taxApi'
+import type { Category, Deduction } from '../taxApi'
 
 /** 소비구분 이름. 응답의 category 값과 같은 순서(일반 → 전통시장 → 대중교통 → 문화체육)다. */
 export const CATEGORY_LABEL: Record<Category, string> = { GENERAL: '일반', MARKET: '전통시장', TRANSIT: '대중교통', CULTURE: '문화체육' }
 /** 응답의 ByCategory 키와 소비구분. */
 export const CATEGORY_KEYS = [['general', 'GENERAL'], ['market', 'MARKET'], ['transit', 'TRANSIT'], ['culture', 'CULTURE']] as const
 
-/** 결제수단과 무관하게 공제율이 같고 추가한도 대상인 소비구분. 높은 급여구간의 문화체육은 일반으로 계산해 빠진다(TAX-41). */
-export function extraCategories(highBracket: boolean): string {
-  return highBracket ? '전통시장·대중교통' : '전통시장·대중교통·문화체육'
+type ByMethod = Pick<Deduction, 'cultureByMethod' | 'transitByMethod'>
+const join = (...names: (string | false)[]) => names.filter(Boolean).join('·')
+
+/** 결제수단과 무관하게 공제율이 같고 추가한도 대상인 소비구분. 일반으로 계산하는 소비구분은 빠진다(TAX-41). */
+export function extraCategories(d: ByMethod): string {
+  return join('전통시장', !d.transitByMethod && '대중교통', !d.cultureByMethod && '문화체육')
+}
+
+/** 결제수단에 따라 공제율이 달라지는 소비구분. */
+export function generalCategories(d: ByMethod): string {
+  return join('일반', d.transitByMethod && '대중교통', d.cultureByMethod && '문화체육')
 }
 
 /**

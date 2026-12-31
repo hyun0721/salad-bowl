@@ -50,7 +50,7 @@ describe('StatusStep — ① 현황', () => {
 
   it('explains each summary figure in its own help, following the law rate and the salary bracket', async () => {
     const base = analysisView()
-    serveAnalysis(analysisView({ deduction: { ...base.deduction!, highBracket: true }, lawRates: { ...base.lawRates!, minSpendRatePct: 20 } }))
+    serveAnalysis(analysisView({ deduction: { ...base.deduction!, highBracket: true, cultureByMethod: true }, lawRates: { ...base.lawRates!, minSpendRatePct: 20 } }))
     const { user } = renderTaxAnalysis()
     const step = await status()
 
@@ -59,6 +59,23 @@ describe('StatusStep — ① 현황', () => {
       expect(await screen.findByRole('dialog', { name: `${name} 도움말` })).toHaveTextContent(text)
       await user.keyboard('{Escape}')
     }
+  })
+
+  it('counts transit by its payment method when the law has no transit rate (2027년 귀속부터)', async () => {
+    const base = analysisView()
+    serveAnalysis(analysisView({
+      taxYear: 2027, lawRates: { ...base.lawRates!, rateTransitPct: null },
+      deduction: { ...base.deduction!, highBracket: true, transitByMethod: true, transit: 0, credit: 14_200_000, debitCash: 2_800_000 },
+    }))
+    const { user } = renderTaxAnalysis()
+    const step = await status()
+
+    await user.click(step.getByRole('button', { name: '계산 과정 보기' }))
+    const items = step.getAllByRole('listitem').map((li) => li.textContent)
+    expect(items).toContain('문화체육 ₩ 200,000 × 30%')
+    expect(items.some((text) => text?.startsWith('대중교통'))).toBe(false)
+    await user.click(step.getByRole('button', { name: '대중교통 공제율 도움말' }))
+    expect(await screen.findByRole('dialog', { name: '대중교통 공제율 도움말' })).toHaveTextContent('원래 결제수단의 일반으로 계산해요')
   })
 
   it('shows category and payment shares over the whole year total, named as such', async () => {

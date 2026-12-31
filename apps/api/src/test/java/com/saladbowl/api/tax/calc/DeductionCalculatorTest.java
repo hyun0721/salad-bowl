@@ -18,14 +18,19 @@ import static org.mockito.Mockito.when;
 class DeductionCalculatorTest {
 
     /** 2026 귀속 값(조세특례제한법 제126조의2, PRD 8.1절). */
-    static final TaxLawValues LAW_2026 = new TaxLawValues(25, 70_000_000L, 15, 30, 30, 40, 40,
+    static final TaxLawValues LAW_2026 = new TaxLawValues(1, 25, 70_000_000L, 15, 30, 30, 40, 40,
             List.of(3_000_000L, 3_500_000L, 4_000_000L), List.of(2_500_000L, 2_750_000L, 3_000_000L),
             3_000_000L, 2_000_000L);
 
     /** 2025 귀속 값. 자녀등 단계가 없어 세 칸이 같다. */
-    static final TaxLawValues LAW_2025 = new TaxLawValues(25, 70_000_000L, 15, 30, 30, 40, 40,
+    static final TaxLawValues LAW_2025 = new TaxLawValues(1, 25, 70_000_000L, 15, 30, 30, 40, 40,
             List.of(3_000_000L, 3_000_000L, 3_000_000L), List.of(2_500_000L, 2_500_000L, 2_500_000L),
             3_000_000L, 2_000_000L);
+
+    /** 2027 귀속 값(법률 제22152호로 개정된 제126조의2 제2항·제10항·제11항). 대중교통 구분이 없다. */
+    static final TaxLawValues LAW_2027 = new TaxLawValues(2, 25, 70_000_000L, 15, 30, 30, 40, null,
+            List.of(3_000_000L, 3_500_000L, 4_000_000L), List.of(2_500_000L, 2_750_000L, 3_000_000L),
+            2_000_000L, 1_000_000L);
 
     /** 12칸 순서: 신용카드(일반·전통시장·대중교통·문화체육), 체크카드 4칸, 현금영수증 4칸. */
     static SpendingTotals totals(long... c) {
@@ -35,10 +40,10 @@ class DeductionCalculatorTest {
     @Test
     void rejectsUnsupportedAlgorithmVersion() {
         TaxLawVersion version = mock(TaxLawVersion.class);
-        when(version.getAlgorithmVersion()).thenReturn(2);
+        when(version.getAlgorithmVersion()).thenReturn(3);
         assertThatThrownBy(() -> TaxLawValues.from(version))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessage("unsupported tax algorithm version: 2");
+                .hasMessage("unsupported tax algorithm version: 3");
     }
 
     private static long amount(long salary, int childCount, TaxLawValues law, long... cells) {
@@ -90,6 +95,57 @@ class DeductionCalculatorTest {
         assertThat(r.extraEligible()).isEqualTo(1_200_000L);
         assertThat(r.extraUsed()).isEqualTo(1_200_000L);
         assertThat(r.amount()).isEqualTo(3_700_000L);
+    }
+
+    @Test
+    void from2027TransitIsCountedByItsPaymentMethod() {
+        // 예시 1의 입력: 신용 대중교통 50만은 신용카드 일반으로 간다.
+        DeductionResult r = DeductionCalculator.calculate(40_000_000L, 0, totals(
+                12_000_000, 1_000_000, 500_000, 500_000, 2_000_000, 0, 0, 0, 1_000_000, 0, 0, 0), LAW_2027);
+
+        assertThat(r.transitByMethod()).isTrue();
+        assertThat(List.of(r.credit(), r.debitCash(), r.culture(), r.market(), r.transit()))
+                .containsExactly(12_500_000L, 3_000_000L, 500_000L, 1_000_000L, 0L);
+        assertThat(r.total()).isEqualTo(17_000_000L);
+        // 1,875,000 + 900,000 + 150,000 + 400,000
+        assertThat(r.beforeThresholdCut()).isEqualTo(3_325_000L);
+        assertThat(r.thresholdCut()).isEqualTo(1_500_000L);
+        assertThat(r.extraEligible()).isEqualTo(550_000L);
+        assertThat(r.extraCap()).isEqualTo(2_000_000L);
+        assertThat(r.amount()).isEqualTo(1_825_000L);
+
+        // 체크·현금 대중교통은 직불카드등 30%다: 1,000만×15% + (100만 + 50만)×30% − 150만
+        assertThat(amount(40_000_000L, 0, LAW_2027, 10_000_000, 0, 0, 0, 0, 0, 1_000_000, 0, 0, 0, 500_000, 0))
+                .isEqualTo(450_000L);
+    }
+
+    @Test
+    void from2027CultureKeepsItsRateAboveTheBoundary() {
+        // 예시 2의 입력: 신용 대중교통 100만은 신용카드로, 체크 문화체육 100만은 문화체육 30%로 남는다.
+        DeductionResult r = DeductionCalculator.calculate(80_000_000L, 0, totals(
+                30_000_000, 2_000_000, 1_000_000, 0, 10_000_000, 0, 0, 1_000_000, 0, 0, 0, 0), LAW_2027);
+
+        assertThat(r.highBracket()).isTrue();
+        assertThat(r.cultureByMethod()).isFalse();
+        assertThat(List.of(r.credit(), r.debitCash(), r.culture(), r.market(), r.transit()))
+                .containsExactly(31_000_000L, 10_000_000L, 1_000_000L, 2_000_000L, 0L);
+        // 4,650,000 + 3,000,000 + 300,000 + 800,000 − 3,000,000
+        assertThat(r.deductible()).isEqualTo(5_750_000L);
+        // 전통시장 800,000 + 문화체육 300,000이 상한 1,000,000을 넘는다.
+        assertThat(r.extraEligible()).isEqualTo(1_100_000L);
+        assertThat(r.extraUsed()).isEqualTo(1_000_000L);
+        assertThat(r.amount()).isEqualTo(3_500_000L);
+    }
+
+    @Test
+    void from2027ThresholdFillsCreditThenDebitAndCultureThenMarket() {
+        // 신용 300만 + 신용 대중교통 100만 / 체크 300만 / 체크 문화체육 100만 / 전통시장 400만, 최저 1,000만
+        // 차감 = 400만×15% + 400만×30% + 200만×40% = 2,600,000
+        DeductionResult r = DeductionCalculator.calculate(40_000_000L, 0, totals(
+                3_000_000, 4_000_000, 1_000_000, 0, 3_000_000, 0, 0, 1_000_000, 0, 0, 0, 0), LAW_2027);
+        assertThat(r.beforeThresholdCut()).isEqualTo(3_400_000L);
+        assertThat(r.thresholdCut()).isEqualTo(2_600_000L);
+        assertThat(r.amount()).isEqualTo(800_000L);
     }
 
     @Test
@@ -223,7 +279,7 @@ class DeductionCalculatorTest {
     void largestInputsDoNotOverflow() {
         // 연말 예상 합계의 최악: 12칸 합 240조(누계 상한 + 지출계획 상한보다 크다). 비율은 모두 100%.
         long max = 9_999_999_999_999L;
-        TaxLawValues everything = new TaxLawValues(100, max, 100, 100, 100, 100, 100,
+        TaxLawValues everything = new TaxLawValues(1, 100, max, 100, 100, 100, 100, 100,
                 List.of(max, max, max), List.of(max, max, max), max, max);
         long cell = 20_000_000_000_000L;
         DeductionResult r = DeductionCalculator.calculate(max, 0,

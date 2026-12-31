@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Random;
 
 import static com.saladbowl.api.tax.calc.DeductionCalculatorTest.LAW_2026;
+import static com.saladbowl.api.tax.calc.DeductionCalculatorTest.LAW_2027;
 import static com.saladbowl.api.tax.calc.DeductionCalculatorTest.totals;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -17,7 +18,7 @@ class CurrentGuideTest {
     private static final long SALARY = 50_000_000L;
 
     private static TaxLawValues law(int creditPct, int debitCashPct) {
-        return new TaxLawValues(25, 70_000_000L, creditPct, debitCashPct, 30, 40, 40,
+        return new TaxLawValues(1, 25, 70_000_000L, creditPct, debitCashPct, 30, 40, 40,
                 List.of(3_000_000L, 3_500_000L, 4_000_000L), List.of(2_500_000L, 2_750_000L, 3_000_000L),
                 3_000_000L, 2_000_000L);
     }
@@ -79,7 +80,7 @@ class CurrentGuideTest {
     void guideAgreesWithTheCalculator() {
         Random random = new Random(20261227);
         int strict = 0;
-        for (TaxLawValues law : List.of(LAW_2026, law(30, 30), law(30, 15))) {
+        for (TaxLawValues law : List.of(LAW_2026, law(30, 30), law(30, 15), LAW_2027)) {
             for (int i = 0; i < 5_000; i++) {
                 long salary = random.nextLong(20_000_000, 120_000_000);
                 // 절반은 한도에 닿지 않을 만큼 작은 누계에 신용카드만 크게 두어, 결제수단 차이가 드러나는 구간을 본다.
@@ -94,7 +95,11 @@ class CurrentGuideTest {
                 long byCredit = amount(salary, plusGeneral(now, spend, 0), law);
                 long byDebit = amount(salary, plusGeneral(now, 0, spend), law);
                 DeductionResult current = DeductionCalculator.calculate(salary, 0, now, law);
-                if (current.highBracket()) {
+                if (current.transitByMethod()) {
+                    assertThat(amount(salary, plusTransit(now, spend, 0), law)).isEqualTo(byCredit);
+                    assertThat(amount(salary, plusTransit(now, 0, spend), law)).isEqualTo(byDebit);
+                }
+                if (current.cultureByMethod()) {
                     assertThat(amount(salary, plusCulture(now, spend, 0), law)).isEqualTo(byCredit);
                     assertThat(amount(salary, plusCulture(now, 0, spend), law)).isEqualTo(byDebit);
                 }
@@ -134,6 +139,12 @@ class CurrentGuideTest {
     private static SpendingTotals plusCulture(SpendingTotals t, long credit, long debit) {
         return new SpendingTotals(t.creditGeneral(), t.creditMarket(), t.creditTransit(), t.creditCulture() + credit,
                 t.debitGeneral(), t.debitMarket(), t.debitTransit(), t.debitCulture() + debit,
+                t.cashGeneral(), t.cashMarket(), t.cashTransit(), t.cashCulture());
+    }
+
+    private static SpendingTotals plusTransit(SpendingTotals t, long credit, long debit) {
+        return new SpendingTotals(t.creditGeneral(), t.creditMarket(), t.creditTransit() + credit, t.creditCulture(),
+                t.debitGeneral(), t.debitMarket(), t.debitTransit() + debit, t.debitCulture(),
                 t.cashGeneral(), t.cashMarket(), t.cashTransit(), t.cashCulture());
     }
 

@@ -36,11 +36,16 @@ export type AnalysisStatus = 'NO_INPUT' | 'INCOMPLETE' | 'LAW_PENDING' | 'READY'
 export type ByCategory<T> = { general: T; market: T; transit: T; culture: T }
 export type LawRates = {
   minSpendRatePct: number; bracketBoundary: number
-  rateCreditPct: number; rateDebitCashPct: number; rateCulturePct: number; rateMarketPct: number; rateTransitPct: number
+  rateCreditPct: number; rateDebitCashPct: number; rateCulturePct: number; rateMarketPct: number
+  /** 대중교통 구분이 없는 세법(2027년 귀속부터)에서 null이다. */
+  rateTransitPct: number | null
 }
 /** 소득공제액(amount)과 그 과정 값. 과정 값은 표시용으로 각각 원 미만을 버린 값이고 amount만 계산 결과다. */
 export type Deduction = {
-  highBracket: boolean; credit: number; debitCash: number; culture: number; market: number; transit: number; total: number
+  highBracket: boolean
+  /** 그 소비구분을 원래 결제수단의 일반으로 계산했다. 이때 culture·transit은 0이고 credit·debitCash에 들어 있다. */
+  cultureByMethod: boolean; transitByMethod: boolean
+  credit: number; debitCash: number; culture: number; market: number; transit: number; total: number
   threshold: number; thresholdReached: boolean; remainingToThreshold: number; beforeThresholdCut: number; thresholdCut: number
   deductible: number; basicLimit: number; basicUsed: number; extraCap: number; extraEligible: number; extraUsed: number; amount: number
 }
@@ -55,7 +60,7 @@ export type Recommendation = {
   difference: number; reasons: Reason[]
 }
 export type GuideCode = 'DEBIT_CASH' | 'CREDIT_ROOM_THEN_DEBIT_CASH' | 'CREDIT' | 'SAME_RATE' | 'LIMIT_REACHED'
-/** 일반(높은 급여구간은 문화체육 포함) 지출의 현재 기준 추천. creditRoom은 신용카드로 더 써도 공제액이 같은 금액이다. */
+/** 일반(일반으로 계산하는 문화체육·대중교통 포함) 지출의 현재 기준 추천. creditRoom은 신용카드로 더 써도 공제액이 같은 금액이다. */
 export type CurrentGuide = { code: GuideCode; creditRoom: number | null }
 export type TaxAnalysisView = {
   taxYear: number; status: AnalysisStatus; blankCount: number; totals: SpendingTotals; totalSalary: number
