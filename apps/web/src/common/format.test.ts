@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { currentYearMonth, defaultYearMonth, formatDateTime, formatInstant, formatMonthLabel, formatSignedWon, formatWon, shiftMonth } from './format'
+import { currentYearMonth, defaultYearMonth, formatDateTime, formatInstant, formatKoreanWon, formatMonthLabel, formatSignedWon, formatWon, shiftMonth } from './format'
 
 describe('format', () => {
+  it('formats Korean won without a trillion unit', () => {
+    expect([3_000_000, 12_345_678, 120_000_000, 100_000_000, 100_005_678, 10_000, 9_999, 0, 9_999_999_999_999, -12_345_678].map(formatKoreanWon)).toEqual([
+      '300만원', '1,234만 5,678원', '1억 2,000만원', '1억원', '1억 5,678원', '1만원', '9,999원', '0원', '99,999억 9,999만 9,999원', '-1,234만 5,678원',
+    ])
+  })
   it('formats won with and without sign', () => {
     expect(formatWon(1234000)).toBe('₩ 1,234,000')
     expect(formatWon(-7000)).toBe('₩ 7,000')

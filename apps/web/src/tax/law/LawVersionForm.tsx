@@ -1,10 +1,12 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { FieldError, Group, Input, Label, NumberField } from 'react-aria-components'
 import DateTimePicker from '../../common/DateTimePicker'
 import Dialog from '../../common/Dialog'
 import { errorMessage } from '../../common/errorMessage'
+import { formatKoreanWon } from '../../common/format'
 import fields from '../../common/Field.module.css'
+import Icon, { type IconName } from '../../common/Icon'
 import MoneyField from '../../common/MoneyField'
 import money from '../../common/MoneyField.module.css'
 import TextField, { TextAreaField } from '../../common/TextField'
@@ -67,6 +69,18 @@ const RATES = [
 ] as const
 const TIERS = ['자녀등 0명', '자녀등 1명', '자녀등 2명 이상']
 
+function LawSection({ name, description, icon, children }: { name: string; description: string; icon: IconName; children: ReactNode }) {
+  const descriptionId = useId()
+  return <fieldset className={styles.section} aria-describedby={descriptionId}>
+    <legend className={fields.srOnly}>{name}</legend>
+    <div className={styles.sectionHead}>
+      <span className={styles.sectionTitle} aria-hidden="true"><span className={styles.sectionIcon}><Icon name={icon} size={17} /></span>{name}</span>
+      <span id={descriptionId} className={styles.sectionDescription}>{description}</span>
+    </div>
+    {children}
+  </fieldset>
+}
+
 type Props = { version: LawVersion; onReload: (showNotice?: boolean) => void; onApplied: () => void }
 
 /**
@@ -80,6 +94,7 @@ export default function LawVersionForm({ version, onReload, onApplied }: Props) 
   const [checked, setChecked] = useState<LawFieldError[] | null>(null)
   const [applying, setApplying] = useState(false)
   const name = `${base.taxYear}년 귀속 v${base.versionNo}`
+  const boundaryLabel = values.bracketBoundary == null ? '경계' : formatKoreanWon(values.bracketBoundary)
   const dirty = JSON.stringify(toBody(values)) !== JSON.stringify(toBody(toForm(base)))
   const save = useMutation({
     mutationFn: () => taxLawApi.update(base.id, { ...toBody(values), rowVersion: base.rowVersion }),
@@ -112,34 +127,49 @@ export default function LawVersionForm({ version, onReload, onApplied }: Props) 
     <section aria-labelledby="law-detail-title" className={ui.card}>
       <LawDetailHeading version={base} />
       <form className={ui.stack} onSubmit={onSubmit}>
-        <fieldset className={styles.fields}>
-          <legend>비율 (%)</legend>
-          {RATES.filter(([key]) => usesField(base, key)).map(([key, label]) => <PercentField key={key} label={label} value={values[key]} onChange={(v) => change({ [key]: v })} />)}
-        </fieldset>
-        <fieldset className={styles.fields}>
-          <legend>급여구간 (원)</legend>
-          <MoneyField label="급여구간 경계 금액" value={values.bracketBoundary} minValue={0} onChange={(v) => change({ bracketBoundary: v })} />
-        </fieldset>
-        {(['basicLimitLow', 'basicLimitHigh'] as const).map((key) => (
-          <fieldset key={key} className={styles.fields}>
-            <legend>기본한도 · 경계 {key === 'basicLimitLow' ? '이하' : '초과'} (원)</legend>
-            {TIERS.map((label, i) => <MoneyField key={label} label={label} value={values[key][i]} minValue={0} onChange={tier(key, i)} />)}
-          </fieldset>
-        ))}
-        <fieldset className={styles.fields}>
-          <legend>추가한도 상한 (원)</legend>
-          <MoneyField label="경계 이하" value={values.extraLimitLow} minValue={0} onChange={(v) => change({ extraLimitLow: v })} />
-          <MoneyField label="경계 초과" value={values.extraLimitHigh} minValue={0} onChange={(v) => change({ extraLimitHigh: v })} />
-        </fieldset>
-        <fieldset className={styles.basis}>
-          <legend>근거·적용 대상 기간</legend>
-          <TextField label="법령명" value={values.basisLawName} onChange={(v) => change({ basisLawName: v })} maxLength={200} />
-          <TextField label="조문" value={values.basisArticle} onChange={(v) => change({ basisArticle: v })} maxLength={200} />
-          <TextField label="근거 URL" value={values.basisUrl} onChange={(v) => change({ basisUrl: v })} maxLength={500} />
-          <DateTimePicker label="적용 대상 기간 시작" granularity="day" value={values.periodStart} onChange={(v) => change({ periodStart: v })} />
-          <DateTimePicker label="적용 대상 기간 끝" granularity="day" value={values.periodEnd} onChange={(v) => change({ periodEnd: v })} />
-          <TextAreaField label="메모 (선택)" value={values.memo} onChange={(v) => change({ memo: v })} maxLength={1000} />
-        </fieldset>
+        <div className={styles.sections}>
+          <LawSection name="공제비율" description="최저사용금액과 공제율" icon="calculator">
+            <div className={styles.fields}>
+              {RATES.filter(([key]) => usesField(base, key)).map(([key, label]) => <PercentField key={key} label={label} value={values[key]} onChange={(v) => change({ [key]: v })} />)}
+            </div>
+          </LawSection>
+          <LawSection name="급여구간" description="한도를 나누는 총급여" icon="chart">
+            <div className={styles.fields}>
+              <MoneyField label="급여구간 경계 금액" value={values.bracketBoundary} minValue={0} onChange={(v) => change({ bracketBoundary: v })} />
+            </div>
+          </LawSection>
+          <LawSection name="기본한도" description="자녀 수별 최대 공제액" icon="users">
+            <div className={styles.limits}>
+              <div className={`${styles.limitColumns} ${styles.limitHeading}`} aria-hidden="true"><span>{boundaryLabel} 이하</span><span>{boundaryLabel} 초과</span></div>
+              {TIERS.map((label, i) => <div key={label} className={styles.limitRow}>
+                <span className={styles.rowLabel} aria-hidden="true">{label}</span>
+                <div className={styles.limitColumns}>
+                  <div className={styles.limitCell}><MoneyField label={`${label}, 경계 이하`} visuallyHiddenLabel value={values.basicLimitLow[i]} minValue={0} onChange={tier('basicLimitLow', i)} /></div>
+                  <div className={styles.limitCell}><MoneyField label={`${label}, 경계 초과`} visuallyHiddenLabel value={values.basicLimitHigh[i]} minValue={0} onChange={tier('basicLimitHigh', i)} /></div>
+                </div>
+              </div>)}
+            </div>
+          </LawSection>
+          <LawSection name="추가한도" description="기본한도를 넘은 공제액의 상한" icon="layers">
+            <div className={styles.limits}>
+              <div className={`${styles.limitColumns} ${styles.limitHeading}`} aria-hidden="true"><span>{boundaryLabel} 이하</span><span>{boundaryLabel} 초과</span></div>
+              <div className={styles.limitColumns}>
+                <div className={styles.limitCell}><MoneyField label="추가한도 상한, 경계 이하" visuallyHiddenLabel value={values.extraLimitLow} minValue={0} onChange={(v) => change({ extraLimitLow: v })} /></div>
+                <div className={styles.limitCell}><MoneyField label="추가한도 상한, 경계 초과" visuallyHiddenLabel value={values.extraLimitHigh} minValue={0} onChange={(v) => change({ extraLimitHigh: v })} /></div>
+              </div>
+            </div>
+          </LawSection>
+          <LawSection name="근거·적용 기간" description="법령과 적용 날짜" icon="calendar">
+            <div className={styles.basis}>
+              <TextField label="법령명" value={values.basisLawName} onChange={(v) => change({ basisLawName: v })} maxLength={200} />
+              <TextField label="조문" value={values.basisArticle} onChange={(v) => change({ basisArticle: v })} maxLength={200} />
+              <TextField label="근거 URL" value={values.basisUrl} onChange={(v) => change({ basisUrl: v })} maxLength={500} />
+              <DateTimePicker label="적용 대상 기간 시작" granularity="day" value={values.periodStart} onChange={(v) => change({ periodStart: v })} />
+              <DateTimePicker label="적용 대상 기간 끝" granularity="day" value={values.periodEnd} onChange={(v) => change({ periodEnd: v })} />
+              <TextAreaField label="메모 (선택)" value={values.memo} onChange={(v) => change({ memo: v })} maxLength={1000} />
+            </div>
+          </LawSection>
+        </div>
         {save.error && (isStale(save.error) ? (
           <div className={inputs.split}>
             <p role="alert" className={ui.alert}>다른 곳에서 수정·적용되거나 삭제됐어요. 저장하지 않았어요.</p>

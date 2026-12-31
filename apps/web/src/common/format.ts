@@ -1,5 +1,18 @@
 const won = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 })
 
+/** 조 단위 없이 억·만·원으로 원 단위 정수를 읽는다. */
+export function formatKoreanWon(amount: number): string {
+  const value = Math.abs(amount)
+  const eok = Math.floor(value / 100_000_000)
+  const man = Math.floor((value % 100_000_000) / 10_000)
+  const rest = value % 10_000
+  const parts = [eok && `${won.format(eok)}억`, man && `${won.format(man)}만`].filter(Boolean)
+  if (rest) parts.push(`${won.format(rest)}원`)
+  else if (parts.length) parts[parts.length - 1] += '원'
+  else parts.push('0원')
+  return `${amount < 0 ? '-' : ''}${parts.join(' ')}`
+}
+
 /** 합계용: 부호 없이 원화 기호와 천 단위 쉼표. */
 export function formatWon(amount: number): string {
   return `₩ ${won.format(Math.abs(amount))}`
