@@ -165,6 +165,7 @@ describe('GroupsPage', () => {
     await user.click(help)
     const dialog = await screen.findByRole('dialog', { name: '내 거래 그룹 공개 도움말' })
     expect(within(dialog).getByText(description)).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button')).not.toBeInTheDocument()
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await waitFor(() => expect(help).toHaveFocus())
@@ -172,16 +173,14 @@ describe('GroupsPage', () => {
     expect(saves).toBe(0)
 
     await user.click(help)
-    await user.click(await screen.findByRole('button', { name: '닫기' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-
-    await user.click(help)
     await user.click(help)
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(help).toHaveFocus())
 
     await user.click(help)
     await user.click(screen.getByRole('heading', { level: 2, name: '그룹 정보' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(help).toHaveFocus())
   })
 
   it('disables the share switch while saving', async () => {

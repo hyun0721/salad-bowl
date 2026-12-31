@@ -4,7 +4,7 @@ import { AmountText } from './AmountMask'
 import ui from './ui.module.css'
 import styles from './HelpButton.module.css'
 
-/** 제목 옆 `?` 버튼으로 여는 짧은 보충 설명. 다시 누르기·바깥 누르기·닫기·Esc로 닫는다. 접근성 이름은 `<title> 도움말`. */
+/** 제목 옆 `?` 버튼으로 여는 짧은 보충 설명. 다시 누르기·바깥 누르기·Esc로 닫는다. 접근성 이름은 `<title> 도움말`. */
 export default function HelpButton({ title, children }: { title: string; children: string }) {
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -27,7 +27,6 @@ export default function HelpButton({ title, children }: { title: string; childre
         shouldCloseOnInteractOutside={(element) => !trigger.current?.contains(element)}>
         <Dialog aria-label={`${title} 도움말`} className={styles.helpContent}>
           <p><AmountText>{children}</AmountText></p>
-          <Button slot="close" className={ui.button}>닫기</Button>
         </Dialog>
       </Popover>
     </DialogTrigger>
