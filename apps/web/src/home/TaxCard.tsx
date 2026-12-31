@@ -80,13 +80,14 @@ export default function TaxCard({ today }: { today: Date }) {
   // 꺼 둔 조회의 지난 실패는 이 카드의 실패가 아니다.
   const needed = [current, ...(starting ? [last] : []), ...(analysis === null ? [law] : [])]
 
-  if (needed.some((query) => query.isError)) {
+  // 이미 받은 결과가 있으면 뒤에서 다시 읽다 실패해도 그대로 보인다.
+  if (needed.some((query) => query.isLoadingError)) {
     return (
       <Card>
         <div className={ui.row}>
           <p role="alert" className={ui.alert}>소득공제 추천을 불러오지 못했어요.</p>
           <button type="button" className={ui.button} aria-label="소득공제 다시 시도"
-            onClick={() => needed.forEach((query) => { if (query.isError) void query.refetch() })}><Icon name="refresh-cw" size={18} />다시 시도</button>
+            onClick={() => needed.forEach((query) => { if (query.isLoadingError) void query.refetch() })}><Icon name="refresh-cw" size={18} />다시 시도</button>
         </div>
       </Card>
     )

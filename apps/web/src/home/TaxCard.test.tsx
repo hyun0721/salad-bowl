@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { Link, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -10,7 +10,7 @@ import { server } from '../test/server'
 import { analysisView, law2026, serveAnalysisByYear } from '../test/taxFixtures'
 import HomePage from './HomePage'
 
-const november = new Date('2026-12-05T09:00:00+09:00')
+const december = new Date('2026-12-05T09:00:00+09:00')
 const newYear = new Date('2027-01-01T00:00:00+09:00')
 
 beforeEach(() => {
@@ -32,7 +32,7 @@ function YearPicker() {
   return <>{choices.map((year) => <button key={year} type="button" onClick={() => setYear(year)}>고른 연도 {year}</button>)}</>
 }
 
-function renderHome(today = november) {
+function renderHome(today = december) {
   return renderPage(
     <AmountMaskProvider>
       <TaxYearProvider today={today}>
@@ -115,15 +115,19 @@ describe('TaxCard — 올해 결론', () => {
     expect(calls).toEqual(['analysis 2026'])
   })
 
-  it('hides amounts, also from assistive technology', async () => {
+  it.each([
+    ['the guide', { 2026: ready({ guide: { code: 'CREDIT_ROOM_THEN_DEBIT_CASH', creditRoom: 3_500_000 } }) }, december, '신용카드도 ₩ •••••까지는 공제액이 같아요'],
+    ['the remaining plans', { 2026: ready({ forecast }) }, december, '소득공제액이 ₩ ••••• 늘어나요.'],
+    ['the result of last year', { 2026: ready() }, newYear, '₩ •••••'],
+  ] as const)('hides the amount of %s, also from assistive technology', async (_name, analyses, now, text) => {
     localStorage.setItem('saladbowl.amountMask', JSON.stringify({ EXPENSE: true }))
-    serveAnalysisByYear({ 2026: ready({ guide: { code: 'CREDIT_ROOM_THEN_DEBIT_CASH', creditRoom: 3_500_000 } }) })
-    renderHome()
+    serveAnalysisByYear(analyses)
+    renderHome(now)
 
-    const region = await card()
+    const region = await screen.findByRole('region', { name: /^소득공제/ })
     expect(await within(region).findByRole('img', { name: '금액 숨김' })).toBeInTheDocument()
-    expect(region).toHaveTextContent('신용카드도 ₩ •••••까지는 공제액이 같아요')
-    expect(region).not.toHaveTextContent('3,500,000')
+    expect(region).toHaveTextContent(text)
+    expect(region).not.toHaveTextContent(/₩ \d/)
   })
 })
 
@@ -255,6 +259,18 @@ describe('TaxCard — 조회', () => {
     serveAnalysisByYear({}, { 2026: law2026 })
     await user.click(tax.getByRole('button', { name: '소득공제 다시 시도' }))
     expect(await screen.findByText(/^총급여와 쓴 금액을/)).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('keeps the conclusion when a later refresh fails', async () => {
+    serveAnalysisByYear({ 2026: ready() })
+    const { client } = renderHome()
+    await within(await card()).findByText('체크카드·현금영수증이 유리해요')
+    server.use(http.get('*/api/tax/years/2026/analysis', () => new HttpResponse(null, { status: 500 })))
+    await act(() => client.refetchQueries({ queryKey: ['tax', 'analysis', 2026] }))
+
+    expect(client.getQueryState(['tax', 'analysis', 2026])?.status).toBe('error')
+    expect(screen.getByText('체크카드·현금영수증이 유리해요')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
