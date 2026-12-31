@@ -28,6 +28,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static com.saladbowl.api.support.TestTaxRecords.URL;
 import static com.saladbowl.api.support.TestTaxRecords.putCash;
@@ -36,6 +37,7 @@ import static com.saladbowl.api.support.TestTaxRecords.cardBody;
 import static com.saladbowl.api.support.TestTaxRecords.postCard;
 import static com.saladbowl.api.support.TestTaxRecords.createYear;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
@@ -475,6 +477,54 @@ class TaxPlanItemApiTest extends IntegrationTest {
     }
 
     @Test
+    void newApiCompletionUsesCoveredPlannedMonthsEnd() throws Exception {
+        long id = addOwnedId(2026, 6, "GENERAL", 1_000);
+        postCard(mvc, owner, 2026, cardBody("합성카드", "2026-06-30", null,
+                0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L)).andExpect(status().isCreated());
+        clock.set(Instant.parse("2026-07-15T03:00:00Z"));
+        send(post("/plan-items/" + id + "/complete"), owner, "{\"rowVersion\": 0}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.completedOn").value("2026-06-30"));
+    }
+
+    @Test
+    void movingTransitTo2027ConvertsItToGeneral() throws Exception {
+        long id = addOwnedId(2026, 8, "TRANSIT", 1_000);
+        send(put("/plan-items/" + id), owner, ownedBody(2027, 8, "TRANSIT", 1_000, 0L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.plannedYear").value(2027))
+                .andExpect(jsonPath("$.deductionCategory").value("GENERAL"));
+    }
+
+    @Test
+    void concurrentPlanInputAndYearDeletionDoNotDeadlockOrReturn500() throws Exception {
+        for (int round = 0; round < 6; round++) {
+            long version = round == 0 ? yearVersion : createYear(mvc, owner, 2026);
+            CountDownLatch start = new CountDownLatch(1);
+            try (var pool = Executors.newFixedThreadPool(3)) {
+                Future<Integer> plan = pool.submit(() -> {
+                    start.await();
+                    return send(post("/plan-items"), owner, ownedBody(2026, 8, "GENERAL", 1, null))
+                            .andReturn().getResponse().getStatus();
+                });
+                Future<Integer> card = pool.submit(() -> {
+                    start.await();
+                    return postCard(mvc, owner, 2026, cardBody("합성카드", "2026-06-30", null,
+                            0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L)).andReturn().getResponse().getStatus();
+                });
+                Future<Integer> deletion = pool.submit(() -> {
+                    start.await();
+                    return mvc.perform(delete(URL + "/2026").param("rowVersion", Long.toString(version))
+                            .header("Authorization", owner.bearer())).andReturn().getResponse().getStatus();
+                });
+                start.countDown();
+                assertThat(plan.get(20, TimeUnit.SECONDS)).as("round %d plan", round).isEqualTo(201);
+                assertThat(card.get(20, TimeUnit.SECONDS)).as("round %d card", round).isIn(201, 404);
+                assertThat(deletion.get(20, TimeUnit.SECONDS)).as("round %d delete", round).isEqualTo(204);
+            }
+        }
+    }
+
+    @Test
     void movingChecksDestinationLimitsAndAllowsEditingAFullYear() throws Exception {
         long id = addOwnedId(2026, 8, "GENERAL", 1);
         long ownerId = jdbc.queryForObject("SELECT owner_id FROM tax_year_records WHERE tax_year = 2026", Long.class);
@@ -487,6 +537,13 @@ class TaxPlanItemApiTest extends IntegrationTest {
                 .andExpect(status().isBadRequest());
         long target = jdbc.queryForObject("SELECT min(id) FROM tax_plan_items WHERE planned_year = 2027", Long.class);
         send(put("/plan-items/" + target), owner, ownedBody(2027, 8, "GENERAL", 2, 0L))
+                .andExpect(status().isOk());
+        jdbc.update("""
+                INSERT INTO tax_plan_items (owner_id, planned_year, category_major, deduction_category,
+                    payment_method, amount, planned_month)
+                VALUES (?, 2027, '생활', 'GENERAL', 'CREDIT', 1, 8)
+                """, ownerId);
+        send(put("/plan-items/" + target), owner, ownedBody(2027, 8, "GENERAL", 3, 1L))
                 .andExpect(status().isOk());
         jdbc.update("DELETE FROM tax_plan_items WHERE planned_year = 2027");
         jdbc.update("""
@@ -557,6 +614,16 @@ class TaxPlanItemApiTest extends IntegrationTest {
         addId(owner, 2026, WASHER);
         jdbc.update("DELETE FROM users");
         assertThat(count()).isZero();
+    }
+
+    @Test
+    void aDeletedMembersRemainingTokenDoesNotCause500() throws Exception {
+        long ownerId = jdbc.queryForObject("SELECT owner_id FROM tax_year_records WHERE tax_year = 2026", Long.class);
+        jdbc.update("DELETE FROM users WHERE id = ?", ownerId);
+        OwnedPlanItemRequest request = new OwnedPlanItemRequest("생활", null, null, DeductionCategory.GENERAL,
+                PaymentMethod.CREDIT, 1L, 2026, 8, null);
+        assertThatThrownBy(() -> service.addOwned(ownerId, request))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code().name()).isEqualTo("NOT_FOUND"));
     }
 
     /** 옛 화면의 저장은 조용히 사라지지 않고, 옛 화면이 새로고침 안내로 보여 주는 코드를 받는다. */

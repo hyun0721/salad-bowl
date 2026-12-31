@@ -137,12 +137,50 @@ class SpendingPlanMigrationTest extends IntegrationTest {
                 .containsEntry("owner_id", 2L).containsEntry("planned_year", 2026);
         jdbc.update("UPDATE plan_migration.tax_plan_items SET planned_year = 2027 WHERE category_major = '옛서버'");
         assertThat(jdbc.queryForObject("SELECT record_id FROM plan_migration.tax_plan_items WHERE category_major = '옛서버'", Long.class))
-                .isNull();
+                .isEqualTo(13L);
         jdbc.update("DELETE FROM plan_migration.tax_year_records WHERE id = 12");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM plan_migration.tax_plan_items WHERE owner_id = 2", Integer.class))
                 .isGreaterThan(0);
         jdbc.update("DELETE FROM plan_migration.users WHERE id = 2");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM plan_migration.tax_plan_items WHERE owner_id = 2", Integer.class))
                 .isZero();
+    }
+
+    @Test
+    void v13KeepsCompatibilityRecordLinksForNewPlansAndRecreatedYears() {
+        flyway().load().migrate();
+        jdbc.update("""
+                INSERT INTO plan_migration.tax_plan_items
+                    (owner_id, planned_year, category_major, deduction_category, payment_method, amount, planned_month)
+                VALUES (2, 2026, '새형태', 'GENERAL', 'CREDIT', 10, 9),
+                       (2, 2025, '기록없음', 'GENERAL', 'CREDIT', 10, 9)
+                """);
+        assertThat(jdbc.queryForObject("SELECT record_id FROM plan_migration.tax_plan_items WHERE category_major = '새형태'", Long.class))
+                .isEqualTo(12L);
+        assertThat(jdbc.queryForObject("SELECT record_id FROM plan_migration.tax_plan_items WHERE category_major = '기록없음'", Long.class))
+                .isNull();
+
+        jdbc.update("UPDATE plan_migration.tax_plan_items SET planned_year = 2027 WHERE category_major = '새형태'");
+        assertThat(jdbc.queryForObject("SELECT record_id FROM plan_migration.tax_plan_items WHERE category_major = '새형태'", Long.class))
+                .isEqualTo(13L);
+        jdbc.update("UPDATE plan_migration.tax_plan_items SET planned_year = 2025 WHERE category_major = '새형태'");
+        assertThat(jdbc.queryForObject("SELECT record_id FROM plan_migration.tax_plan_items WHERE category_major = '새형태'", Long.class))
+                .isNull();
+        record(14, 2, 2025, 12);
+        assertRecordAndOwnerCountsMatch(2, 2025, 14);
+
+        jdbc.update("DELETE FROM plan_migration.tax_year_records WHERE id = 12");
+        assertThat(jdbc.queryForObject("SELECT record_id FROM plan_migration.tax_plan_items WHERE category_major = '생활'", Long.class))
+                .isNull();
+        record(15, 2, 2026, 12);
+        assertRecordAndOwnerCountsMatch(2, 2026, 15);
+    }
+
+    private void assertRecordAndOwnerCountsMatch(long owner, int year, long recordId) {
+        Integer byRecord = jdbc.queryForObject("SELECT count(*) FROM plan_migration.tax_plan_items WHERE record_id = ?", Integer.class, recordId);
+        Integer byOwnerYear = jdbc.queryForObject("""
+                SELECT count(*) FROM plan_migration.tax_plan_items WHERE owner_id = ? AND planned_year = ?
+                """, Integer.class, owner, year);
+        assertThat(byRecord).isEqualTo(byOwnerYear);
     }
 }

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.servlet.MockMvc;
@@ -43,6 +44,11 @@ class ExceptionMappingTest extends IntegrationTest {
         @GetMapping("/test-errors/integrity")
         String integrity() {
             throw new DataIntegrityViolationException("duplicate key");
+        }
+
+        @GetMapping("/test-errors/optimistic-lock")
+        String optimisticLock() {
+            throw new OptimisticLockingFailureException("stale plan row");
         }
 
         @GetMapping("/test-errors/too-many")
@@ -88,6 +94,13 @@ class ExceptionMappingTest extends IntegrationTest {
     @Test
     void dataIntegrityViolationReturns409() throws Exception {
         mvc.perform(get("/test-errors/integrity").with(user("tester")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONFLICT"));
+    }
+
+    @Test
+    void optimisticLockingFailureReturns409() throws Exception {
+        mvc.perform(get("/test-errors/optimistic-lock").with(user("tester")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CONFLICT"));
     }

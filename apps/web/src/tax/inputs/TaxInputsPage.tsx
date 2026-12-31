@@ -69,7 +69,7 @@ export default function TaxInputsPage() {
           </div>
           <section aria-label="연도 기록 삭제" className={ui.card}>
             <div className={styles.split}>
-              <p>이 연도의 기본정보·입력자료·금액을 모두 지워요. 지출계획은 남아요.</p>
+              <p>이 연도의 기본정보·입력자료·금액·지출계획을 모두 지워요.</p>
               <button type="button" className={`${ui.button} ${ui.quiet}`} onClick={() => setDeleting(true)}>{year}년 기록 삭제</button>
             </div>
           </section>

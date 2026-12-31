@@ -45,7 +45,8 @@ public class TaxPlanItemService {
     public TaxYearView add(long userId, int year, PlanItemRequest request) {
         lockOwner(userId);
         records.lockOwned(userId, year);
-        save(userId, year, new TaxPlanItem(userId, year), request, true, true);
+        requireLegacyCategory(year, request.deductionCategory());
+        save(userId, year, new TaxPlanItem(userId, year), request);
         return records.get(userId, year);
     }
 
@@ -56,7 +57,8 @@ public class TaxPlanItemService {
         TaxPlanItem item = requireItem(userId, year, itemId);
         requireRowVersion(item.getRowVersion(), request.rowVersion());
         requireRemaining(item);
-        save(userId, year, item, request, true, true);
+        requireLegacyCategory(year, request.deductionCategory());
+        save(userId, year, item, request);
         return records.get(userId, year);
     }
 
@@ -121,8 +123,9 @@ public class TaxPlanItemService {
     public PlanItemView addOwned(long userId, OwnedPlanItemRequest request) {
         lockOwner(userId);
         lockYearIfPresent(userId, request.plannedYear());
+        requireAllowedMonth(request.plannedYear(), request.plannedMonth());
         return save(userId, request.plannedYear(), new TaxPlanItem(userId, request.plannedYear()),
-                request.item(), false, true);
+                normalizeCategory(request.plannedYear(), request.item()));
     }
 
     @Transactional
@@ -137,7 +140,10 @@ public class TaxPlanItemService {
         requireRemaining(item);
         boolean changedMonth = request.plannedYear() != item.getPlannedYear()
                 || request.plannedMonth() != item.getPlannedMonth();
-        return save(userId, request.plannedYear(), item, request.item(), false, changedMonth);
+        if (changedMonth) {
+            requireAllowedMonth(request.plannedYear(), request.plannedMonth());
+        }
+        return save(userId, request.plannedYear(), item, normalizeCategory(request.plannedYear(), request.item()));
     }
 
     @Transactional
@@ -164,38 +170,51 @@ public class TaxPlanItemService {
         return reopenItem(item, rowVersion);
     }
 
-    private PlanItemView save(long userId, int year, TaxPlanItem item, PlanItemRequest request,
-                              boolean legacy, boolean changedMonth) {
-        if (request.deductionCategory() == DeductionCategory.TRANSIT && TaxLawVersion.algorithmVersionFor(year) >= 2) {
-            if (legacy) {
-                throw invalid("deductionCategory: 2027년 귀속부터는 대중교통 구분이 없어요");
-            }
-        }
-        if (!legacy && changedMonth) {
-            YearMonth chosen = YearMonth.of(year, request.plannedMonth());
-            YearMonth now = YearMonth.now(clock.withZone(TaxRecordService.KST));
-            if (chosen.isBefore(now) || chosen.isAfter(YearMonth.of(now.getYear() + 1, 12))) {
-                throw invalid("plannedMonth: 이번 달부터 다음 해 12월까지만 고를 수 있어요");
-            }
-        }
+    private PlanItemView save(long userId, int year, TaxPlanItem item, PlanItemRequest request) {
+        boolean checkCount = item.isNew() || item.getPlannedYear() != year;
         String major = text("categoryMajor", request.categoryMajor(), 100);
         if (major == null) {
             throw invalid("categoryMajor: 대분류를 골라 주세요");
         }
         item.moveTo(year);
         item.edit(major, text("categoryMinor", request.categoryMinor(), 100),
-                text("description", request.description(), 50),
-                !legacy && year >= 2027 && request.deductionCategory() == DeductionCategory.TRANSIT
-                        ? DeductionCategory.GENERAL : request.deductionCategory(),
+                text("description", request.description(), 50), request.deductionCategory(),
                 request.paymentMethod(), request.amount(), request.plannedMonth());
         items.saveAndFlush(item);
-        if (items.countByOwnerIdAndPlannedYear(userId, year) > TaxPlanItemDtos.MAX_ITEMS) {
+        if (checkCount && items.countByOwnerIdAndPlannedYear(userId, year) > TaxPlanItemDtos.MAX_ITEMS) {
             throw invalid("planItems: 한 해에 " + TaxPlanItemDtos.MAX_ITEMS + "건까지만 저장할 수 있어요");
         }
         if (items.sumAmount(userId, year) > TaxRecordDtos.MAX_AMOUNT) {
             throw invalid("amount: 계획 합계가 9,999,999,999,999원을 넘어요");
         }
         return item.toView();
+    }
+
+    private static boolean transitUnavailable(int year, DeductionCategory category) {
+        return category == DeductionCategory.TRANSIT && TaxLawVersion.algorithmVersionFor(year) >= 2;
+    }
+
+    private static void requireLegacyCategory(int year, DeductionCategory category) {
+        if (transitUnavailable(year, category)) {
+            throw invalid("deductionCategory: 2027년 귀속부터는 대중교통 구분이 없어요");
+        }
+    }
+
+    private static PlanItemRequest normalizeCategory(int year, PlanItemRequest request) {
+        if (!transitUnavailable(year, request.deductionCategory())) {
+            return request;
+        }
+        return new PlanItemRequest(request.categoryMajor(), request.categoryMinor(), request.description(),
+                DeductionCategory.GENERAL, request.paymentMethod(), request.amount(), request.plannedMonth(),
+                request.rowVersion());
+    }
+
+    private void requireAllowedMonth(int year, int month) {
+        YearMonth chosen = YearMonth.of(year, month);
+        YearMonth now = YearMonth.now(clock.withZone(TaxRecordService.KST));
+        if (chosen.isBefore(now) || chosen.isAfter(YearMonth.of(now.getYear() + 1, 12))) {
+            throw invalid("plannedMonth: 이번 달부터 다음 해 12월까지만 고를 수 있어요");
+        }
     }
 
     private TaxPlanItem requireItem(long userId, int year, long itemId) {
@@ -212,7 +231,9 @@ public class TaxPlanItemService {
 
     private void lockOwner(long userId) {
         // 잠금 순서는 늘 소유자 → 연도 기록이다. 입력자료 저장은 연도 기록만 잠근다.
-        jdbc.queryForObject("SELECT id FROM users WHERE id = ? FOR NO KEY UPDATE", Long.class, userId);
+        if (jdbc.queryForList("SELECT id FROM users WHERE id = ? FOR NO KEY UPDATE", Long.class, userId).isEmpty()) {
+            throw TaxRecordService.notFound();
+        }
     }
 
     private void lockYearIfPresent(long userId, int year) {

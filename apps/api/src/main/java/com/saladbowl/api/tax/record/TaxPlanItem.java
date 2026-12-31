@@ -113,12 +113,8 @@ public class TaxPlanItem {
         return plannedYear;
     }
 
-    public long getOwnerId() {
-        return ownerId;
-    }
-
-    public long getAmount() {
-        return amount;
+    boolean isNew() {
+        return id == null;
     }
 
     public LocalDate getCompletedOn() {
