@@ -36,10 +36,3 @@ export function asOfText(min: string | null, max: string | null): string {
   if (!min || !max) return '자료 없음'
   return min === max ? min : `${min} ~ ${max}`
 }
-
-const seoulDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' })
-
-/** 세법 적용 시각(UTC ISO) → 서울 기준 `YYYY-MM-DD`. */
-export function seoulDate(iso: string): string {
-  return seoulDay.format(new Date(iso))
-}

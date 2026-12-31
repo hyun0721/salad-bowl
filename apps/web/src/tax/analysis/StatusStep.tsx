@@ -7,7 +7,7 @@ import ui from '../../common/ui.module.css'
 import { CATEGORIES } from '../inputs/amounts'
 import inputs from '../inputs/inputs.module.css'
 import type { Deduction, LawRates, SpendingTotals, TaxAnalysisView } from '../taxApi'
-import { achieved, asOfText, extraCategories, percent, seoulDate } from './format'
+import { achieved, asOfText, extraCategories, percent } from './format'
 import PendingNotice from './PendingNotice'
 import { Entry } from './StartCard'
 import styles from './analysis.module.css'
@@ -52,14 +52,13 @@ export default function StatusStep({ analysis: a }: { analysis: TaxAnalysisView 
   )
 }
 
-/** 자료 기준일·예상 총급여·적용 세법(TAX-36). */
+/** 자료 기준일·예상 총급여(TAX-36). */
 function Facts({ analysis: a }: { analysis: TaxAnalysisView }) {
   const income = useAmountText('income')
   return (
     <dl className={styles.facts}>
       <div><dt>기준일</dt><dd>{asOfText(a.asOfDateMin, a.asOfDateMax)}</dd></div>
       <div><dt>총급여</dt><dd>{income(a.totalSalary)}</dd></div>
-      {a.law && <div><dt>세법</dt><dd>{a.taxYear}년 귀속 v{a.law.versionNo} · 적용일 {seoulDate(a.law.appliedAt)}</dd></div>}
     </dl>
   )
 }
@@ -87,12 +86,12 @@ function Achievement({ analysis: a, d, rates }: { analysis: TaxAnalysisView; d: 
         </>
       )}
       <dl className={styles.summary}>
-        <Progress title="최저사용금액" now={d.total} expected={f?.total} base={d.threshold}
+        <Progress title="최저사용금액" now={d.total} expected={f?.total} base={d.threshold} reached={d.thresholdReached}
           help={`총급여의 ${rates.minSpendRatePct}%예요. 전체 사용액이 이 금액을 넘어야 공제가 시작돼요.`} />
-        <Progress title="기본한도 사용" now={d.basicUsed} expected={f?.basicUsed} base={d.basicLimit}
-          help="쓴 금액이 아니라 공제액 기준이에요. 기본한도 가운데 인정된 공제액의 비율이에요." />
-        <Progress title="추가한도 사용" now={d.extraUsed} expected={f?.extraUsed} base={d.extraCap}
-          help={`기본한도를 넘은 공제액 가운데 ${extraCategories(d)}에서 나온 금액을 더 인정하는 한도예요.`} />
+        <Progress title="인정공제액" now={d.basicUsed} expected={f?.basicUsed} base={d.basicLimit} amount
+          help="기본한도 안에서 인정된 공제액이에요. 아래 비율은 기본한도에서 차지하는 몫이에요." />
+        <Progress title="추가인정공제액" subtitle={extraCategories(d)} now={d.extraUsed} expected={f?.extraUsed} base={d.extraCap} amount
+          help={`기본한도를 넘은 공제액 가운데 ${extraCategories(d)}에서 추가로 인정된 금액이에요. 아래 비율은 추가한도에서 차지하는 몫이에요.`} />
       </dl>
       {a.forecast && a.forecast.completedAmount > 0 && (
         <p className={ui.muted}>완료한 계획 {won(a.forecast.completedAmount)}은 입력자료에 아직 없어서 예상에 넣어 두었어요.</p>
@@ -102,25 +101,27 @@ function Achievement({ analysis: a, d, rates }: { analysis: TaxAnalysisView; d: 
   )
 }
 
-type ProgressProps = { title: string; help: string; now: number; expected: number | undefined; base: number }
+type ProgressProps = { title: string; help: string; now: number; expected: number | undefined; base: number; reached?: boolean; amount?: boolean; subtitle?: string }
 
 /** 막대는 장식이다. 100%를 넘으면 가득 채우고, 정확한 값은 수치가 알린다. */
-function Progress({ title, help, now, expected, base }: ProgressProps) {
+function Progress({ title, help, now, expected, base, reached = false, amount = false, subtitle }: ProgressProps) {
   const won = useAmountText('expense')
   const nowPct = achieved(now, base)
-  const expectedPct = expected === undefined ? undefined : achieved(expected, base)
+  const expectedPct = reached || expected === undefined ? undefined : achieved(expected, base)
   return (
     <div>
-      <dt>{title}<HelpButton title={title}>{help}</HelpButton></dt>
+      <dt><span className={styles.summaryTitle}>{title}<HelpButton title={title}>{help}</HelpButton></span>{subtitle && <span className={styles.sub}>{subtitle}</span>}</dt>
       <dd className={styles.big}>
-        {expectedPct === undefined ? nowPct : <><span className={ui.srOnly}>현재 </span>{nowPct}<span aria-hidden="true"> → </span><span className={ui.srOnly}>, 예상 </span>{expectedPct}</>}
+        {amount
+          ? <>{expected !== undefined && <span className={ui.srOnly}>현재 </span>}{won(now)}</>
+          : reached ? '충족' : expectedPct === undefined ? nowPct : <><span className={ui.srOnly}>현재 </span>{nowPct}<span aria-hidden="true"> → </span><span className={ui.srOnly}>, 예상 </span>{expectedPct}</>}
       </dd>
       <dd aria-hidden="true" data-meter="" className={styles.meter}>
         {expectedPct !== undefined && <span className={styles.more} style={{ width: expectedPct }} />}
-        <span style={{ width: nowPct }} />
+        <span style={{ width: reached ? '100%' : nowPct }} />
       </dd>
-      <dd className={`${styles.sub} ${styles.ends}`}><span>현재 {won(now)}</span><span>기준 {won(base)}</span></dd>
-      {expected !== undefined && <dd className={`${styles.sub} ${styles.start}`}>예상 {won(expected)}</dd>}
+      <dd className={`${styles.sub} ${styles.ends}`}><span>{amount ? `한도의 ${nowPct}` : <>현재 {won(now)}</>}</span><span>{amount ? '한도' : '기준'} {won(base)}</span></dd>
+      {expected !== undefined && !reached && <dd className={`${styles.sub} ${styles.start}`}>예상 {won(expected)}{amount && ` (한도의 ${expectedPct})`}</dd>}
     </div>
   )
 }
@@ -243,10 +244,10 @@ function CalcSteps({ analysis: a, d, rates }: { analysis: TaxAnalysisView; d: De
             <h3>3. 한도</h3>
             <dl>
               <dt>기본한도</dt><dd>{won(d.basicLimit)}</dd>
-              <dt>기본한도 안에서 인정</dt><dd>{won(d.basicUsed)}</dd>
+              <dt>인정공제액</dt><dd>{won(d.basicUsed)}</dd>
               <dt className={styles.withHelp}>
-                추가 인정액
-                <HelpButton title="추가 인정액">
+                추가인정공제액
+                <HelpButton title="추가인정공제액">
                   {`기본한도를 넘은 공제액 가운데 ${extraCategories(d)} 공제액 ${formatWonText(d.extraEligible)}까지, 상한 ${formatWonText(d.extraCap)} 안에서 더 인정해요.`}
                 </HelpButton>
               </dt><dd>{won(d.extraUsed)}</dd>
@@ -255,7 +256,7 @@ function CalcSteps({ analysis: a, d, rates }: { analysis: TaxAnalysisView; d: De
         </>}
       </ol>
       <dl className={styles.calcTotal}>
-        <dt>소득공제액 = 기본한도 안에서 인정 + 추가 인정액</dt><dd>{won(d.amount)}</dd>
+        <dt>소득공제액 = 인정공제액 + 추가인정공제액</dt><dd>{won(d.amount)}</dd>
       </dl>
     </div>
   )
