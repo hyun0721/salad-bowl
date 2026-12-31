@@ -28,7 +28,7 @@ it.each(['donut', 'line', 'totals'])('removes old %s tooltip amounts from real c
   expect(container.innerHTML).not.toContain('12,345')
 })
 
-it.each([['equal', [5, 7], [1, 7]], ['zero', [5, 0], [1, 0]], ['near the top', [100, 100], [1, 90]], ['near the axis', [100, 8], [1, 0]], ['around zero', [100, 0], [-1, -1]], ['twelve months', Array(12).fill(5), Array(12).fill(5)]])('keeps both end labels apart and inside the narrow chart (%s)', (_name, incomes, expenses) => {
+it.each([['equal', [5, 7], [1, 7]], ['zero', [5, 0], [1, 0]], ['one month', [7], [7]], ['near the top', [100, 100], [1, 90]], ['near the axis', [100, 8], [1, 0]], ['around zero', [100, 0], [-1, -1]], ['twelve months', Array(12).fill(5), Array(12).fill(5)]])('keeps both end labels apart and inside the narrow chart (%s)', (_name, incomes, expenses) => {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(311)
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(240)
   echarts.setPlatformAPI({ measureText: (text) => ({ width: text.length * 11 }) })

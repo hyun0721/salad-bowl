@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -9,7 +10,7 @@ import TotalsTrend from './TotalsTrend'
 
 const chart = vi.hoisted(() => ({ setOption: vi.fn(), on: vi.fn(), off: vi.fn(), resize: vi.fn(), dispose: vi.fn(), isDisposed: vi.fn(() => false) }))
 vi.mock('../common/echarts', () => ({ echarts: { init: () => chart } }))
-beforeEach(() => { chart.setOption.mockClear() })
+beforeEach(() => { chart.setOption.mockClear(); chart.dispose.mockClear() })
 afterEach(() => localStorage.clear())
 
 const totals = { months: ['2026-01', '2026-02', '2026-03'], incomes: [3000, 0, 5000], expenses: [2000, 0, -1000] }
@@ -117,4 +118,58 @@ it('masks each kind on its own and hides the axis only while a masked line is sh
   expect(within(row).getByText('₩ 5,000')).toBeInTheDocument()
   expect(within(row).getByRole('img', { name: '금액 숨김' })).toHaveTextContent('₩ •••••')
   expect(row).not.toHaveTextContent('-')
+})
+
+it('hides the income amounts alone in the table when only income is masked', async () => {
+  const { user } = setup({ masked: { INCOME: true } })
+  await chip('수입')
+  await user.click(screen.getByRole('radio', { name: '표로 보기' }))
+  const [income, expense] = within(screen.getByRole('row', { name: /2026년 1월/ })).getAllByRole('cell')
+  expect(within(income).getByRole('img', { name: '금액 숨김' })).toHaveTextContent('₩ •••••')
+  expect(income).not.toHaveTextContent('3,000')
+  expect(expense).toHaveTextContent('₩ 2,000')
+  expect(within(expense).queryByRole('img')).not.toBeInTheDocument()
+})
+
+it('requests a valid custom range', async () => {
+  const { user, requests } = setup()
+  await chip('수입')
+  await user.click(screen.getByRole('radio', { name: '직접 지정' }))
+  fireEvent.change(screen.getByLabelText('시작 월'), { target: { value: '2025-11' } })
+  await waitFor(() => expect(requests).toContain('2025-11~2026-03'))
+  fireEvent.change(screen.getByLabelText('끝 월'), { target: { value: '2026-02' } })
+  await waitFor(() => expect(requests.at(-1)).toBe('2025-11~2026-02'))
+})
+
+it.each(['차트로 보기', '표로 보기'])('never shows the previous group while the next group loads (%s)', async (view) => {
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => { release = resolve })
+  let nextRequested = false
+  server.use(
+    http.get('*/api/groups/10/summary/totals', () => HttpResponse.json(totals)),
+    http.get('*/api/groups/20/summary/totals', async () => {
+      nextRequested = true
+      await pending
+      return HttpResponse.json({ ...totals, incomes: [7000, 0, 0] })
+    }),
+  )
+  function Switcher() {
+    const [groupId, setGroupId] = useState(10)
+    return <><button type="button" onClick={() => setGroupId(20)}>그룹 바꾸기</button><TotalsTrend groupId={groupId} month="2026-03" /></>
+  }
+  const { user } = renderPage(<Switcher />)
+  await chip('수입')
+  await user.click(screen.getByRole('radio', { name: view }))
+  await user.click(screen.getByRole('button', { name: '그룹 바꾸기' }))
+  await waitFor(() => expect(nextRequested).toBe(true))
+  expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '수입' })).not.toBeInTheDocument()
+  expect(screen.queryByText('₩ 3,000')).not.toBeInTheDocument()
+  expect(chart.dispose).toHaveBeenCalled()
+  release()
+  if (view === '표로 보기') expect(await screen.findByText('₩ 7,000')).toBeInTheDocument()
+  else {
+    await chip('수입')
+    expect(lastOption().series[0].data).toEqual([7000, 0, 0])
+  }
 })
