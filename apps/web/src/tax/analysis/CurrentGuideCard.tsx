@@ -4,12 +4,11 @@ import HelpButton from '../../common/HelpButton'
 import ui from '../../common/ui.module.css'
 import inputs from '../inputs/inputs.module.css'
 import type { CurrentGuide, Deduction, LawRates } from '../taxApi'
+import { ANY, generalGuide } from './conclusion'
 import { extraCategories, generalCategories } from './format'
 import styles from './analysis.module.css'
 
 type Props = { guide: CurrentGuide; d: Deduction; rates: LawRates }
-
-const ANY = '어느 결제수단이든 같아요'
 
 /**
  * 지출계획 없이 현재 누계와 세법만으로 정한 추천 결제수단. 결제수단에 따라 달라지는 일반 지출의 결론을 크게 쓰고
@@ -43,30 +42,4 @@ export default function CurrentGuideCard({ guide, d, rates }: Props) {
       </div>
     </section>
   )
-}
-
-function generalGuide({ code, creditRoom }: CurrentGuide, d: Deduction, rates: LawRates, won: (amount: number) => string) {
-  const debit = `체크카드·현금영수증 ${rates.rateDebitCashPct}%`
-  const credit = `신용카드 ${rates.rateCreditPct}%`
-  switch (code) {
-    case 'DEBIT_CASH':
-      return {
-        method: '체크카드·현금영수증이 유리해요', note: `공제율 ${rates.rateDebitCashPct}% · ${credit}`,
-        detail: `신용카드 사용액이 최저사용금액 ${won(d.threshold)}을 채워, 앞으로 쓰는 금액은 공제율이 높은 체크카드·현금영수증이 유리해요. 공제 한도에 닿으면 차이가 없어져요.`,
-      }
-    case 'CREDIT_ROOM_THEN_DEBIT_CASH':
-      return {
-        method: '체크카드·현금영수증이 유리해요', note: `신용카드도 ${won(creditRoom ?? 0)}까지는 공제액이 같아요`,
-        detail: `최저사용금액 ${won(d.threshold)}은 신용카드 사용액부터 채워요. 신용카드가 그 금액에 이를 때까지는 무엇으로 써도 공제액이 같고, 넘으면 공제율이 ${debit}, ${credit}로 달라져요. 공제 한도에 닿으면 차이가 없어져요.`,
-      }
-    case 'CREDIT':
-      return {
-        method: '신용카드가 유리해요', note: `공제율 ${rates.rateCreditPct}% · ${debit}`,
-        detail: '적용 세법의 신용카드 공제율이 더 높아요. 신용카드 사용액이 최저사용금액에 이르기 전이나 공제 한도에 닿은 뒤에는 차이가 없을 수 있어요.',
-      }
-    case 'SAME_RATE':
-      return { method: ANY, note: `공제율 ${rates.rateCreditPct}%`, detail: '적용 세법의 신용카드와 체크카드·현금영수증 공제율이 같아요.' }
-    case 'LIMIT_REACHED':
-      return { method: ANY, note: '이 지출로는 공제액이 더 늘지 않아요', detail: `이 지출로 받을 수 있는 공제액을 이미 다 채웠어요. 추가한도는 ${extraCategories(d)}에서 나온 공제액만큼만 인정돼요.` }
-  }
 }

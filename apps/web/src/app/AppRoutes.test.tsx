@@ -36,6 +36,7 @@ function renderApp(path: string) {
 // 홈 화면이 부르는 API. 홈을 렌더하는 테스트가 직접 핸들러를 쓸 때도 같이 넣는다.
 const homeHandlers = [
   http.get('*/api/me/coverage', () => HttpResponse.json([])),
+  http.get('*/api/tax/*', () => HttpResponse.json({ code: 'NOT_FOUND', message: 'x' }, { status: 404 })),
   http.get('*/api/me/transactions', () => HttpResponse.json([])),
   http.get('*/api/imports', () => HttpResponse.json([])),
 ]

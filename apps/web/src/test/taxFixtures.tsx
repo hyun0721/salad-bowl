@@ -132,6 +132,25 @@ export function serveAnalysis(analysis: TaxAnalysisView | null, view: TaxYearVie
   return calls
 }
 
+/** 귀속연도마다 다른 분석과 현재 적용 세법. 없는 연도는 404다. 요청한 주소를 순서대로 모은다. */
+export function serveAnalysisByYear(analyses: Record<number, TaxAnalysisView>, laws: Record<number, CurrentLaw> = {}) {
+  const calls: string[] = []
+  server.use(
+    http.get('*/api/tax/years/:year/analysis', ({ params }) => {
+      calls.push(`analysis ${params.year}`)
+      const analysis = analyses[Number(params.year)]
+      return analysis ? HttpResponse.json(analysis) : notFound()
+    }),
+    http.get('*/api/tax/law-versions/current', ({ request }) => {
+      const year = new URL(request.url).searchParams.get('year')
+      calls.push(`law ${year}`)
+      const law = laws[Number(year)]
+      return law ? HttpResponse.json(law) : notFound()
+    }),
+  )
+  return calls
+}
+
 export function renderTaxAnalysis(options: { groups?: unknown[] } = {}) {
   return renderPage(
     <AmountMaskProvider><TaxYearProvider today={taxToday}><TaxAnalysisPage /></TaxYearProvider></AmountMaskProvider>,
