@@ -218,8 +218,7 @@ describe('StatusStep — 현황', () => {
     const step = await status()
 
     expect(step.getByRole('region', { name: '소득공제 요약' })).toHaveTextContent(/소득공제액\?₩ •••••/)
-    expect(step.getByRole('region', { name: '소득공제 요약' })).not.toHaveTextContent('1,475,000')
-    expect(step.getByRole('region', { name: '소득공제 요약' })).not.toHaveTextContent('3,000,000')
+    expect(step.getByRole('region', { name: '소득공제 요약' })).not.toHaveTextContent(/₩ \d/)
     expect(step.getByRole('region', { name: '소득공제 요약' })).toHaveTextContent('한도의 49%')
     expect(step.getByRole('region', { name: '소득공제 요약' })).toHaveTextContent('충족')
     expect(screen.getByText('총급여').nextElementSibling).toHaveTextContent('₩ 50,000,000')
@@ -234,7 +233,7 @@ describe('StatusStep — 현황', () => {
     serveAnalysis(analysisView({ deduction: { ...base.deduction!, cultureByMethod, transitByMethod } }))
     renderTaxAnalysis()
     const summary = (await status()).getByRole('region', { name: '소득공제 요약' })
-    expect(summary).toHaveTextContent(`추가인정공제액?${categories}`)
+    expect(summary).toHaveTextContent(`추가인정공제액?${categories}현재`)
   })
 
   it.each([false, true])('shows current threshold progress when unreached with plan=%s', async (withPlan) => {
