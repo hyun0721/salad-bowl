@@ -434,9 +434,11 @@ class SummaryApiTest extends IntegrationTest {
 
     @Test
     void totalsMatchMonthlySummariesAcrossYearAndFillEmptyMonths() throws Exception {
+        save(admin, TransactionType.INCOME, "2025-12-01T00:00:00", "범위 첫 순간", 1_000);
         save(admin, TransactionType.INCOME, "2025-12-31T23:59:59", "급여", 100_000);
         save(member, TransactionType.EXPENSE, "2025-12-31T23:59:59", "식비", -20_000);
         save(admin, TransactionType.INCOME, "2026-02-01T00:00:00", "급여", 50_000);
+        save(member, TransactionType.EXPENSE, "2026-02-28T23:59:59", "범위 끝 순간", -1_000);
         save(member, TransactionType.EXPENSE, "2026-02-01T00:00:00", "식비", -1_000);
         save(member, TransactionType.EXPENSE, "2026-02-02T12:00:00", "식비", 3_000);
         save(admin, TransactionType.TRANSFER, "2026-02-02T12:00:00", "이체", -99_000);
@@ -460,10 +462,12 @@ class SummaryApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.incomes", hasSize(3)))
                 .andExpect(jsonPath("$.expenses", hasSize(3)))
                 .andExpect(jsonPath("$.months[1]").value("2026-01"))
+                .andExpect(jsonPath("$.incomes[0]").value(101_000))
+                .andExpect(jsonPath("$.expenses[0]").value(20_000))
                 .andExpect(jsonPath("$.incomes[1]").value(0))
                 .andExpect(jsonPath("$.expenses[1]").value(0))
                 .andExpect(jsonPath("$.incomes[2]").value(49_600))
-                .andExpect(jsonPath("$.expenses[2]").value(-2_300))
+                .andExpect(jsonPath("$.expenses[2]").value(-1_300))
                 .andReturn().getResponse().getContentAsString());
         for (int i = 0; i < 3; i++) {
             String month = result.get("months").get(i).asText();
