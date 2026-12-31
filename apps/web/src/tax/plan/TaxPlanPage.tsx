@@ -104,6 +104,7 @@ function PlanList({ year, items: plans, analysis, takeJump, onJump }: ListProps)
 
   function finish(completion: Completion) {
     reopen.reset()
+    setMovedAway(null)
     complete.mutate(completion, {
       onSuccess: () => { setAsking(null); setLastCompleted(completion.item.id); toTitle() },
       onError: reload,
@@ -163,11 +164,11 @@ function PlanList({ year, items: plans, analysis, takeJump, onJump }: ListProps)
         <p role="status" className={ui.muted}>{latest && `완료 ${done.length}건 · 최근: ${itemName(latest)}`}</p>
         {latest && (
           <button type="button" className={`${ui.button} ${ui.quiet}`} disabled={pending} aria-label={`${itemName(latest)} 완료 되돌리기`}
-            onClick={() => { complete.reset(); reopen.mutate(latest, { onSuccess: toTitle, onError: reload }) }}>되돌리기</button>
+            onClick={() => { complete.reset(); setMovedAway(null); reopen.mutate(latest, { onSuccess: toTitle, onError: reload }) }}>되돌리기</button>
         )}
       </div>
       {editing && (
-        <PlanItemDialog year={year} item={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onRowGone={() => { rowGone.current = true }}
+        <PlanItemDialog year={year} item={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onRowGone={() => { rowGone.current = true; setMovedAway(null) }}
           onSaved={(saved) => setMovedAway(saved.plannedYear === year ? null : saved)} />
       )}
     </>

@@ -342,6 +342,22 @@ describe('TaxPlanPage', () => {
     await waitFor(() => expect(screen.queryByText(/계획으로 저장했어요/)).not.toBeInTheDocument())
   })
 
+  it('drops the other-year notice after completing another plan', async () => {
+    const other = planItem({ id: 2, description: '냉장고', paymentMethod: 'CREDIT' })
+    servePlans([planItem(), other])
+    server.use(
+      http.put('*/api/plan-items/1', () => HttpResponse.json(planItem({ plannedYear: 2027, plannedMonth: 1 }))),
+      http.post('*/api/plan-items/2/complete', () => HttpResponse.json({ ...other, completedOn: '2026-10-01' })),
+    )
+    const { user } = renderTaxPlan()
+    const dialog = await openEdit(user)
+    await pickNextYear(user, '2027년 1월')
+    await user.click(await dialog.findByRole('button', { name: '저장' }))
+    expect(await screen.findByText('2027년 1월 계획으로 저장했어요.')).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: '냉장고 지출 완료' }))
+    await waitFor(() => expect(screen.queryByText(/계획으로 저장했어요/)).not.toBeInTheDocument())
+  })
+
   it('saves transit as general from 2027, says so first, and restores it for 2026', async () => {
     servePlans([planItem({ deductionCategory: 'TRANSIT' })])
     const bodies = onWrite('put', '/1', [planItem({ plannedYear: 2027, plannedMonth: 2 })])
@@ -370,6 +386,7 @@ describe('TaxPlanPage', () => {
   it.each([
     ['다음 달', '2026-11-20T03:00:00Z', null, '2026년 12월'],
     ['12월에는 12월', '2026-12-20T03:00:00Z', null, '2026년 12월'],
+    ['자정이 지나 새해가 되면 새해의 다음 달', '2026-12-31T15:00:00Z', null, '2027년 2월'],
     ['지난해를 보면 올해 규칙', '2026-11-20T03:00:00Z', '이전 연도', '2026년 12월'],
   ])('starts a new plan at the right month: %s', async (_name, now, move, expected) => {
     vi.setSystemTime(new Date(now))
