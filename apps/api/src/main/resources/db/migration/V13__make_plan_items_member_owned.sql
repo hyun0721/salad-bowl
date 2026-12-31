@@ -54,6 +54,8 @@ CREATE FUNCTION tax_year_record_plan_compatibility() RETURNS trigger
     LANGUAGE plpgsql SET search_path = '' AS
 $$
 BEGIN
+    -- 계획 쓰기와 같은 소유자 잠금으로 차례를 지켜, 커밋 전인 계획을 놓치지 않는다.
+    EXECUTE format('SELECT 1 FROM %I.users WHERE id = $1 FOR NO KEY UPDATE', TG_TABLE_SCHEMA) USING NEW.owner_id;
     EXECUTE format('UPDATE %I.tax_plan_items SET record_id = $1 WHERE owner_id = $2 AND planned_year = $3 AND record_id IS DISTINCT FROM $1', TG_TABLE_SCHEMA)
         USING NEW.id, NEW.owner_id, NEW.tax_year;
     RETURN NEW;
