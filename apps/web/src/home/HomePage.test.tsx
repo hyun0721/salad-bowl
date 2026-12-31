@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { Route, Routes, useLocation } from 'react-router'
@@ -7,6 +7,7 @@ import { renderPage as renderSignedIn } from '../test/renderPage'
 import { serveAnalysisByYear } from '../test/taxFixtures'
 import { TaxYearProvider } from '../tax/TaxYearProvider'
 import { AmountMaskProvider } from '../common/AmountMask'
+import { useGroups } from '../groups/GroupProvider'
 import type { TransactionView } from '../transactions/transactionsApi'
 import HomePage from './HomePage'
 
@@ -48,7 +49,7 @@ describe('HomePage', () => {
     const coverage = screen.getByRole('region', { name: '월별 등록 현황' })
     expect(within(summary).getByRole('status').querySelectorAll('[class*="total"]')).toHaveLength(3)
     expect(within(coverage).getByRole('status').querySelectorAll('li')).toHaveLength(12)
-    await within(summary).findByRole('button', { name: '수입 ₩ 0' })
+    await within(summary).findByText('수입')
     await within(coverage).findByRole('button', { name: '2026년 9월 미등록, 올리기' })
   })
 
@@ -191,11 +192,10 @@ describe('HomePage', () => {
     const summary = await screen.findByRole('region', { name: '지난달 내 요약 (2026년 9월)' })
     expect(await within(summary).findByText('₩ 3,000,000')).toBeInTheDocument()
     expect(within(summary).getByText('₩ 12,000')).toBeInTheDocument()
-    expect(within(summary).getByRole('button', { name: '수입 ₩ 3,000,000' })).toBeInTheDocument()
-    expect(within(summary).getByRole('button', { name: '지출 ₩ 12,000' })).toBeInTheDocument()
+    expect(within(summary).queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('opens my transactions from the summary cards', async () => {
+  it('keeps the summary read-only without navigating to transactions', async () => {
     handlers({ months: { '2026-09': [tx('식비', -100)] } })
     const { user } = renderPage(
       <Routes>
@@ -203,8 +203,11 @@ describe('HomePage', () => {
         <Route path="/transactions" element={<p>거래 목록 화면</p>} />
       </Routes>,
     )
-    await user.click(await screen.findByRole('button', { name: '지출 ₩ 100' }))
-    expect(await screen.findByText('거래 목록 화면')).toBeInTheDocument()
+    const summary = await screen.findByRole('region', { name: '지난달 내 요약 (2026년 9월)' })
+    await user.click(await within(summary).findByText('₩ 100'))
+    await user.click(within(summary).getByText('수입'))
+    expect(within(summary).queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByText('거래 목록 화면')).not.toBeInTheDocument()
   })
 
   it('retries the summary on its own', async () => {
@@ -396,7 +399,7 @@ describe('HomePage', () => {
     renderPage(<HomePage today={today} />)
     const card = await ranking()
     expect(within(card).getByText('지난달 지출이 없어요.')).toBeInTheDocument()
-    expect(within(card).queryByRole('radiogroup')).not.toBeInTheDocument()
+    expect(within(card).getAllByRole('radio')).toHaveLength(3)
     expect(within(card).queryByRole('list')).not.toBeInTheDocument()
   })
 
@@ -439,8 +442,216 @@ describe('HomePage', () => {
     await user.click(within(dialog).getByRole('button', { name: '업로드' }))
     await within(dialog).findByText('업로드가 끝났어요.')
     await user.click(within(dialog).getByRole('button', { name: '닫기' }))
-    expect(await within(summary).findByRole('button', { name: '지출 ₩ 300' })).toBeInTheDocument()
+    expect(await within(summary).findByText('₩ 300')).toBeInTheDocument()
     expect(names(await ranking())).toEqual(['식비 ₩ 300'])
     await waitFor(() => expect(screen.getByRole('heading', { name: '월별 등록 현황' })).toHaveFocus())
+  })
+})
+
+const groups = [{ groupId: 1, name: '우리집', role: 'ADMIN' }, { groupId: 2, name: '친구', role: 'MEMBER' }]
+const groupSummary = (byCategory = [{ category: '식비', expense: 300 }], income = 0) => ({ month: '2026-09', income, expense: byCategory.reduce((sum, row) => sum + row.expense, 0), byCategory, byMember: [] })
+function GroupSwitch() {
+  const { groups, selectGroup } = useGroups()
+  return groups.map(({ groupId, name }) => <button key={groupId} type="button" onClick={() => selectGroup(groupId)}>{name} 선택</button>)
+}
+async function groupCard(user: ReturnType<typeof renderPage>['user']) {
+  await user.click(await screen.findByRole('radio', { name: '그룹' }))
+  return screen.getByRole('region', { name: '지난달 지출 랭킹' })
+}
+
+describe('home group ranking', () => {
+  beforeEach(() => {
+    handlers({ months: { '2026-09': [tx('내 분류', -10)] } })
+  })
+
+  it('requests only on the group tab, shares summary cache keys, and ranks five rows with comparisons', async () => {
+    const requests: string[] = []
+    server.use(http.get('*/api/groups/:id/summary', ({ request }) => {
+      const month = new URL(request.url).searchParams.get('month')!
+      requests.push(month)
+      return HttpResponse.json(month === '2026-08' ? groupSummary([{ category: '쇼핑', expense: 100 }, { category: '식비', expense: 400 }, { category: '교통', expense: 90 }]) : groupSummary([
+        { category: '쇼핑', expense: 500 }, { category: '식비', expense: 300 }, { category: '주거', expense: 200 },
+        { category: '교통', expense: 90 }, { category: '의료', expense: 80 }, { category: '문화', expense: 80 }, { category: '환불', expense: -10 },
+      ]))
+    }))
+    const { user, client } = renderPage(<HomePage today={today} />, { groups })
+    await user.click(await screen.findByRole('radio', { name: '거래' }))
+    const card = screen.getByRole('region', { name: '지난달 지출 랭킹' })
+    expect(requests).toEqual([])
+    await user.click(within(card).getByRole('radio', { name: '그룹' }))
+    await within(card).findByText('우리집 그룹 합계예요. 금액 아래는 전월과의 차이예요.')
+    expect(within(card).getAllByRole('listitem').map((row) => within(row).getByRole('button').getAttribute('aria-label'))).toEqual([
+      '쇼핑 ₩ 500, 전월 대비 ₩ 400 증가', '식비 ₩ 300, 전월 대비 ₩ 100 감소', '주거 ₩ 200, 전월 대비 신규 지출', '교통 ₩ 90, 전월과 같음', '문화 ₩ 80, 전월 대비 신규 지출',
+    ])
+    expect(requests.sort()).toEqual(['2026-08', '2026-09'])
+    expect(client.getQueryData(['summary', 1, '2026-09'])).toBeDefined()
+  })
+
+  it.each([200, 500])('hides comparison for an empty or failed previous month (%s)', async (status) => {
+    server.use(http.get('*/api/groups/:id/summary', ({ request }) => new URL(request.url).searchParams.get('month') === '2026-08'
+      ? HttpResponse.json(groupSummary([]), { status }) : HttpResponse.json(groupSummary())))
+    const { user } = renderPage(<HomePage today={today} />, { groups })
+    const card = await groupCard(user)
+    await within(card).findByRole('button', { name: '식비 ₩ 300' })
+    await waitFor(() => expect(card.querySelector('[class*="block"]')).toBeNull())
+    expect(within(card).getByText('우리집 그룹 합계예요.')).toBeInTheDocument()
+    expect(within(card).queryByText(/전월/)).not.toBeInTheDocument()
+    expect(within(card).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows comparison placeholders while the previous month loads', async () => {
+    server.use(http.get('*/api/groups/:id/summary', async ({ request }) => {
+      if (new URL(request.url).searchParams.get('month') === '2026-08') await delay(300)
+      return HttpResponse.json(groupSummary())
+    }))
+    const { user } = renderPage(<HomePage today={today} />, { groups })
+    const card = await groupCard(user)
+    await within(card).findByRole('button', { name: '식비 ₩ 300' })
+    expect(card.querySelector('[class*="change"][class*="block"]')).not.toBeNull()
+    await within(card).findByRole('button', { name: '식비 ₩ 300, 전월과 같음' })
+  })
+
+  it('offers group creation without a group', async () => {
+    const { user } = renderPage(<HomePage today={today} />)
+    const card = await groupCard(user)
+    expect(within(card).getByText('그룹에 속하면 그룹 지출 랭킹을 볼 수 있어요.')).toBeInTheDocument()
+    expect(within(card).getByRole('link', { name: '그룹 만들기' })).toHaveAttribute('href', '/groups')
+  })
+
+  it('shows group-list loading and retries its error without claiming there is no group', async () => {
+    const { user } = renderPage(<HomePage today={today} />, { groups })
+    server.use(http.get('*/api/groups', async () => { await delay(300); return new HttpResponse(null, { status: 500 }) }))
+    const card = await groupCard(user)
+    expect(within(card).getByRole('status')).toBeInTheDocument()
+    expect(within(card).queryByText(/그룹에 속하면/)).not.toBeInTheDocument()
+    expect(await within(card).findByRole('alert')).toHaveTextContent('그룹 지출을 불러오지 못했어요.')
+    server.use(http.get('*/api/groups', () => HttpResponse.json([])))
+    await user.click(within(card).getByRole('button', { name: '다시 시도' }))
+    await within(card).findByRole('link', { name: '그룹 만들기' })
+  })
+
+  it('retries a summary failure and retains received rows on a refetch failure', async () => {
+    server.use(http.get('*/api/groups/:id/summary', () => new HttpResponse(null, { status: 500 })))
+    const { user, client } = renderPage(<HomePage today={today} />, { groups })
+    const card = await groupCard(user)
+    expect(await within(card).findByRole('alert')).toHaveTextContent('그룹 지출을 불러오지 못했어요.')
+    server.use(http.get('*/api/groups/:id/summary', () => HttpResponse.json(groupSummary())))
+    await user.click(within(card).getByRole('button', { name: '다시 시도' }))
+    await within(card).findByRole('button', { name: /^식비 ₩ 300/ })
+    server.use(http.get('*/api/groups/:id/summary', () => new HttpResponse(null, { status: 500 })))
+    await client.invalidateQueries({ queryKey: ['summary', 1, '2026-09'] })
+    expect(within(card).getByRole('button', { name: /^식비 ₩ 300/ })).toBeInTheDocument()
+  })
+
+  it.each([
+    [[], '지난달 그룹 지출이 없어요.'],
+    [[{ category: '쇼핑', expense: -100 }], '환불을 빼면 남는 지출이 없어요.'],
+  ])('shows the empty state and group name for %j', async (categories, message) => {
+    handlers({ months: { '2026-09': [tx('급여', 1000, { type: 'INCOME' })] } })
+    server.use(http.get('*/api/groups/:id/summary', () => HttpResponse.json(groupSummary(categories))))
+    const { user } = renderPage(<HomePage today={today} />, { groups })
+    const card = await groupCard(user)
+    expect(await within(card).findByText(message)).toBeInTheDocument()
+    expect(within(card).getByText('우리집 그룹 합계예요.')).toBeInTheDocument()
+  })
+
+  it('keeps the tab but clears the old amount and open category on group changes', async () => {
+    server.use(
+      http.get('*/api/groups/:id/summary', async ({ params }) => {
+        if (params.id === '2') await delay(200)
+        return HttpResponse.json(groupSummary([{ category: params.id === '1' ? '식비' : '교통', expense: params.id === '1' ? 300 : 900 }]))
+      }),
+      http.get('*/api/groups/:id/summary/transactions', () => HttpResponse.json([])),
+    )
+    const { user } = renderPage(<><GroupSwitch /><HomePage today={today} /></>, { groups })
+    const card = await groupCard(user)
+    await user.click(await within(card).findByRole('button', { name: /^식비/ }))
+    await screen.findByRole('dialog', { name: '식비' })
+    // user.click은 창 바깥 누르기로 창을 닫을 수 있어 click 이벤트만 보낸다.
+    fireEvent.click(screen.getByRole('button', { name: '친구 선택', hidden: true }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(within(card).getByRole('radio', { name: '그룹' })).toBeChecked()
+    expect(within(card).queryByRole('button', { name: /^식비/ })).not.toBeInTheDocument()
+    await within(card).findByRole('button', { name: /^교통 ₩ 900/ })
+    expect(within(card).getByText(/친구 그룹 합계예요/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '우리집 선택' }))
+    await within(card).findByRole('button', { name: /^식비 ₩ 300/ })
+    expect(within(card).getByText(/우리집 그룹 합계예요/)).toBeInTheDocument()
+    expect(within(card).getByRole('radio', { name: '그룹' })).toBeChecked()
+    expect(within(card).queryByRole('button', { name: /^교통/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('keeps the ranking and the open category when refetching the group list fails', async () => {
+    server.use(
+      http.get('*/api/groups/:id/summary', () => HttpResponse.json(groupSummary())),
+      http.get('*/api/groups/:id/summary/transactions', () => HttpResponse.json([])),
+    )
+    const { user, client } = renderPage(<HomePage today={today} />, { groups })
+    const card = await groupCard(user)
+    await user.click(await within(card).findByRole('button', { name: /^식비/ }))
+    await screen.findByRole('dialog', { name: '식비' })
+    server.use(http.get('*/api/groups', () => new HttpResponse(null, { status: 500 })))
+    await client.invalidateQueries({ queryKey: ['groups'] })
+    await waitFor(() => expect(client.getQueryState(['groups'])?.status).toBe('error'))
+    expect(screen.getByRole('dialog', { name: '식비' })).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: /^식비 ₩ 300/, hidden: true })).toBeInTheDocument()
+    expect(within(card).queryByRole('alert', { hidden: true })).not.toBeInTheDocument()
+  })
+
+  it('refreshes the group ranking after an upload', async () => {
+    let expense = 300
+    server.use(
+      http.get('*/api/groups/:id/summary', () => HttpResponse.json(groupSummary([{ category: '식비', expense }]))),
+      http.post('*/api/imports', () => {
+        expense = 700
+        return HttpResponse.json({ batchId: 1, totalRows: 1, createdRows: 1, updatedRows: 0, unchangedRows: 0 })
+      }),
+    )
+    const { user } = renderPage(<HomePage today={today} />, { groups })
+    const card = await groupCard(user)
+    await within(card).findByRole('button', { name: /^식비 ₩ 300/ })
+    await user.click(screen.getByRole('button', { name: '2026년 9월 미등록, 올리기' }))
+    const upload = await screen.findByRole('dialog', { name: '2026년 9월 데이터 업로드' })
+    await user.upload(upload.querySelector<HTMLInputElement>('input[type="file"]')!, new File(['x'], 'a.xlsx'))
+    await user.click(within(upload).getByRole('button', { name: '업로드' }))
+    await within(upload).findByText('업로드가 끝났어요.')
+    await user.click(within(upload).getByRole('button', { name: '닫기' }))
+    await within(card).findByRole('button', { name: /^식비 ₩ 700/ })
+  })
+
+  it('opens group category transactions, keeps the empty dialog after deletion and restores fallback focus', async () => {
+    let items = [tx('식비', -300, { description: '그룹 점심', source: 'MANUAL' })]
+    const requested: string[] = []
+    server.use(
+      http.get('*/api/groups/:id/summary', () => HttpResponse.json(groupSummary(items.length ? undefined : []))),
+      http.get('*/api/groups/:id/summary/transactions', ({ request }) => { requested.push(request.url); return HttpResponse.json(items) }),
+      http.get('*/api/me/categories', () => HttpResponse.json([])),
+      http.get('*/api/transactions/:id/audits', () => HttpResponse.json([])),
+      http.delete('*/api/transactions/:id', () => { items = []; return new HttpResponse(null, { status: 204 }) }),
+    )
+    const { user } = renderPage(<HomePage today={today} />, { groups })
+    const card = await groupCard(user)
+    await user.click(await within(card).findByRole('button', { name: /^식비/ }))
+    const dialog = await screen.findByRole('dialog', { name: '식비' })
+    await within(dialog).findByText('1건 · 합계 ₩ 300')
+    expect(requested[0]).toContain('/groups/1/summary/transactions?month=2026-09&category=')
+    expect(new URL(requested[0]).searchParams.get('category')).toBe('식비')
+    await user.click(within(dialog).getByRole('row', { name: /그룹 점심/ }))
+    await user.click(within(dialog).getByRole('button', { name: /삭제/ }))
+    await user.click(await screen.findByRole('button', { name: '삭제 확인' }))
+    await within(dialog).findByText('0건 · 합계 ₩ 0')
+    expect(within(card).getByText('지난달 그룹 지출이 없어요.')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: '닫기' }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: '지난달 내 요약 (2026년 9월)' })).toHaveFocus())
+  })
+
+  it('masks group row amounts and accessible comparisons', async () => {
+    localStorage.setItem('saladbowl.amountMask', JSON.stringify({ EXPENSE: true }))
+    server.use(http.get('*/api/groups/:id/summary', ({ request }) => HttpResponse.json(groupSummary([{ category: '식비', expense: new URL(request.url).searchParams.get('month') === '2026-09' ? 300 : 100 }]))))
+    const { user } = renderPage(<AmountMaskProvider><HomePage today={today} /></AmountMaskProvider>, { groups })
+    const card = await groupCard(user)
+    await within(card).findByRole('button', { name: '식비 금액 숨김, 전월 대비 금액 숨김 증가' })
+    expect(card).not.toHaveTextContent(/₩ \d/)
   })
 })

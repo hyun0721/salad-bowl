@@ -19,8 +19,8 @@ export function categoryTotals(txs: TransactionView[]): Map<string, number> {
 
 const TOP = 5
 
-export function topCategories(txs: TransactionView[]) {
-  return [...categoryTotals(txs)].map(([name, amount]) => ({ name, amount }))
+export function topCategories(totals: Iterable<[string, number]>) {
+  return [...totals].map(([name, amount]) => ({ name, amount }))
     .filter((row) => row.amount > 0)
     .sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name, 'ko'))
     .slice(0, TOP)

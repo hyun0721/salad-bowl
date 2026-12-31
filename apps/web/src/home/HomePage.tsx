@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { menuLabel } from '../app/menu'
 import Icon from '../common/Icon'
 import PageHeader from '../common/PageHeader'
@@ -30,7 +30,6 @@ function Comparison({ difference }: { difference: number }) {
 }
 
 export default function HomePage({ today: todayProp }: Props) {
-  const navigate = useNavigate()
   const title = menuLabel('/')
   usePageTitle(title)
   const [mountedAt] = useState(() => new Date())
@@ -69,7 +68,7 @@ export default function HomePage({ today: todayProp }: Props) {
                 onClick={() => setParams((p) => { p.set('month', month); return p }, { replace: true })}><Icon name="upload" size={18} />{monthName} 거래 올리기</button>
             </>}
             {totals && <>
-              <TotalsCards embedded income={totals.income} expense={totals.expense} onSelect={() => navigate('/transactions')} />
+              <TotalsCards embedded income={totals.income} expense={totals.expense} />
               {previous === undefined && <div className={styles.comparison}><Skeleton width="12em" height="1lh" /></div>}
               {previous && previous.length > 0 && <Comparison difference={totals.expense - summarize(previous).expense} />}
             </>}
