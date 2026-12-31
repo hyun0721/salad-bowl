@@ -174,6 +174,8 @@ Salad Bowl 앱 전체의 화면 정책이며, 새 화면과 수정하는 화면�
 | 화면·창 전체가 빈 상태 | `EmptyState`에 아이콘, 이유, 가능하면 다음 행동 버튼 하나를 가운데에 둔다 |
 | 카드 안의 빈 상태 | `ui.status`로 비어 있는 이유와 다음 행동을 한 문장으로 쓴다 |
 
+금액 입력은 1만원 이상일 때 입력칸 아래 오른쪽에 한글 금액을 표시하며, 오류가 보이면 오류만 표시한다. `MoneyField`의 기본 동작이며 `koreanAmount={false}`로 끈다. 보조 표시는 `aria-hidden`으로 두고 입력의 이름·설명을 바꾸지 않으며, 좁은 칸에서는 어절 단위로 줄바꿈한다.
+
 ## PWA와 접근성
 
 - 좁은 화면 기준은 기존 `(max-width: 820px)`와 `common/useMediaQuery.ts`를 따른다.
@@ -328,7 +330,7 @@ Salad Bowl 앱 전체의 화면 정책이며, 새 화면과 수정하는 화면�
 | 부품 | 쓰는 상황 | 쓰지 않는 상황 → 대신 | 확인한 상태 |
 |---|---|---|---|
 | `TextField`(여러 줄은 `TextAreaField`) | 글자·이메일·비밀번호와 확인 문구 입력 | 금액 → `MoneyField`, 날짜 → `DateTimePicker`, 검색 → `SearchField` | 브라우저 검증 오류. `TextField`만 비활성·읽기 전용·설명. 외부 오류 문구를 받는 자리는 없다 |
-| `MoneyField` | 원 단위 정수 금액 | 비율·인원 같은 다른 숫자 → React Aria `NumberField` 조합 | 필수, 최솟값·상한 오류, 비우면 `null`, 필요하면 라벨을 화면에서만 숨김. 비활성·읽기 전용은 없다 |
+| `MoneyField` | 원 단위 정수 금액 | 비율·인원 같은 다른 숫자 → React Aria `NumberField` 조합 | 필수, 최솟값·상한 오류, 비우면 `null`, 필요하면 라벨을 화면에서만 숨김. 1만원 이상 한글 금액 표시(오류 우선), 기본 켜짐·`koreanAmount={false}`로 끔. 비활성·읽기 전용은 없다 |
 | `DateTimePicker` | 날짜와 시각, 또는 날짜(`granularity="day"`) | 연월만 → `MonthPicker` | 필수, 범위 밖 날짜 오류. 비활성은 없다 |
 | `MonthPicker` | 조회 기준 연월과 이전·다음 달 이동 | 일 단위 → `DateTimePicker`, 근로기간의 월만 → `Select`, 거래 목록의 여러 달 → `transactions/PeriodPicker` | 덜 입력한 값은 오류 안내만 하고 넘기지 않음, 라벨 없는 좁은 화면의 축약 표시. 비활성·범위 제한은 없다 |
 | `SearchField` | 필터 줄의 검색어. 라벨은 화면에서 숨긴다 | 저장하는 폼 입력 → `TextField` | 비어 있으면 지우기 숨김, 지우기 버튼·Esc. 비활성·로딩은 없다 |
