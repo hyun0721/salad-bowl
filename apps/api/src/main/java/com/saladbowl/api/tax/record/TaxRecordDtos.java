@@ -1,6 +1,7 @@
 package com.saladbowl.api.tax.record;
 
 import com.saladbowl.api.tax.law.TaxLawDtos.RowVersionDeserializer;
+import com.saladbowl.api.tax.record.TaxPlanItemDtos.PlanItemView;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.Valid;
@@ -114,7 +115,7 @@ public final class TaxRecordDtos {
 
     /** 연도 기록 묶음. 모든 조회·저장 응답이 이 모양이다.
      * newerLawVersion은 기록 버전과 현재 적용 버전이 다른지 나타낸다.
-     * plan이 null이면 저장된 지출계획이 없다. */
+     * plan은 옛 12칸 계획이고 null이면 저장된 것이 없다. planItems는 예정한 달 순서다. */
     public record TaxYearView(
             int taxYear,
             long rowVersion,
@@ -127,6 +128,7 @@ public final class TaxRecordDtos {
             List<CardView> cards,
             CashView cashReceipt,
             PlanView plan,
+            List<PlanItemView> planItems,
             SpendingTotals totals,
             int blankCount,
             boolean hasInputs,

@@ -135,7 +135,7 @@ public class TaxLawVersion {
     }
 
     /** 귀속연도가 정하는 계산 규칙 버전. 2027.1.1. 이후 사용분부터 2다(법률 제22152호 부칙 제1조·제68조). */
-    static int algorithmVersionFor(int taxYear) {
+    public static int algorithmVersionFor(int taxYear) {
         return taxYear >= 2027 ? 2 : 1;
     }
 
