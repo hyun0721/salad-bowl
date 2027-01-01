@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useAmountText } from '../../common/AmountMask'
@@ -65,12 +65,22 @@ function PlanList({ year, items: plans, analysis, takeJump, onJump }: ListProps)
   const won = useAmountText('expense')
   const groups = useGroups()
   const client = useQueryClient()
+  const groupsFetching = useIsFetching({ queryKey: ['groups'], exact: true })
+  const refreshedUnknownIds = useRef(new Set<string>())
   const { choices } = useTaxYear()
   const [editing, setEditing] = useState<PlanItem | 'new' | null>(null)
   const [asking, setAsking] = useState<number | null>(null)
   const [lastCompleted, setLastCompleted] = useState<number | null>(null)
   const [movedAway, setMovedAway] = useState<PlanItem | null>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (groups.isLoading || groups.isError || groupsFetching) return
+    const known = new Set(groups.groups.map((group) => group.groupId))
+    const missing = [...new Set(plans.flatMap((item) => item.sharedGroupIds).filter((id) => !known.has(id)))].sort((a, b) => a - b).join(',')
+    if (!missing || refreshedUnknownIds.current.has(missing)) return
+    refreshedUnknownIds.current.add(missing)
+    void client.invalidateQueries({ queryKey: ['groups'], exact: true })
+  }, [client, groups.groups, groups.isLoading, groups.isError, groupsFetching, plans])
   useEffect(() => {
     if (takeJump()) titleRef.current?.focus()
   }, [takeJump])

@@ -684,4 +684,46 @@ describe('TaxPlanPage', () => {
     expect(screen.queryByText('그룹에 공유 중')).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: '11월' })).not.toHaveTextContent('그룹에 공유')
   })
+
+  it('refreshes stale groups and preserves a newly joined group when editing another choice', async () => {
+    const item = planItem({ sharedGroupIds: [2, 7] })
+    const joined = { groupId: 7, name: '새 모임', myRole: 'MEMBER', memberCount: 2 }
+    serveAnalysis(analysisView(), view([item]))
+    const bodies = onWrite('put', '/1', [item])
+    let reads = 0
+    const { user } = renderTaxPlan({ groupResponse: () => HttpResponse.json(++reads === 1 ? [groups[0]] : [groups[0], joined]) })
+    expect(await screen.findByText('가족, 새 모임')).toBeInTheDocument()
+    expect(reads).toBe(2)
+    const dialog = await openEdit(user)
+    expect(dialog.getByRole('checkbox', { name: '새 모임' })).toBeChecked()
+    await user.click(dialog.getByRole('checkbox', { name: '가족' }))
+    await user.click(dialog.getByRole('button', { name: '저장' }))
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({ sharedGroupIds: [7] })
+  })
+
+  it('refreshes only once for the same unknown group IDs', async () => {
+    serveAnalysis(analysisView(), view([planItem({ sharedGroupIds: [99] })]))
+    let reads = 0
+    const { user, client } = renderTaxPlan({ groupResponse: () => { reads++; return HttpResponse.json(groups) } })
+    await waitFor(() => expect(reads).toBe(2))
+    await waitFor(() => expect(client.isFetching({ queryKey: ['groups'], exact: true })).toBe(0))
+    await openEdit(user)
+    expect(reads).toBe(2)
+  })
+
+  it('refreshes groups for a newly unknown ID after reloading a 409 plan', async () => {
+    serveAnalysis(analysisView(), view([planItem({ sharedGroupIds: [2] })]))
+    server.use(http.put('*/api/plan-items/1', () => HttpResponse.json({ code: 'CONFLICT', message: 'x' }, { status: 409 })))
+    const joined = { groupId: 7, name: '새 모임', myRole: 'MEMBER', memberCount: 2 }
+    let reads = 0
+    const { user } = renderTaxPlan({ groupResponse: () => HttpResponse.json(++reads === 1 ? [groups[0]] : [groups[0], joined]) })
+    const dialog = await openEdit(user)
+    await user.click(dialog.getByRole('button', { name: '저장' }))
+    const reload = await dialog.findByRole('button', { name: '다시 불러오기' })
+    serveAnalysis(analysisView(), view([planItem({ rowVersion: 1, sharedGroupIds: [2, 7] })]))
+    await user.click(reload)
+    expect(await screen.findByText('가족, 새 모임')).toBeInTheDocument()
+    expect(reads).toBe(2)
+  })
 })
