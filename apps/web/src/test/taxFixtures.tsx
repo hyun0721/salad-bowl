@@ -72,7 +72,7 @@ export const sampleTotals = {
 export function planItem(overrides: Partial<PlanItem> = {}): PlanItem {
   return {
     id: 1, rowVersion: 0, categoryMajor: '생활', categoryMinor: '가구/가전', description: '세탁기 교체',
-    deductionCategory: 'GENERAL', paymentMethod: 'UNDECIDED', amount: 1_200_000, plannedYear: 2026, plannedMonth: 11, completedOn: null, ...overrides,
+    deductionCategory: 'GENERAL', paymentMethod: 'UNDECIDED', amount: 1_200_000, plannedYear: 2026, plannedMonth: 11, completedOn: null, sharedGroupIds: [], ...overrides,
   }
 }
 
@@ -159,9 +159,9 @@ export function renderTaxAnalysis(options: { groups?: unknown[] } = {}) {
   )
 }
 
-export function renderTaxPlan() {
+export function renderTaxPlan(options: { groups?: unknown[]; groupResponse?: () => ReturnType<typeof HttpResponse.json> | Promise<ReturnType<typeof HttpResponse.json>> } = {}) {
   return renderPage(
     <AmountMaskProvider><TaxYearProvider today={taxToday}><TaxPlanPage /></TaxYearProvider></AmountMaskProvider>,
-    { path: '/tax/plan' },
+    { ...options, path: '/tax/plan' },
   )
 }

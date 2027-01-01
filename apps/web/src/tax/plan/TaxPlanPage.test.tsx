@@ -5,7 +5,9 @@ import { server } from '../../test/server'
 import { analysisView, planItem, readyYearView, renderTaxPlan, samplePlanItems, serveAnalysis, taxToday } from '../../test/taxFixtures'
 import type { PlanItem } from '../taxApi'
 
+const originalScrollIntoView = Element.prototype.scrollIntoView
 beforeEach(() => {
+  Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() })
   try { localStorage.clear() } catch { /* storage may be unavailable */ }
   vi.useFakeTimers({ toFake: ['Date'], now: taxToday })
   server.use(http.get('*/api/me/categories', () => HttpResponse.json([
@@ -16,9 +18,17 @@ beforeEach(() => {
     { type: 'INCOME', major: '급여', count: 1, minors: [] },
   ])))
 })
-afterEach(() => { vi.useRealTimers() })
+afterEach(() => {
+  vi.useRealTimers()
+  if (originalScrollIntoView) Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: originalScrollIntoView })
+  else Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+})
 
 const view = (planItems: PlanItem[]) => readyYearView({ planItems })
+const groups = [
+  { groupId: 2, name: '가족', myRole: 'MEMBER', memberCount: 2 },
+  { groupId: 5, name: '친구', myRole: 'ADMIN', memberCount: 3 },
+]
 
 /** 쓰기 요청을 모으고, 뒤이은 조회가 새 목록을 돌려주게 한다. */
 function onWrite(method: 'post' | 'put', path: string, next: PlanItem[]) {
@@ -443,5 +453,277 @@ describe('TaxPlanPage', () => {
     expect(await screen.findByRole('button', { name: '지출계획 추가' })).toBeDisabled()
     expect(screen.getByText(/100건까지 적을 수 있어요/)).toBeInTheDocument()
     expect(screen.queryByText(/1,200,000/)).not.toBeInTheDocument()
+  })
+
+  it('starts sharing off and sends only chosen groups on add', async () => {
+    serveAnalysis(analysisView(), view([]))
+    const bodies = onWrite('post', '', [planItem()])
+    const { user } = renderTaxPlan({ groups })
+    expect(await screen.findByText('개인 자료 · 고른 그룹에만 공유돼요')).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: '지출계획 추가' }))
+    const dialog = within(await screen.findByRole('dialog', { name: '지출계획 추가' }))
+    const sharing = await dialog.findByRole('group', { name: '그룹에 공유 (선택)' })
+    expect(sharing).toHaveClass('field')
+    expect(within(sharing).getByText('그룹에 공유 (선택)')).not.toHaveClass('sharingTitle')
+    expect(sharing).toHaveAttribute('aria-describedby')
+    expect(sharing).toHaveTextContent('그룹에서 보는 화면은 준비 중이에요.')
+    expect(within(sharing).getByRole('checkbox', { name: '가족' })).not.toBeChecked()
+    expect(within(sharing).getByRole('checkbox', { name: '친구' })).not.toBeChecked()
+    await user.click(within(sharing).getByRole('checkbox', { name: '친구' }))
+    await user.click(dialog.getByRole('button', { name: /대분류/ }))
+    await user.click(await screen.findByRole('option', { name: '생활' }))
+    await user.click(dialog.getByRole('button', { name: '10만원 더하기' }))
+    await user.click(dialog.getByRole('button', { name: '추가' }))
+    await waitFor(() => expect(bodies).toEqual([expect.objectContaining({ sharedGroupIds: [5] })]))
+
+  })
+
+  it('hides sharing when there are no groups and omits its key on add', async () => {
+    serveAnalysis(analysisView(), view([]))
+    const bodies = onWrite('post', '', [planItem()])
+    const { user, client } = renderTaxPlan()
+    await waitFor(() => expect(client.getQueryState(['groups'])?.status).toBe('success'))
+    await user.click(await screen.findByRole('button', { name: '지출계획 추가' }))
+    const dialog = within(await screen.findByRole('dialog', { name: '지출계획 추가' }))
+    expect(dialog.queryByRole('group', { name: '그룹에 공유 (선택)' })).not.toBeInTheDocument()
+    await user.click(dialog.getByRole('button', { name: /대분류/ }))
+    await user.click(await screen.findByRole('option', { name: '생활' }))
+    await user.click(dialog.getByRole('button', { name: '10만원 더하기' }))
+    await user.click(dialog.getByRole('button', { name: '추가' }))
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).not.toHaveProperty('sharedGroupIds')
+  })
+
+  it('omits sharing when adding with every available group unchecked', async () => {
+    serveAnalysis(analysisView(), view([]))
+    const bodies = onWrite('post', '', [planItem()])
+    const { user } = renderTaxPlan({ groups })
+    await user.click(await screen.findByRole('button', { name: '지출계획 추가' }))
+    const dialog = within(await screen.findByRole('dialog', { name: '지출계획 추가' }))
+    await dialog.findByRole('checkbox', { name: '가족' })
+    await user.click(dialog.getByRole('button', { name: /대분류/ }))
+    await user.click(await screen.findByRole('option', { name: '생활' }))
+    await user.click(dialog.getByRole('button', { name: '10만원 더하기' }))
+    await user.click(dialog.getByRole('button', { name: '추가' }))
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).not.toHaveProperty('sharedGroupIds')
+  })
+
+  it('keeps initial sharing on edit, omits unchanged values, and sends [] when all are off', async () => {
+    localStorage.setItem('saladbowl.selectedGroupId', '5')
+    const item = planItem({ sharedGroupIds: [2, 5] })
+    serveAnalysis(analysisView(), view([item]))
+    const bodies = onWrite('put', '/1', [item])
+    const { user } = renderTaxPlan({ groups })
+    let dialog = await openEdit(user)
+    const sharing = await dialog.findByRole('group', { name: '그룹에 공유 (선택)' })
+    expect(within(sharing).getByRole('checkbox', { name: '가족' })).toBeChecked()
+    expect(within(sharing).getByRole('checkbox', { name: '친구' })).toBeChecked()
+    await user.click(dialog.getByRole('button', { name: '저장' }))
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).not.toHaveProperty('sharedGroupIds')
+
+    dialog = await openEdit(user)
+    await user.click(dialog.getByRole('checkbox', { name: '가족' }))
+    await user.click(dialog.getByRole('checkbox', { name: '친구' }))
+    await user.click(dialog.getByRole('button', { name: '저장' }))
+    await waitFor(() => expect(bodies).toHaveLength(2))
+    expect(bodies[1]).toMatchObject({ sharedGroupIds: [] })
+  })
+
+  it('omits sharing while groups load and keeps other edits', async () => {
+    serveAnalysis(analysisView(), view([planItem({ sharedGroupIds: [2] })]))
+    const bodies = onWrite('put', '/1', [planItem({ sharedGroupIds: [2] })])
+    let resolve!: (value: ReturnType<typeof HttpResponse.json>) => void
+    const groupResponse = vi.fn(() => new Promise<ReturnType<typeof HttpResponse.json>>((done) => { resolve = done }))
+    const { user } = renderTaxPlan({ groupResponse })
+    const dialog = await openEdit(user)
+    expect(dialog.getByText('그룹을 불러오는 중이에요.')).toBeInTheDocument()
+    expect(dialog.queryByRole('checkbox', { name: '가족' })).not.toBeInTheDocument()
+    await user.click(dialog.getByRole('button', { name: '저장' }))
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).not.toHaveProperty('sharedGroupIds')
+    resolve(HttpResponse.json(groups))
+  })
+
+  it('omits sharing after group failure, then retries', async () => {
+    serveAnalysis(analysisView(), view([planItem({ sharedGroupIds: [2] })]))
+    const bodies = onWrite('put', '/1', [planItem({ sharedGroupIds: [2] })])
+    let fails = true
+    const { user } = renderTaxPlan({ groupResponse: () => fails
+      ? HttpResponse.json({ code: 'ERROR', message: 'x' }, { status: 500 }) : HttpResponse.json(groups) })
+    const edit = await openEdit(user)
+    expect(await edit.findByText('그룹을 불러오지 못했어요. 지금 저장하면 공유 설정은 그대로예요.')).toHaveAttribute('role', 'alert')
+    expect(edit.queryByRole('checkbox', { name: '가족' })).not.toBeInTheDocument()
+    await user.click(edit.getByRole('button', { name: '저장' }))
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).not.toHaveProperty('sharedGroupIds')
+    const again = await openEdit(user)
+    fails = false
+    await user.click(again.getByRole('button', { name: '그룹 다시 시도' }))
+    expect(await again.findByRole('checkbox', { name: '가족' })).toBeChecked()
+  })
+
+  it('hides cached group choices on a failed refresh and explains private addition', async () => {
+    serveAnalysis(analysisView(), view([]))
+    const bodies = onWrite('post', '', [planItem()])
+    let fails = false
+    const { user, client } = renderTaxPlan({ groupResponse: () => fails
+      ? HttpResponse.json({ code: 'ERROR', message: 'x' }, { status: 500 }) : HttpResponse.json(groups) })
+    await waitFor(() => expect(client.getQueryState(['groups'])?.status).toBe('success'))
+    await user.click(await screen.findByRole('button', { name: '지출계획 추가' }))
+    const dialog = within(await screen.findByRole('dialog', { name: '지출계획 추가' }))
+    expect(await dialog.findByRole('checkbox', { name: '가족' })).not.toBeChecked()
+    fails = true
+    await client.invalidateQueries({ queryKey: ['groups'], exact: true })
+    expect(await dialog.findByText('그룹을 불러오지 못했어요. 지금 추가하면 공유하지 않아요.')).toHaveAttribute('role', 'alert')
+    expect(dialog.queryByRole('checkbox')).not.toBeInTheDocument()
+    await user.click(dialog.getByRole('button', { name: /대분류/ }))
+    await user.click(await screen.findByRole('option', { name: '생활' }))
+    await user.click(dialog.getByRole('button', { name: '10만원 더하기' }))
+    await user.click(dialog.getByRole('button', { name: '추가' }))
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).not.toHaveProperty('sharedGroupIds')
+  })
+
+  it('handles a departed group separately, reloads groups, and retries with remaining choices', async () => {
+    serveAnalysis(analysisView(), view([planItem({ sharedGroupIds: [2, 5] })]))
+    let available = groups
+    let reads = 0
+    const bodies: unknown[] = []
+    server.use(http.put('*/api/plan-items/1', async ({ request }) => {
+      bodies.push(await request.json())
+      return bodies.length === 1
+        ? HttpResponse.json({ code: 'NOT_FOUND', message: 'group not found' }, { status: 404 })
+        : HttpResponse.json(planItem({ sharedGroupIds: [2], rowVersion: 1 }))
+    }))
+    const { user } = renderTaxPlan({ groupResponse: () => { reads++; return HttpResponse.json(available) } })
+    const dialog = await openEdit(user)
+    await dialog.findByRole('checkbox', { name: '친구' })
+    await user.click(dialog.getByRole('checkbox', { name: '가족' }))
+    available = [groups[0]]
+    await user.click(dialog.getByRole('button', { name: '저장' }))
+    expect(await dialog.findByRole('alert')).toHaveTextContent('공유할 그룹에서 나왔거나 그룹이 없어졌어요. 저장하지 않았어요. 그룹을 확인한 뒤 다시 저장해 주세요.')
+    expect(dialog.queryByRole('button', { name: '다시 불러오기' })).not.toBeInTheDocument()
+    await waitFor(() => expect(reads).toBeGreaterThan(1))
+    await waitFor(() => expect(dialog.queryByRole('checkbox', { name: '친구' })).not.toBeInTheDocument())
+    await user.click(dialog.getByRole('button', { name: '저장' }))
+    await waitFor(() => expect(bodies).toHaveLength(2))
+    expect(bodies[1]).toMatchObject({ sharedGroupIds: [] })
+  })
+
+  it('keeps a departed-group save error visible inside sharing even when no groups remain', async () => {
+    serveAnalysis(analysisView(), view([planItem({ sharedGroupIds: [2] })]))
+    let available = groups
+    const scroll = vi.fn()
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: scroll })
+    server.use(http.put('*/api/plan-items/1', () => HttpResponse.json(
+      { code: 'NOT_FOUND', message: 'group not found' }, { status: 404 })))
+    const { user } = renderTaxPlan({ groupResponse: () => HttpResponse.json(available) })
+    const dialog = await openEdit(user)
+    await dialog.findByRole('checkbox', { name: '가족' })
+    available = []
+    await user.click(dialog.getByRole('button', { name: '저장' }))
+    const sharing = await dialog.findByRole('group', { name: '그룹에 공유 (선택)' })
+    const alert = await within(sharing).findByRole('alert')
+    expect(alert).toHaveTextContent('공유할 그룹에서 나왔거나 그룹이 없어졌어요.')
+    await waitFor(() => expect(within(sharing).queryByRole('checkbox')).not.toBeInTheDocument())
+    await waitFor(() => expect(scroll).toHaveBeenCalledWith({ block: 'nearest' }))
+    expect(scroll.mock.contexts.at(-1)).toBe(alert)
+    const save = dialog.getByRole('button', { name: '저장' })
+    expect(save).toHaveFocus()
+    await user.click(save)
+    await waitFor(() => expect(scroll).toHaveBeenCalledTimes(2))
+    expect(scroll.mock.contexts[1]).toBe(alert)
+    expect(save).toHaveFocus()
+  })
+
+  it.each([
+    ['CONFLICT', 409],
+    ['VALIDATION_FAILED', 400],
+  ])('scrolls repeated %s save errors into view without moving focus', async (code, status) => {
+    serveAnalysis(analysisView(), view([planItem()]))
+    const scroll = vi.fn()
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: scroll })
+    server.use(http.put('*/api/plan-items/1', () => HttpResponse.json({ code, message: 'x' }, { status })))
+    const { user } = renderTaxPlan({ groups })
+    const dialog = await openEdit(user)
+    const save = dialog.getByRole('button', { name: '저장' })
+    await user.click(save)
+    const alert = await dialog.findByRole('alert')
+    await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1))
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' })
+    expect(scroll.mock.contexts[0]).toBe(alert)
+    expect(save).toHaveFocus()
+    await user.click(save)
+    await waitFor(() => expect(scroll).toHaveBeenCalledTimes(2))
+    expect(scroll.mock.contexts[1]).toBe(alert)
+    expect(save).toHaveFocus()
+  })
+
+  it('shows known shared group names in overdue rows and leaves private rows plain', async () => {
+    const items = [planItem({ sharedGroupIds: [2, 5, 99] }), planItem({ id: 2, description: '미공유', sharedGroupIds: [], plannedMonth: 9 })]
+    serveAnalysis(analysisView({ overduePlanItemIds: [1] }), view(items))
+    renderTaxPlan({ groups })
+    const overdue = await screen.findByRole('region', { name: '확인이 필요해요' })
+    expect(within(overdue).getByText('가족, 친구')).toBeInTheDocument()
+    expect(within(overdue).getByText(/그룹에 공유:/)).toHaveClass('srOnly')
+    expect(screen.getByRole('region', { name: '9월' })).not.toHaveTextContent('그룹에 공유')
+  })
+
+  it('shows a fallback when groups fail', async () => {
+    serveAnalysis(analysisView(), view([planItem({ sharedGroupIds: [2] })]))
+    renderTaxPlan({ groupResponse: () => HttpResponse.json({ code: 'ERROR', message: 'x' }, { status: 500 }) })
+    expect(await screen.findByText('그룹에 공유 중')).toBeInTheDocument()
+  })
+
+  it('omits IDs absent from the loaded group list', async () => {
+    serveAnalysis(analysisView(), view([planItem({ sharedGroupIds: [99] })]))
+    renderTaxPlan({ groups })
+    expect(await screen.findByText('세탁기 교체')).toBeInTheDocument()
+    expect(screen.queryByText('그룹에 공유 중')).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '11월' })).not.toHaveTextContent('그룹에 공유')
+  })
+
+  it('refreshes stale groups and preserves a newly joined group when editing another choice', async () => {
+    const item = planItem({ sharedGroupIds: [2, 7] })
+    const joined = { groupId: 7, name: '새 모임', myRole: 'MEMBER', memberCount: 2 }
+    serveAnalysis(analysisView(), view([item]))
+    const bodies = onWrite('put', '/1', [item])
+    let reads = 0
+    const { user } = renderTaxPlan({ groupResponse: () => HttpResponse.json(++reads === 1 ? [groups[0]] : [groups[0], joined]) })
+    expect(await screen.findByText('가족, 새 모임')).toBeInTheDocument()
+    expect(reads).toBe(2)
+    const dialog = await openEdit(user)
+    expect(dialog.getByRole('checkbox', { name: '새 모임' })).toBeChecked()
+    await user.click(dialog.getByRole('checkbox', { name: '가족' }))
+    await user.click(dialog.getByRole('button', { name: '저장' }))
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({ sharedGroupIds: [7] })
+  })
+
+  it('refreshes only once for the same unknown group IDs', async () => {
+    serveAnalysis(analysisView(), view([planItem({ sharedGroupIds: [99] })]))
+    let reads = 0
+    const { user, client } = renderTaxPlan({ groupResponse: () => { reads++; return HttpResponse.json(groups) } })
+    await waitFor(() => expect(reads).toBe(2))
+    await waitFor(() => expect(client.isFetching({ queryKey: ['groups'], exact: true })).toBe(0))
+    await openEdit(user)
+    expect(reads).toBe(2)
+  })
+
+  it('refreshes groups for a newly unknown ID after reloading a 409 plan', async () => {
+    serveAnalysis(analysisView(), view([planItem({ sharedGroupIds: [2] })]))
+    server.use(http.put('*/api/plan-items/1', () => HttpResponse.json({ code: 'CONFLICT', message: 'x' }, { status: 409 })))
+    const joined = { groupId: 7, name: '새 모임', myRole: 'MEMBER', memberCount: 2 }
+    let reads = 0
+    const { user } = renderTaxPlan({ groupResponse: () => HttpResponse.json(++reads === 1 ? [groups[0]] : [groups[0], joined]) })
+    const dialog = await openEdit(user)
+    await user.click(dialog.getByRole('button', { name: '저장' }))
+    const reload = await dialog.findByRole('button', { name: '다시 불러오기' })
+    serveAnalysis(analysisView(), view([planItem({ rowVersion: 1, sharedGroupIds: [2, 7] })]))
+    await user.click(reload)
+    expect(await screen.findByText('가족, 새 모임')).toBeInTheDocument()
+    expect(reads).toBe(2)
   })
 })

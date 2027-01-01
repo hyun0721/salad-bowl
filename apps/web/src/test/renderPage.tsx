@@ -15,14 +15,14 @@ import { server } from './server'
 
 export const testMe: Me = { userId: 1, email: 'me@test.com', nickname: '나', serviceAdmin: false }
 
-type Options = { groups?: unknown[]; path?: string; me?: Me }
+type Options = { groups?: unknown[]; groupResponse?: () => ReturnType<typeof HttpResponse.json> | Promise<ReturnType<typeof HttpResponse.json>>; path?: string; me?: Me }
 
 /** 로그인한 회원으로 화면 하나를 렌더한다. 화면이 쓰는 API 핸들러는 테스트에서 server.use로 더한다. */
-export function renderPage(ui: ReactElement, { groups = [], path = '/', me = testMe }: Options = {}) {
+export function renderPage(ui: ReactElement, { groups = [], groupResponse, path = '/', me = testMe }: Options = {}) {
   server.use(
     http.post('*/api/auth/refresh', () => HttpResponse.json({ accessToken: 'test-token' })),
     http.get('*/api/me', () => HttpResponse.json(me)),
-    http.get('*/api/groups', () => HttpResponse.json(groups)),
+    http.get('*/api/groups', () => groupResponse ? groupResponse() : HttpResponse.json(groups)),
   )
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   const user = userEvent.setup()

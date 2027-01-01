@@ -17,6 +17,7 @@ export type PaymentMethod = 'UNDECIDED' | 'CREDIT' | 'DEBIT_CASH'
 export type PlanItem = {
   id: number; rowVersion: number; categoryMajor: string; categoryMinor: string | null; description: string | null
   deductionCategory: Category; paymentMethod: PaymentMethod; amount: number; plannedYear: number; plannedMonth: number; completedOn: string | null
+  sharedGroupIds: number[]
 }
 export type LawVersionRef = { id: number; versionNo: number; appliedAt: string; childTiersApply: boolean }
 /** 연도 합계표 12칸. 서버가 그 연도 자료를 더한 값이고 웹은 자료에서 다시 더하지 않는다. */
@@ -32,7 +33,7 @@ export type CurrentLaw = { id: number; taxYear: number; versionNo: number; appli
 export type BasicInfoInput = { totalSalary: number; workStartMonth: number; workEndMonth: number; childCount: number; rowVersion?: number }
 export type CardInput = { issuerName: string; asOfDate: string; memo: string | null; amounts: CardAmounts; rowVersion?: number }
 export type CashInput = { asOfDate: string; memo: string | null; amounts: CashAmounts; rowVersion?: number }
-export type PlanItemInput = Omit<PlanItem, 'id' | 'rowVersion' | 'completedOn'> & { rowVersion?: number }
+export type PlanItemInput = Omit<PlanItem, 'id' | 'rowVersion' | 'completedOn' | 'sharedGroupIds'> & { rowVersion?: number; sharedGroupIds?: number[] }
 
 // PR 4 분석 응답(TaxAnalysisView)과 같은 모양. 계산은 서버가 하고 웹은 그리기만 한다(TAX-44·46).
 export type Category = 'GENERAL' | 'MARKET' | 'TRANSIT' | 'CULTURE'
