@@ -10,7 +10,7 @@ textarea.input { padding: var(--space-2) var(--space-3); resize: vertical; }
 .error { font-size: var(--text-sub); line-height: 18px; color: var(--danger); }
 .check { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-height); cursor: pointer; }
 .check[data-disabled] { opacity: 0.6; cursor: default; }
-.box { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface-000); color: var(--on-brand); }
+.box { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface-000); color: var(--on-brand); }
 .check[data-selected] .box, .check[data-indeterminate] .box { background: var(--brand); border-color: var(--brand); }
 .track { position: relative; width: 40px; height: 24px; border-radius: var(--radius-md); background: var(--line); transition: background 120ms; }
 .thumb { position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--surface-000); transition: translate 120ms; }

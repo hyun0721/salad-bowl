@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { useAmountText } from '../../common/AmountMask'
 import { formatMonthLabel } from '../../common/format'
 import Icon from '../../common/Icon'
+import { useGroups } from '../../groups/GroupProvider'
 import Skeleton, { SkeletonRegion } from '../../common/Skeleton'
 import ui from '../../common/ui.module.css'
 import { usePageTitle } from '../../common/usePageTitle'
@@ -23,7 +24,7 @@ import styles from './plan.module.css'
 /** 서버의 회원당 한 해 항목 상한. 완료한 항목도 센다. */
 const MAX_ITEMS = 100
 
-/** 소득공제 › 지출계획. 크게 쓸 일만 적고, 체크하면 완료로 보고 목록에서 없앤다. 그룹과 무관하다(useGroups를 쓰지 않는다). */
+/** 소득공제 › 지출계획. 계획은 본인 소유이고, 고른 그룹에 공유할 수 있다. */
 export default function TaxPlanPage() {
   usePageTitle('지출계획 · 소득공제')
   const { year, setYear } = useTaxYear()
@@ -38,7 +39,7 @@ export default function TaxPlanPage() {
   }
   return (
     <div className={`${inputs.page} ${analysisStyles.page}`}>
-      <TaxHeader />
+      <TaxHeader note="개인 자료 · 고른 그룹에만 공유돼요" />
       <TaxTabs />
       {plans.isError || analysis.isError ? (
         <div className={inputs.split}>
@@ -62,6 +63,7 @@ type ListProps = { year: number; items: PlanItem[]; /** null이면 연도 기록
 
 function PlanList({ year, items: plans, analysis, takeJump, onJump }: ListProps) {
   const won = useAmountText('expense')
+  const groups = useGroups()
   const client = useQueryClient()
   const { choices } = useTaxYear()
   const [editing, setEditing] = useState<PlanItem | 'new' | null>(null)
@@ -112,7 +114,7 @@ function PlanList({ year, items: plans, analysis, takeJump, onJump }: ListProps)
   }
 
   const row = (item: PlanItem) => (
-    <PlanRow key={item.id} item={item} asking={asking === item.id} disabled={pending || future}
+    <PlanRow key={item.id} item={item} groups={groups.isLoading || groups.isError ? null : groups.groups} asking={asking === item.id} disabled={pending || future}
       onCheck={() => (asksPaymentMethod(item, analysis?.deduction ?? null) ? setAsking(item.id) : finish({ item }))}
       onPay={(paymentMethod) => finish({ item, paymentMethod })} onCancel={() => setAsking(null)} onEdit={() => setEditing(item)} />
   )
@@ -178,13 +180,14 @@ function PlanList({ year, items: plans, analysis, takeJump, onJump }: ListProps)
 const sum = (items: PlanItem[]) => items.reduce((n, i) => n + i.amount, 0)
 
 type RowProps = {
-  item: PlanItem; asking: boolean; disabled: boolean
+  item: PlanItem; groups: ReturnType<typeof useGroups>['groups'] | null; asking: boolean; disabled: boolean
   onCheck: () => void; onPay: (method: PaymentMethod) => void; onCancel: () => void; onEdit: () => void
 }
 
-function PlanRow({ item, asking, disabled, onCheck, onPay, onCancel, onEdit }: RowProps) {
+function PlanRow({ item, groups, asking, disabled, onCheck, onPay, onCancel, onEdit }: RowProps) {
   const won = useAmountText('expense')
   const name = itemName(item)
+  const sharedNames = groups?.filter((group) => item.sharedGroupIds.includes(group.groupId)).map((group) => group.name)
   const checkRef = useRef<HTMLButtonElement>(null)
   const askRef = useRef<HTMLButtonElement>(null)
   useEffect(() => { if (asking) askRef.current?.focus() }, [asking])
@@ -196,6 +199,9 @@ function PlanRow({ item, asking, disabled, onCheck, onPay, onCancel, onEdit }: R
         <span className={styles.info}>
           <span className={styles.name}>{name}</span>
           <span className={styles.sub}>{item.categoryMajor}{item.categoryMinor && ` › ${item.categoryMinor}`} · {METHOD_LABEL[item.paymentMethod]}</span>
+          {item.sharedGroupIds.length > 0 && (sharedNames === undefined || sharedNames.length > 0) && (
+            <span className={styles.shared}><Icon name="users" size={16} /><span><span className={ui.srOnly}>그룹에 공유: </span>{sharedNames?.join(', ') ?? '그룹에 공유 중'}</span></span>
+          )}
         </span>
         <span className={styles.amount}>{won(item.amount)}</span>
         <span className={ui.srOnly}> 수정</span>

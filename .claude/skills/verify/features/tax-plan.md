@@ -1,6 +1,6 @@
 # Tax spending plan
 
-소득공제 › 지출계획 (`/tax/plan`) holds the larger purchases a member still expects in the selected tax year. Each row is one plan with a category, an approximate amount and a month. The plans belong to the member, not to the year record, so a year without a record has them too. Checking a row completes it and removes it from the list. The analysis counts the remaining plans (see tax-analysis.md). The data is personal and does not change with the header group.
+소득공제 › 지출계획 (`/tax/plan`) holds the larger purchases a member still expects in the selected tax year. Each row is one plan with a category, an approximate amount and a month. The plans belong to the member, not to the year record, so a year without a record has them too. Checking a row completes it and removes it from the list. The analysis counts the remaining plans (see tax-analysis.md). The plans remain personal, regardless of the header group; the member can share chosen plans with chosen groups.
 
 ## Sub-features
 
@@ -8,6 +8,7 @@
 - `plan-overdue`: a plan whose month ended on or before the latest statement date moves to `확인이 필요해요` with `예상에서 뺐어요`, and leaves the count and the forecast until it is checked or its month changes.
 - `plan-complete`: an undecided general plan first asks `무엇으로 결제했나요?` with `신용카드`, `체크·현금`, `취소`. Other plans complete at once. The line under the list reads `완료 N건 · 최근: …` with `[되돌리기]`.
 - `plan-dialog`: `지출계획 추가` and `지출계획 수정` open centered at every width. The category selects list only the member's expense categories. 공제 구분 is suggested from the category and can be changed; 대중교통 is offered while the chosen month is in 2026 or earlier. `+1만` … `+100만` add to the amount. Categories the law excludes (보험, 금융, 관리비·공과금·인터넷 under 주거/통신, and 통행료·차량보험 under 자동차) show a reason and block `[추가]`.
+- `plan-sharing`: the bottom of the add and edit dialogs lists the member's groups as checkboxes. New plans start private; editing starts with the plan's shared groups, independently of the header group. Saving applies changed choices. If groups cannot be loaded, the other fields can still be saved without changing existing sharing. Shared rows show known group names; unavailable names fall back to `그룹에 공유 중`. Group members can see the category, description, amount, planned month, and completion state, but only the owner can edit. The group viewing screen is still pending.
 - `plan-month`: `예정한 달` opens a year and month picker titled `예정한 달` (a bottom sheet on narrow screens, a popover on wide ones) with `이전 해`, `다음 해` and twelve month buttons. Only this Korean month through December of next year can be chosen. A plan saved with a month that has passed keeps it until another month is chosen. A new plan starts at next month (12월 at the latest), or at 1월 when next year is viewed.
 - `plan-other-year`: saving to another year keeps the viewed year and shows `YYYY년 M월 계획으로 저장했어요.` with `[YYYY년 보기]` above the list. The button switches the year and moves focus to the list title. Changing the year or saving again removes the notice.
 - `plan-transit-2027`: choosing a month from 2027 for a 대중교통 plan shows `2027년부터는 대중교통 구분이 없어 일반으로 저장해요.` and saves 일반. Choosing 2026 again restores 대중교통.
@@ -27,7 +28,8 @@ Preconditions:
 - **Next year.** Pick next year without entering its basic info: the salary hint shows, the check buttons of its plans are disabled and the dialog has no 대중교통 from 2027.
 - **Move to another year.** Edit `가상 겨울옷`, open `예정한 달`, press `다음 해`, choose `3월`, `[저장]`: the row leaves, the notice shows and focus moves to the list title. `[YYYY년 보기]` opens next year with the row under `3월`.
 - **Month keys.** In the picker, the arrows move by one or four months, Home and End to the ends of the year, PageUp and PageDown by a year. Escape closes only the picker and focus returns to the field.
-- **Mask and sizes.** `지출` hides every amount. No page-level horizontal scroll at 320px. Row targets are at least `--touch-target` tall at `mobile`.
+- **Sharing.** Add and edit a plan with two groups and confirm that only the checked groups are saved. A departed group's save error leaves the dialog open and refreshes the group choices. Group loading failure leaves the plan's existing shares intact.
+- **Mask and sizes.** `지출` hides every amount. No page-level horizontal scroll at 320px, including long group names. Row targets are at least `--touch-target` tall at `mobile`.
 
 ## Gotchas
 
