@@ -39,6 +39,21 @@ describe('DateTimePicker', () => {
     expect(await screen.findByRole('grid')).toBeInTheDocument()
   })
 
+  it('renders six weeks for four-, five-, and six-week months', async () => {
+    const user = userEvent.setup()
+    for (const month of ['02', '10', '08']) {
+      const { unmount } = render(
+        <I18nProvider locale="ko-KR">
+          <Controlled onValue={vi.fn()} initial={`2026-${month}-05T13:30`} />
+        </I18nProvider>,
+      )
+      await user.click(screen.getByRole('button', { name: /달력/ }))
+      const grid = await screen.findByRole('grid')
+      expect(grid.querySelectorAll('tbody tr'), `2026-${month}`).toHaveLength(6)
+      unmount()
+    }
+  })
+
   it('names the mobile calendar sheet by its visible title without warnings', async () => {
     mockViewport(true)
     const spies = [vi.spyOn(console, 'warn'), vi.spyOn(console, 'error')]

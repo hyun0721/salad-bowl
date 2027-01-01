@@ -44,7 +44,7 @@ export default function DateTimePicker({ label, value, onChange, isRequired, gra
       </Group>
       <FieldError className={fields.error} />
       <ResponsiveOverlay mobile={mobile} title={label}>
-        <Calendar className={styles.calendar}>
+        <Calendar weeksInMonth={6} className={styles.calendar}>
           <header className={styles.header}>
             <Button slot="previous" aria-label="이전 달" className={styles.nav}><Icon name="chevron-left" size={18} /></Button>
             <Heading className={styles.month} />
