@@ -578,7 +578,7 @@ describe('AppRoutes on a narrow screen', () => {
     expect(within(tabs).getByRole('link', { name: '입력자료' })).toHaveAttribute('aria-current', 'page')
     await user.click(within(tabs).getByRole('link', { name: '세법 관리' }))
 
-    expect(await screen.findByRole('region', { name: '2026년 버전' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: `${seoulYear(new Date())}년 버전` })).toBeInTheDocument()
     expect(within(screen.getByRole('navigation', { name: '소득공제 메뉴' })).getByRole('link', { name: '세법 관리' }))
       .toHaveAttribute('aria-current', 'page')
     expect(within(screen.getByRole('banner')).getByRole('heading', { level: 1 })).toHaveTextContent('소득공제')

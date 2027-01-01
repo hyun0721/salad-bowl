@@ -1,3 +1,14 @@
 .money { position: relative; display: flex; align-items: center; }
 .money .input { flex: 1; padding-right: 36px; text-align: right; font-variant-numeric: tabular-nums; }
 .unit { position: absolute; right: var(--space-3); color: var(--ink-muted); pointer-events: none; }
+.koreanAmount {
+  min-width: 0;
+  font-size: var(--text-sub);
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--brand);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
