@@ -5,7 +5,9 @@ import { server } from '../../test/server'
 import { analysisView, planItem, readyYearView, renderTaxPlan, samplePlanItems, serveAnalysis, taxToday } from '../../test/taxFixtures'
 import type { PlanItem } from '../taxApi'
 
+const originalScrollIntoView = Element.prototype.scrollIntoView
 beforeEach(() => {
+  Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() })
   try { localStorage.clear() } catch { /* storage may be unavailable */ }
   vi.useFakeTimers({ toFake: ['Date'], now: taxToday })
   server.use(http.get('*/api/me/categories', () => HttpResponse.json([
@@ -16,7 +18,11 @@ beforeEach(() => {
     { type: 'INCOME', major: '급여', count: 1, minors: [] },
   ])))
 })
-afterEach(() => { vi.useRealTimers() })
+afterEach(() => {
+  vi.useRealTimers()
+  if (originalScrollIntoView) Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: originalScrollIntoView })
+  else Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+})
 
 const view = (planItems: PlanItem[]) => readyYearView({ planItems })
 const groups = [
@@ -457,6 +463,8 @@ describe('TaxPlanPage', () => {
     await user.click(await screen.findByRole('button', { name: '지출계획 추가' }))
     const dialog = within(await screen.findByRole('dialog', { name: '지출계획 추가' }))
     const sharing = await dialog.findByRole('group', { name: '그룹에 공유 (선택)' })
+    expect(sharing).toHaveClass('field')
+    expect(within(sharing).getByText('그룹에 공유 (선택)')).not.toHaveClass('sharingTitle')
     expect(sharing).toHaveAttribute('aria-describedby')
     expect(sharing).toHaveTextContent('그룹에서 보는 화면은 준비 중이에요.')
     expect(within(sharing).getByRole('checkbox', { name: '가족' })).not.toBeChecked()
@@ -602,6 +610,55 @@ describe('TaxPlanPage', () => {
     await user.click(dialog.getByRole('button', { name: '저장' }))
     await waitFor(() => expect(bodies).toHaveLength(2))
     expect(bodies[1]).toMatchObject({ sharedGroupIds: [] })
+  })
+
+  it('keeps a departed-group save error visible inside sharing even when no groups remain', async () => {
+    serveAnalysis(analysisView(), view([planItem({ sharedGroupIds: [2] })]))
+    let available = groups
+    const scroll = vi.fn()
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: scroll })
+    server.use(http.put('*/api/plan-items/1', () => HttpResponse.json(
+      { code: 'NOT_FOUND', message: 'group not found' }, { status: 404 })))
+    const { user } = renderTaxPlan({ groupResponse: () => HttpResponse.json(available) })
+    const dialog = await openEdit(user)
+    await dialog.findByRole('checkbox', { name: '가족' })
+    available = []
+    await user.click(dialog.getByRole('button', { name: '저장' }))
+    const sharing = await dialog.findByRole('group', { name: '그룹에 공유 (선택)' })
+    const alert = await within(sharing).findByRole('alert')
+    expect(alert).toHaveTextContent('공유할 그룹에서 나왔거나 그룹이 없어졌어요.')
+    await waitFor(() => expect(within(sharing).queryByRole('checkbox')).not.toBeInTheDocument())
+    await waitFor(() => expect(scroll).toHaveBeenCalledWith({ block: 'nearest' }))
+    expect(scroll.mock.contexts.at(-1)).toBe(alert)
+    const save = dialog.getByRole('button', { name: '저장' })
+    expect(save).toHaveFocus()
+    await user.click(save)
+    await waitFor(() => expect(scroll).toHaveBeenCalledTimes(2))
+    expect(scroll.mock.contexts[1]).toBe(alert)
+    expect(save).toHaveFocus()
+  })
+
+  it.each([
+    ['CONFLICT', 409],
+    ['VALIDATION_FAILED', 400],
+  ])('scrolls repeated %s save errors into view without moving focus', async (code, status) => {
+    serveAnalysis(analysisView(), view([planItem()]))
+    const scroll = vi.fn()
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: scroll })
+    server.use(http.put('*/api/plan-items/1', () => HttpResponse.json({ code, message: 'x' }, { status })))
+    const { user } = renderTaxPlan({ groups })
+    const dialog = await openEdit(user)
+    const save = dialog.getByRole('button', { name: '저장' })
+    await user.click(save)
+    const alert = await dialog.findByRole('alert')
+    await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1))
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' })
+    expect(scroll.mock.contexts[0]).toBe(alert)
+    expect(save).toHaveFocus()
+    await user.click(save)
+    await waitFor(() => expect(scroll).toHaveBeenCalledTimes(2))
+    expect(scroll.mock.contexts[1]).toBe(alert)
+    expect(save).toHaveFocus()
   })
 
   it('shows known shared group names in overdue rows and leaves private rows plain', async () => {

@@ -68,8 +68,15 @@ export default function PlanItemDialog({ year, item, onClose, onRowGone, onSaved
   const save = usePlanSave((body: PlanItemInput) => (item
     ? taxApi.savePlanItem(item.id, { ...body, rowVersion: item.rowVersion }) : taxApi.addPlanItem(body)), item?.plannedYear)
   const categoryRef = useRef<HTMLDivElement>(null)
+  const saveErrorRef = useRef<HTMLDivElement>(null)
+  const groupErrorRef = useRef<HTMLParagraphElement>(null)
   // [바꾸기]를 누르면 그 버튼이 사라지므로 새로 나온 선택지로 포커스를 옮긴다.
   useEffect(() => { if (choosing) categoryRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus() }, [choosing])
+  useEffect(() => {
+    if (!save.error) return
+    const alert = isMissingGroup(save.error) ? groupErrorRef.current : saveErrorRef.current?.querySelector<HTMLElement>('[role="alert"]')
+    alert?.scrollIntoView({ block: 'nearest' })
+  }, [save.error])
   const blocked = blockedReason(major, minor)
   const [plannedYear, plannedMonth] = month.split('-').map(Number)
   // 2027년 귀속부터는 대중교통 구분이 없다. 고른 값(category)은 남겨 두어 2026년으로 되돌리면 대중교통으로 돌아온다.
@@ -104,9 +111,9 @@ export default function PlanItemDialog({ year, item, onClose, onRowGone, onSaved
     <Dialog title={item ? '지출계획 수정' : '지출계획 추가'} onClose={onClose} closeDisabled={save.isPending} centered
       footer={item ? <div className={ui.confirmActions}><DeleteItem item={item} onDeleted={() => { onRowGone(); onClose() }} />{submit}</div> : submit}>
       <form id={formId} className={ui.stack} onSubmit={onSubmit}>
-        {isMissingGroup(save.error)
-          ? <p role="alert" className={ui.alert}>공유할 그룹에서 나왔거나 그룹이 없어졌어요. 저장하지 않았어요. 그룹을 확인한 뒤 다시 저장해 주세요.</p>
-          : <SaveError error={save.error} year={year} onReload={onClose} overrides={limitMessage(save.error)} />}
+        {save.error && !isMissingGroup(save.error) && (
+          <div ref={saveErrorRef}><SaveError error={save.error} year={year} onReload={onClose} overrides={limitMessage(save.error)} /></div>
+        )}
         <div className={listStyles.categoryFields}>
           <Select variant="field" label="대분류" placeholder="선택" requiredMessage="대분류를 선택하세요." selectedKey={major ? `major:${major}` : null}
             isDisabled={!major && list.length === 0}
@@ -154,15 +161,18 @@ export default function PlanItemDialog({ year, item, onClose, onRowGone, onSaved
           <span aria-hidden="true">결제수단</span>
           <SegmentedControl label="결제수단" fullWidth items={METHODS} selectedKey={method} onSelectionChange={(id) => setMethod(id as PaymentMethod)} />
         </div>
-        {(groups.isLoading || groups.isError || groups.groups.length > 0) && (
-          <div role="group" aria-labelledby={`${formId}-sharing-title`} aria-describedby={`${formId}-sharing-note`} className={styles.sharing}>
-            <span id={`${formId}-sharing-title`} className={styles.sharingTitle}>그룹에 공유 (선택)</span>
+        {(groups.isLoading || groups.isError || groups.groups.length > 0 || isMissingGroup(save.error)) && (
+          <div role="group" aria-labelledby={`${formId}-sharing-title`} aria-describedby={`${formId}-sharing-note`} className={`${ui.field} ${styles.sharing}`}>
+            <span id={`${formId}-sharing-title`}>그룹에 공유 (선택)</span>
+            {isMissingGroup(save.error) && (
+              <p ref={groupErrorRef} role="alert" className={ui.alert}>공유할 그룹에서 나왔거나 그룹이 없어졌어요. 저장하지 않았어요. 그룹을 확인한 뒤 다시 저장해 주세요.</p>
+            )}
             {groups.isError ? (
               <div className={ui.row}>
                 <p role="alert" className={ui.alert}>그룹을 불러오지 못했어요. 지금 {item ? '저장하면 공유 설정은 그대로예요.' : '추가하면 공유하지 않아요.'}</p>
                 <button type="button" className={ui.button} onClick={groups.retry}>그룹 다시 시도</button>
               </div>
-            ) : groups.isLoading ? <p className={ui.muted}>그룹을 불러오는 중이에요.</p> : (
+            ) : groups.isLoading ? <p className={ui.muted}>그룹을 불러오는 중이에요.</p> : groups.groups.length > 0 && (
               <div className={styles.sharingLabels}>
                 {groups.groups.map((group) => <Checkbox key={group.groupId} isSelected={shared.includes(group.groupId)}
                   onChange={(checked) => setShared((current) => checked ? [...current, group.groupId] : current.filter((id) => id !== group.groupId))}

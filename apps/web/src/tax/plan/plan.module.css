@@ -16,8 +16,7 @@
 .shared { display: flex; align-items: flex-start; gap: var(--space-1); min-width: 0; color: var(--brand); font-size: var(--text-sub); overflow-wrap: anywhere; }
 .shared > svg { flex: none; }
 .shared > span { min-width: 0; }
-.sharing { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-.sharingTitle { font-weight: 500; }
+.sharing { min-width: 0; }
 .sharingLabels { display: flex; flex-direction: column; min-width: 0; }
 .sharingLabels > * { min-width: 0; overflow-wrap: anywhere; }
 .sharingLabels label { max-width: 100%; overflow-wrap: anywhere; }
